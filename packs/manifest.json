@@ -1,0 +1,66 @@
+{
+  "_说明": "每个包的 rules.json 指纹。改规则要重新生成这份清单，否则加载时会提示不符。它只能发现文件被改动，不是签名。",
+  "generatedAt": "2026-11-29T14:26:40.734Z",
+  "packs": {
+    "assert": {
+      "file": "rules.json",
+      "rules": 5,
+      "bytes": 17447,
+      "sha256": "fd20d5c852b9944c524e61462f4b50adde3ab976159698f9a7473e41d0b6222e"
+    },
+    "browser": {
+      "file": "rules.json",
+      "rules": 4,
+      "bytes": 6888,
+      "sha256": "7ac0026fec30f0340d98ce5dce22e27f41ccc36b27fea2fbc36eaa3155f484bd"
+    },
+    "core": {
+      "file": "rules.json",
+      "rules": 13,
+      "bytes": 25052,
+      "sha256": "b8dcaf5ca32f5d5ae25dda0bdb2eae8110e87d207296e0fcd8cec51688b90732"
+    },
+    "cross-call": {
+      "file": "rules.json",
+      "rules": 4,
+      "bytes": 12734,
+      "sha256": "3dc1c8f120ab167ebfe3b20b1b8ce83d9c80fe9910e06925d69459c5a2fd2a04"
+    },
+    "doc-suite": {
+      "file": "rules.json",
+      "rules": 3,
+      "bytes": 4013,
+      "sha256": "1ce2e085754d7f49e114b1518ce70fab0986bb37dfd64daefda3f23a2ca1ed3e"
+    },
+    "dsh-host": {
+      "file": "rules.json",
+      "rules": 3,
+      "bytes": 6096,
+      "sha256": "752924144ff025b61b90488dcfb849b2390af94c13c40158645d69bec7a98fcc"
+    },
+    "preference": {
+      "file": "rules.json",
+      "rules": 3,
+      "bytes": 3445,
+      "sha256": "7de4f986952b653c25ed2ebe737ba7c58864c4926a2a7093c66f17617dd09217"
+    },
+    "publish": {
+      "file": "rules.json",
+      "rules": 2,
+      "bytes": 2956,
+      "sha256": "5352b110c2256ff6ea7bf7281669f34f14fd047146c2a36a6994b75117897905"
+    },
+    "scenario": {
+      "file": "rules.json",
+      "rules": 11,
+      "bytes": 34722,
+      "sha256": "2c65a3e6a3e5db7de77f46ccdceccd50e0a7d1b9e50a604140c88dcdf4ff4135"
+    },
+    "windows-powershell": {
+      "file": "rules.json",
+      "rules": 16,
+      "bytes": 34164,
+      "sha256": "3bd5f7a15b1df3189cca4c7ef4e53c61695b906ce6a1d4445187688d1be886bb"
+    }
+  }
+}

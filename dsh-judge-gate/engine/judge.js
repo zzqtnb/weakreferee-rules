@@ -337,6 +337,34 @@ const CONDITION = {
     return false;
   },
 
+  // 枚举写成大小写／连字符变体：契约里 enum 写 "danger-full-access"，模型给了 "Danger-Full-Access" 或 "danger_full_access"。
+  // 只认「明显同一个值、只是大小写或分隔符不同」的情形；真写了别的词一律放行——
+  // 契约表是快照，落后于插件安装，宁可漏也不误报（2026-11-30 补，对应 22 类错误）。
+  // 归一化三层：驼峰拆分 → 统一分隔符 → 去分隔符；另含别名表与空串（2026-11-30 补，对应 _seeds-20261130.json 的 M04/M05）
+  argEnumCaseMismatch(p, ctx) {
+    const spec = loadToolTypes()[ctx.tool];
+    if (!spec) return false;
+    const args = ctx.args || {};
+    // 三种归一化都要试：分隔符统一 / 拆驼峰 / 去掉全部分隔符（readonly 与 read-only 视为同一值）
+    const norm = s => String(s).trim().replace(/([a-z0-9])([A-Z])/g, '$1-$2').toLowerCase().replace(/[\s_\-]+/g, '-');
+    const flat = s => String(s).trim().toLowerCase().replace(/[\s_\-]+/g, '');
+    // 人话别名：枚举 js|py，模型给了 JavaScript / Python（2026-11-30 由 qwen 种子 M04 暴露）
+    const ALIAS = { javascript: 'js', typescript: 'ts', python: 'py', golang: 'go', yaml: 'yml' };
+    const alias = s => ALIAS[flat(s)] || flat(s);
+    for (const k of Object.keys(args)) {
+      if (p.key && p.key !== k) continue;
+      const want = spec[k];
+      if (!want || !Array.isArray(want.enum) || !want.enum.length) continue;
+      const v = args[k];
+      if (typeof v !== 'string') continue;
+      // 枚举键给空串：等于没给值（可选键也拦，空串不可能是合法枚举）
+      if (v.trim() === '') return true;
+      if (want.enum.includes(v)) continue;
+      if (want.enum.some(e => typeof e === 'string' && (norm(e) === norm(v) || flat(e) === flat(v) || alias(e) === alias(v)))) return true;
+    }
+    return false;
+  },
+
   /* ── 命令行形态 ── */
   missingFlag(p, ctx) {
     let s = String(pick(ctx, p.in || 'args.command') || '');

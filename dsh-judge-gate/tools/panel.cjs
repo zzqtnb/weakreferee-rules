@@ -487,10 +487,12 @@ function addRule(payload) {
     condition: { type: 'regexHit', target, pattern },
     action,
     severity: 'C',
+    scope: 'preference',
     message: String(payload.message || ('命中自己加的规矩 ' + id)),
-    evidence: { source: '面板上手动添加 ' + new Date().toISOString().slice(0, 10) },
-    selfTest: { cases: [] }
+    fix: String(payload.fix || '这条是本机自己加的偏好，改法看 message 里那句；不认同就把它删掉。')
   };
+  // 2026-11-30 起判据本体只留十项：出处进 参赛/数据/判据证据，用例进 tests/<包>.json，
+  // 面板加的临时规矩不强制用例（它不进仓库、不参与发布校验）。
   arr.push(rule);
   try {
     fs.mkdirSync(path.dirname(MINE), { recursive: true });

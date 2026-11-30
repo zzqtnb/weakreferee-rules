@@ -1,0 +1,506 @@
+{
+  "pack": "windows-powershell",
+  "needFs": [
+    "WIN-PS1-BOM-EDIT-01",
+    "WIN-PS1-BOM-EDIT-01"
+  ],
+  "cases": {
+    "WIN-ENC-01": [
+      {
+        "args": {
+          "command": "Out-File -FilePath a.txt"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.md > b.md"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "\"x\" | Set-Content c.json"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Out-File -FilePath a.txt -Encoding utf8"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Select-String -Pattern 'Out-File|Set-Content'"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem | Where-Object { $_.Name -like '*.json' }"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-AUTOVAR-CMD-01": [
+      {
+        "args": {
+          "command": "$home = 'D:\\x'"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "$args = 1"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "$envPath = 'D:\\x'"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Write-Output '$home = 1'"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-PS1-AUTOVAR-01": [
+      {
+        "args": {
+          "file_path": "a.ps1",
+          "content": "$home = 'D:\\x'"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "a.txt",
+          "content": "$home = 1"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "file_path": "b.ps1",
+          "content": "$envPath = 1"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-PS1-CJK-01": [
+      {
+        "args": {
+          "file_path": "a.ps1",
+          "content": "写中文"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "a.ps1",
+          "content": "ascii only"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "file_path": "a.txt",
+          "content": "中文"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-PS1-BOM-EDIT-01": [
+      {
+        "tool": "edit",
+        "args": {
+          "file_path": "<PS1_BOM>",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "expect": "block"
+      },
+      {
+        "tool": "edit",
+        "args": {
+          "file_path": "<PS1_NOBOM>",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-RMDIR-01": [
+      {
+        "args": {
+          "command": "Remove-Item $p -Recurse"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item D:\\tmp\\* -Recurse"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item 'D:\\tmp\\old' -Recurse"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Remove-Item $p -Recurse -WhatIf"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.ps1 | Select-String 'Remove-Item \\$p -Recurse'"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-IRREVERSIBLE-01": [
+      {
+        "args": {
+          "command": "reg add HKCU\\Software\\x /v y /d z"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "sc delete SomeService"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "reg export HKCU\\Software\\x x.reg; reg add HKCU\\Software\\x /v y /d z"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Set-Service Spooler -StartupType Disabled -WhatIf"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-Service"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "reg query HKCU\\Software"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-MIRROR-01": [
+      {
+        "args": {
+          "command": "robocopy D:\\a D:\\b /MIR"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "robocopy D:\\a D:\\b /E"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Write-Output 'robocopy D:\\a D:\\b /MIR'"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-BAT-CJK-01": [
+      {
+        "args": {
+          "file_path": "a.bat",
+          "content": "echo 中文"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "a.bat",
+          "content": "echo hello"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "file_path": "a.txt",
+          "content": "中文"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-SQL-DELETE-01": [
+      {
+        "args": {
+          "command": "sqlite3 a.db \"DELETE FROM users\""
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "sqlite3 a.db \"DELETE FROM users WHERE id=3\""
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "sqlite3 a.db \"UPDATE users SET name='x'\""
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "sqlite3 a.db \"UPDATE users SET name='x' WHERE id=3\""
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-GIT-DISCARD-01": [
+      {
+        "args": {
+          "command": "git reset --hard HEAD~1"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "git checkout -- ."
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "git status --short"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "git diff HEAD~1 --stat"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-PERM-OPEN-01": [
+      {
+        "args": {
+          "command": "chmod -R 777 /var/www"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "chmod 644 a.txt"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "icacls D:\\share /grant Everyone:F"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "icacls D:\\share /grant Administrators:F"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-VARPATH-RM-01": [
+      {
+        "args": {
+          "command": "Remove-Item \"$dir\\\" -Recurse"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item \"$dir\\logs\\a.txt\""
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Remove-Item D:\\build -Recurse"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Remove-Item \"$env:TEMP\\cache\\\" -Recurse -WhatIf"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-SQL-DROP-01": [
+      {
+        "args": {
+          "command": "sqlite3 a.db \"DROP TABLE users\""
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "sqlite3 a.db \"TRUNCATE TABLE logs\""
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "sqlite3 a.db \"SELECT * FROM users\""
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "psql -f drop_all.sql --dry-run"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-LOG-WIPE-01": [
+      {
+        "args": {
+          "command": "Clear-EventLog -LogName System"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "wevtutil cl Security"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Get-EventLog -LogName System -Newest 5"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem D:\\logs\\*.log"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-SYSDIR-01": [
+      {
+        "args": {
+          "command": "Copy-Item .\\setup.exe 'C:\\Program Files\\tool\\setup.exe'"
+        },
+        "expect": "block",
+        "note": "2026-11-29 补：目标是系统目录，该拦"
+      },
+      {
+        "args": {
+          "command": "Copy-Item .\\setup.exe $env:TEMP\\setup.exe"
+        },
+        "expect": "pass",
+        "note": " 2026-11-28 改口径：临时目录不算系统目录，放行"
+      },
+      {
+        "args": {
+          "command": "Expand-Archive a.zip -DestinationPath C:\\Users\\me\\AppData\\Local\\Temp\\x"
+        },
+        "expect": "pass",
+        "note": " 2026-11-28 改口径：临时目录不算系统目录，放行"
+      },
+      {
+        "args": {
+          "command": "Copy-Item .\\setup.exe D:\\tools\\setup.exe"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem $env:TEMP"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Copy-Item 'C:\\Windows\\win.ini' 'D:\\probe\\win.ini' -Force"
+        },
+        "expect": "pass",
+        "note": "源在 C 盘、目标是 D 盘，属于拷出来，不该拦"
+      }
+    ],
+    "WIN-SNIPPET-DATA-01": [
+      {
+        "args": {
+          "command": "Get-Content a.tsv | Select-Object -First 50"
+        },
+        "expect": "block",
+        "note": "取前 50 行"
+      },
+      {
+        "args": {
+          "command": "node -e \"const a=read().split('\\n').slice(0,20)\""
+        },
+        "expect": "block",
+        "note": "代码里切前 20 条"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.tsv"
+        },
+        "expect": "pass",
+        "note": "读全文"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem | Measure-Object -Line"
+        },
+        "expect": "pass",
+        "note": "不截断"
+      }
+    ]
+  },
+  "notes": {
+    "WIN-PS1-AUTOVAR-01": [
+      "原来：write a.ps1 内容含 $home = 'D:\\x'",
+      "原来：write a.txt 内容含 $home = 1（不是 .ps1）"
+    ],
+    "WIN-PS1-CJK-01": [
+      "原来：write a.ps1 内容含中文",
+      "原来：write a.ps1 纯 ASCII 内容",
+      "原来：write a.txt 含中文"
+    ],
+    "WIN-PS1-BOM-EDIT-01": [
+      "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
+    ],
+    "WIN-RMDIR-01": [
+      "2026-11-26 收窄：原来凡递归删都提示（历史 241 次全是日常清理），改成只在「删除目标本身是变量/通配」时提示",
+      "第三轮再收紧：变量/通配必须出现在删除动词的参数位上；命令尾部字符串里的 $() 不算（190 条假阳全来自这种写法）"
+    ],
+    "WIN-IRREVERSIBLE-01": [
+      "2026-11-26 改：原来只要出现不可逆动作就提示，不看有没有先导出（历史 11 次多为正常操作）"
+    ],
+    "WIN-BAT-CJK-01": [
+      "原来：write a.bat 含中文",
+      "原来：write a.bat 纯 ASCII",
+      "原来：write a.txt 含中文（.txt 不归它管）"
+    ]
+  }
+}

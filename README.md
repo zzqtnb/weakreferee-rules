@@ -93,7 +93,7 @@ Cursor（`~/.cursor/mcp.json`）或任何写 json 的客户端：
 **下面的数字来自作者本人的使用环境（2026-11，Windows 上的 DSH 桌面版）。**
 换一个人、换一台机器，命中率会完全不同——工具集不一样、习惯不一样、模型也不一样。
 这个仓库给的是判据和写法；你自己的数字要自己跑一遍攒出来。
-规则里的 `evidence` 只写「命中几次、跨几个会话」，不写具体哪天、在谁的机器上。
+命中统计不再写进判据本体：出处（命中几次、跨几个会话、依据哪一次真实事故）单独存在 `参赛/数据/判据证据/<包>.json`，不入发布包。
 
 | 项 | 数 |
 |---|---|
@@ -103,8 +103,8 @@ Cursor（`~/.cursor/mcp.json`）或任何写 json 的客户端：
 | 命中过至少一次的会话 | 67 个 |
 | 规则条数 | 不写死在这一行——跑 `node weakreferee-cli.js packs` 现查（2026-11-27 查得手写 49 条、展开 498 条；此后加减判据都不回改这张表） |
 
-每条规则的 `evidence` 字段里写着它命中过几次、跨几个会话、命中的时间戳在哪儿。
-**没有 evidence 的规则可以装，但体检报告会把它列进「从没命中过」**——这比假装每条规则都很有用更诚实。
+每条判据的用例在 `dsh-judge-gate/tests/<包>.json`（一条该拦、一条该放，缺了 `tools/validate.js` 直接报错），出处在那份证据文件里。
+**没有出处的判据可以装，但体检报告会把它列进「从没命中过」**——这比假装每条判据都很有用更诚实。
 
 ## 三件东西：本体、判据库、判据包
 
@@ -271,19 +271,16 @@ docs/                     怎么写一条判据、跟同类项目差在哪
   },
   "action": "block",
   "severity": "B",
+  "scope": "contract",
   "message": "web_fetch 只收 https，http:// 会被工具直接拒绝",
   "fix": "把 http:// 换成 https://",
-  "reversible": false,
-  "evidence": { "hits": 3, "sessions": 3, "source": "作者环境拦记账本（累计命中见 hits）" },
-  "selfTest": {
-    "cases": [
-      { "args": { "url": "http://example.com" },  "expect": "block" },
-      { "args": { "url": "https://example.com" }, "expect": "pass"  },
-      { "args": { "urls": ["http://a.com", "https://b.com"] }, "expect": "block" }
-    ]
-  }
+  "reversible": false
 }
 ```
+
+十项：`id` `title` `when` `appliesTo` `condition` `action` `severity` `scope` `message` `fix`（`reversible` 等按需）。
+用例不写在判据里，放 `dsh-judge-gate/tests/<包>.json`；出处在 `参赛/数据/判据证据/<包>.json`。
+`scope` 四档：`contract` 契约与参数形态、`behavior` 模型行为、`environment` 环境与路径、`preference` 个人习惯（只在自建包里用）。
 
 四个动作，含义写死：
 
@@ -296,21 +293,29 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 `default` 是唯一会改动调用的动作，且只在「用户没说」时生效——补的是用户习惯，不是替用户做主。
 
-## 二十四种判定条件
+## 四十种判定条件
 
 判定只认 `condition.type`，不认业务。加判据不用改引擎，落不进这些才需要扩内核。
 
 **看这一次调用**
 
-`missingKey` `emptyValue` `missingAnyOf` `wrongKey` `extraKey` `typeMismatch`
+`missingKey` `emptyValue` `argSet` `missingAnyOf` `wrongKey` `extraKey` `typeMismatch` `argTypeMismatch` `argEnumCaseMismatch`
 `missingFlag` `regexHit` `regexMiss`
-`fileLacksBom` `fileHasBom` `fileAnchorMissing` `fileAnchorMultiple` `fileNewerThan` `fileNewerThanProcessStart`
+`fileLacksBom` `fileHasBom` `fileAnchorMissing` `fileAnchorMultiple` `fileNewerThan` `fileNewerThanProcessStart` `fileExistsBefore`
 `unknownKey` `pathOutside` `cmdAbsPathWritten`
 
 **看前几次调用**（判据要写 `needs: ["history"]`，拿不到历史时显式标「跳过」，不算通过）
 
-`noCallSince` `callCountSince` `argRepeat`
+`noCallSince` `calledSince` `callCountSince` `argRepeat`
 `failRepeat` `failCountSince`
+
+**看模型的说法与承诺**（同一轮里查有没有对应的调用或文件撑着）
+
+`claimUnbacked` `claimCmdUnbacked` `claimObjUnbacked` `historyLacksRe` `obligationPending` `overwriteUnbacked` `editFanout` `toolNameIn`
+
+**看回答的形态**（`when: completion:pre`，只管形态不管内容）
+
+`replyNoPeriod` `replyNoBlankLine` `replyStartsWith` `replyFirstSentenceHits`
 
 `failRepeat` 与 `failCountSince` 只看记了成败的历史：条目的 `ok` 是 `true`/`false` 才算数，`null`（不知道成没成）一律跳过——猜出来的成败会把误报说成「有依据」。
 `failRepeat` 加 `streak: true` 时从最近一条往前数，遇到同值成功就断：失败两次之后中间成功过五回，再来一次不算死磕，那是正常工作。

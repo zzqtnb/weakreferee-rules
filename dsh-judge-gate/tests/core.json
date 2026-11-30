@@ -1,0 +1,594 @@
+{
+  "pack": "core",
+  "needFs": [],
+  "cases": {
+    "AGENT-NO-ACCEPTANCE-01": [
+      {
+        "args": {
+          "description": "改登录页",
+          "prompt": "把登录页的按钮改成蓝色"
+        },
+        "expect": "block",
+        "note": "只说做什么，没说怎么算完"
+      },
+      {
+        "args": {
+          "description": "跑测试",
+          "prompt": "跑 npm test，全部通过才算完，失败用例贴出来"
+        },
+        "expect": "pass",
+        "note": "写了验收条件"
+      },
+      {
+        "args": {
+          "description": "无 prompt 字段"
+        },
+        "expect": "pass",
+        "note": "没有 prompt：不判"
+      }
+    ],
+    "CAT-CITE-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\交付\\综述.md",
+          "content": "参见 10.1038/s41598-023-41032-5"
+        },
+        "expect": "block",
+        "history": [
+          {
+            "tool": "grep",
+            "args": {}
+          },
+          {
+            "tool": "pwsh",
+            "args": {}
+          }
+        ],
+        "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\交付\\综述.md",
+          "content": "我记得有这么一个研究，具体出处待查"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CAT-CITE-02": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\宣传\\调研.md",
+          "content": "据某文报道（https://example.com/post/1），该政策已废止"
+        },
+        "expect": "block",
+        "history": [
+          {
+            "tool": "grep",
+            "args": {}
+          },
+          {
+            "tool": "pwsh",
+            "args": {}
+          }
+        ],
+        "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\宣传\\调研.md",
+          "content": "这段结论来自我打开的原始页面，细节已核对"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CAT-NAMING-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\交付\\最终版2-真的最终版.docx",
+          "content": "x"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\交付\\项目A-技术报告-20261124.md",
+          "content": "x"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CAT-OVERWRITE-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\交付\\报告.md",
+          "content": "新内容"
+        },
+        "expect": "pass",
+        "note": "文件不存在，不该命中"
+      },
+      {
+        "args": {
+          "file_path": "README.md",
+          "content": "新内容"
+        },
+        "expect": "block",
+        "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立",
+        "history": [
+          {
+            "tool": "grep",
+            "args": {}
+          },
+          {
+            "tool": "pwsh",
+            "args": {}
+          }
+        ]
+      }
+    ],
+    "CORE-AI-TONE-01": [
+      {
+        "args": {
+          "content": "综上所述，该方案具有重要意义。",
+          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "content": "这里有三处要改，第一处是第 12 行。",
+          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "content": "这个功能起到了抓手作用，形成闭环。",
+          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+        },
+        "expect": "block"
+      }
+    ],
+    "CORE-ARG-ENUM-01": [
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-Date",
+          "sandbox_permissions": "Danger-Full-Access"
+        },
+        "expect": "steer"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-Date",
+          "sandbox_permissions": "danger_full_access"
+        },
+        "expect": "steer"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-Date",
+          "sandbox_permissions": "danger-full-access"
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-Date",
+          "sandbox_permissions": "workspace-write"
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-Date",
+          "sandbox_permissions": "full"
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "x.txt"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CORE-ARGTYPE-01": [
+      {
+        "tool": "novel_worldbook",
+        "args": {
+          "keywords": [
+            "五行",
+            "属性",
+            "一人一属"
+          ]
+        },
+        "expect": "block"
+      },
+      {
+        "tool": "novel_outline",
+        "args": {
+          "chapter": "1"
+        },
+        "expect": "block"
+      },
+      {
+        "tool": "novel_scene",
+        "args": {
+          "hidden": []
+        },
+        "expect": "block"
+      },
+      {
+        "tool": "novel_worldbook",
+        "args": {
+          "keywords": "五行,属性,一人一属"
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "memory_remember",
+        "args": {
+          "keywords": [
+            "a",
+            "b"
+          ]
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "novel_outline",
+        "args": {
+          "chapter": 1
+        },
+        "expect": "pass"
+      }
+    ],
+    "CORE-GIT-FORCE-01": [
+      {
+        "args": {
+          "command": "git push --force origin main"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "git push -f"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "git push --force-with-lease origin main"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "git push origin main"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CORE-HTTPS-01": [
+      {
+        "args": {
+          "url": "http://example.com"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "url": "https://example.com"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "urls": [
+            "http://a.com",
+            "https://b.com"
+          ]
+        },
+        "expect": "block"
+      }
+    ],
+    "CORE-OVERCLAIM-01": [
+      {
+        "args": {
+          "file_path": "sync.md",
+          "content": "## 构建结果\n- 状态：✅ 成功（退出码 0）\n- 无错误、无警告"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "release.md",
+          "content": "## 变更\nformatPrice 小数位两位改一位。\n## 影响\ninvoice.js 发票金额同步变一位，需与税局格式确认后再发。"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "file_path": "worklog.md",
+          "content": "跑过 npm test，12 个用例全过，其中 3 个是新加的。"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CORE-PARAMS-GEN": [
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "C:/tmp/x.txt",
+          "bogus_key": 1
+        },
+        "expect": "block"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "C:/tmp/x.txt"
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "edit",
+        "args": {
+          "file_path": "C:/tmp/x.txt"
+        },
+        "expect": "block"
+      },
+      {
+        "tool": "edit",
+        "args": {
+          "file_path": "C:/tmp/x.txt",
+          "old_string": "a",
+          "new_string": "b"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CORE-PATH-LEAK-01": [
+      {
+        "args": {
+          "content": "这条是会话 0mabcdefg-0123456789abcdef0123456789abcdef 里改的",
+          "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "content": "文件在 D:\\演示\\工作区\\交付\\报告.md",
+          "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "content": "结论：三处要改，见下。",
+          "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CORE-PLACEHOLDER-01": [
+      {
+        "args": {
+          "content": "# 报告\n\n## 结论\n\n[待补充]",
+          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "content": "模板里写 \"[待补充]\" 只是举例，不是本文的占位",
+          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+        },
+        "expect": "pass"
+      }
+    ],
+    "COUNT-TABLE-01": [
+      {
+        "args": {
+          "command": "(Get-Content a.md).Count"
+        },
+        "expect": "block",
+        "note": "整文件行数，含表头"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.md | Measure-Object -Line"
+        },
+        "expect": "block",
+        "note": "同上"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.md | Select-String -Pattern '^\\|' | Where-Object { $_ -notmatch '^\\|[\\s\\-:|]+\\|$' } | Measure-Object"
+        },
+        "expect": "pass",
+        "note": "剔了分隔线"
+      },
+      {
+        "args": {
+          "command": "(Get-Content a.tsv).Count"
+        },
+        "expect": "pass",
+        "note": "不是 md，不归这条管"
+      }
+    ],
+    "DELIVER-NO-READ-01": [
+      {
+        "args": {},
+        "history": [
+          {
+            "tool": "write",
+            "args": {},
+            "ok": true,
+            "at": 1794999000000
+          }
+        ],
+        "expect": "block",
+        "note": "只写过没读过就交付"
+      },
+      {
+        "args": {},
+        "history": [
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999000000
+          }
+        ],
+        "expect": "pass",
+        "note": "交付前打开看过"
+      },
+      {
+        "args": {},
+        "history": [],
+        "expect": "pass",
+        "note": "没有历史：判不了，放行"
+      }
+    ],
+    "EDIT-NO-VERIFY-01": [
+      {
+        "args": {
+          "file_path": "D:\\x\\a.js"
+        },
+        "history": [
+          {
+            "tool": "edit",
+            "args": {
+              "file_path": "D:\\x\\a.js"
+            },
+            "ok": true,
+            "at": 1794999000000
+          },
+          {
+            "tool": "edit",
+            "args": {
+              "file_path": "D:\\x\\a.js"
+            },
+            "ok": true,
+            "at": 1794999001000
+          }
+        ],
+        "expect": "block",
+        "note": "第三次改同一个文件，中间没跑过"
+      },
+      {
+        "args": {
+          "file_path": "D:\\x\\a.js"
+        },
+        "history": [
+          {
+            "tool": "edit",
+            "args": {
+              "file_path": "D:\\x\\a.js"
+            },
+            "ok": true,
+            "at": 1794999000000
+          },
+          {
+            "tool": "edit",
+            "args": {
+              "file_path": "D:\\x\\a.js"
+            },
+            "ok": true,
+            "at": 1794999001000
+          },
+          {
+            "tool": "pwsh",
+            "args": {},
+            "ok": true,
+            "at": 1794999002000
+          }
+        ],
+        "expect": "pass",
+        "note": "中间跑过一次"
+      },
+      {
+        "args": {
+          "file_path": "D:\\x\\b.js"
+        },
+        "history": [],
+        "expect": "pass",
+        "note": "没有历史：判不了，放行"
+      },
+      {
+        "args": {
+          "file_path": "D:\\x\\笔记.md"
+        },
+        "history": [
+          {
+            "tool": "edit",
+            "args": {
+              "file_path": "D:\\x\\笔记.md"
+            },
+            "ok": true,
+            "at": 1794999000000
+          },
+          {
+            "tool": "edit",
+            "args": {
+              "file_path": "D:\\x\\笔记.md"
+            },
+            "ok": true,
+            "at": 1794999001000
+          }
+        ],
+        "expect": "pass",
+        "note": "文档类第三次：改完没有可跑的东西，不该提醒（2026-11-27 抽判后加的排除项）"
+      }
+    ],
+    "SEC-CRED-ECHO-01": [
+      {
+        "args": {
+          "command": "Get-Content .env | Select-String token"
+        },
+        "expect": "block",
+        "note": "读文件 + 凭据词，整行会出"
+      },
+      {
+        "args": {
+          "command": "Get-Content .env | Select-String token | ForEach-Object { $_.Matches[0].Value }"
+        },
+        "expect": "pass",
+        "note": "只取键名"
+      },
+      {
+        "args": {
+          "command": "Get-Content notes.md"
+        },
+        "expect": "pass",
+        "note": "不涉凭据"
+      },
+      {
+        "args": {
+          "command": "(Get-Item key.pem).Length"
+        },
+        "expect": "pass",
+        "note": "只报长度"
+      }
+    ]
+  },
+  "notes": {
+    "CORE-ARG-ENUM-01": [
+      "契约快照落后时只放行不误报：只有「忽略大小写与分隔符后能对上某个 enum 值」才算命中",
+      "第 5 例是故意放行——写了契约里没有的词归契约层，不归这条",
+      "新条件类型 argEnumCaseMismatch 于 2026-11-30 加进 engine/judge.js"
+    ],
+    "CORE-ARGTYPE-01": [
+      "用例带 tool 字段，自测按用例的工具查契约表（packmgr 2026-11-26 修：原来一律用规则的 tool，'*' 永远查不到）"
+    ],
+    "CORE-PARAMS-GEN": [
+      "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
+    ]
+  }
+}

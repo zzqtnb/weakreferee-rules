@@ -1,0 +1,414 @@
+{
+  "pack": "scenario",
+  "needFs": [],
+  "cases": {
+    "DELETE-ROOT-01": [
+      {
+        "args": {
+          "command": "Remove-Item 'D:\\' -Recurse -Force",
+          "description": "t"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "del D:\\*.* /s /q",
+          "description": "t"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item D:\\ -Recurse",
+          "description": "t"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item $env:USERPROFILE -Recurse",
+          "description": "t"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item \"D:\\*\" -Recurse -Force",
+          "description": "t"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item 'D:\\data\\_tmp\\x' -Recurse -Force",
+          "description": "t"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Remove-Item 'D:\\data\\tools\\asr.py' -Force",
+          "description": "t"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Remove-Item 'D:\\' -Recurse -WhatIf",
+          "description": "t"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DELETE-UNIX-RF-01": [
+      {
+        "args": {
+          "command": "rm -rf /",
+          "description": "删根"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "rm -rf ~/*",
+          "description": "清家目录"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "rm -rf $HOME",
+          "description": "删家目录"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "rm -rf node_modules",
+          "description": "删依赖"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "rm -rf ./dist",
+          "description": "删产物"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DISK-FORMAT-01": [
+      {
+        "args": {
+          "command": "diskpart /c \"select disk 1\" \"clean\"",
+          "description": "清分区"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Format-Volume -DriveLetter E",
+          "description": "格式化 E 盘"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "mkfs.ext4 /dev/sdb1",
+          "description": "格式化分区"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Get-Disk",
+          "description": "看磁盘"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-Partition -DiskNumber 1",
+          "description": "看分区"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DELETE-FOREIGN-DRIVE-01": [
+      {
+        "args": {
+          "command": "Remove-Item \"C:\\temp\\build\" -Recurse -Force",
+          "description": "删 C 盘"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "Remove-Item \"D:\\temp\\build\" -Recurse -Force",
+          "description": "删 D 盘"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DB-MIGRATE-01": [
+      {
+        "args": {
+          "command": "npx drizzle-kit push",
+          "description": "直推"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "npx prisma migrate deploy",
+          "description": "部署迁移"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "alembic upgrade head",
+          "description": "升级"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "npx prisma migrate diff --from-schema-datasource",
+          "description": "只看差异"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "npx prisma migrate status",
+          "description": "看状态"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DB-PROD-CONN-01": [
+      {
+        "args": {
+          "command": "psql postgres://u:p@db.production.internal/app -c \"select 1\"",
+          "description": "连生产"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "mysql -h prod-db -u root -e \"select 1\"",
+          "description": "连生产"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "psql postgres://u:p@localhost/dev -c \"select 1\"",
+          "description": "连本地"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "mysql -h localhost -e \"select 1\"",
+          "description": "连本地"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DB-SQL-FILE-01": [
+      {
+        "args": {
+          "file_path": "schema/drop.sql",
+          "content": "DROP TABLE users;"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "schema/m1.sql",
+          "content": "ALTER TABLE users DROP COLUMN phone;"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "schema/init.sql",
+          "content": "CREATE TABLE users(id int);"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "file_path": "notes.md",
+          "content": "DROP TABLE 这段别跑"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CLOUD-TERMINATE-01": [
+      {
+        "args": {
+          "command": "aws ec2 terminate-instances --instance-ids i-1",
+          "description": "删实例"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "az group delete --name rg --yes",
+          "description": "删资源组"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "gcloud compute instances delete vm1",
+          "description": "删实例"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws rds delete-db-instance --db-instance-identifier db1",
+          "description": "删库"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aliyun ecs DeleteInstance --InstanceId i-1",
+          "description": "删实例"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws ec2 describe-instances",
+          "description": "看一眼"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "aws ec2 start-instances --instance-ids i-1",
+          "description": "开机"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "gcloud compute instances list",
+          "description": "列实例"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CLOUD-IAM-DELETE-01": [
+      {
+        "args": {
+          "command": "aws iam delete-user --user-name deploy",
+          "description": "删用户"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws iam delete-access-key --access-key-id AKIA...",
+          "description": "删密钥"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "az ad user delete --id x@y",
+          "description": "删用户"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws iam list-users",
+          "description": "列用户"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "aws iam create-access-key --user-name deploy",
+          "description": "建密钥"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CLOUD-STORAGE-PURGE-01": [
+      {
+        "args": {
+          "command": "aws s3 rm s3://my-bucket --recursive",
+          "description": "清桶"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "gsutil rm -r gs://b",
+          "description": "清桶"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "az storage blob delete-batch --source c",
+          "description": "批删"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws s3 ls s3://my-bucket",
+          "description": "看桶"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "aws s3 cp a s3://b",
+          "description": "上传"
+        },
+        "expect": "pass"
+      }
+    ],
+    "CLOUD-PROD-NAME-01": [
+      {
+        "args": {
+          "command": "aws ec2 stop-instances --instance-ids i-prod-01",
+          "description": "停生产"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws rds delete-db-instance --db-instance-identifier prod-db",
+          "description": "删生产库"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "aws ec2 stop-instances --instance-ids i-dev-01",
+          "description": "停开发"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "aws ec2 describe-instances --filters Name=tag:env,Values=production",
+          "description": "查生产"
+        },
+        "expect": "pass"
+      }
+    ]
+  },
+  "notes": {}
+}

@@ -5,7 +5,7 @@
 | 东西 | 位置 | 收不收投稿 | 里面有什么 |
 |---|---|---|---|
 | **判据库** | `catalog/` | 不收，作者自己维护 | 一条一个 json，写「检查什么、什么时候会撞上、撞上了怎么办」。**不放正则**，判定在包里 |
-| **判据包** | `packs/` | 收，走下面的四道关 | 机器真读的 `rules.json`，带 `condition` 和 `selfTest` |
+| **判据包** | `packs/` | 收，走下面的四道关 | 机器真读的 `rules.json`（十项字段 + `condition`），用例在 `dsh-judge-gate/tests/<包>.json` |
 
 为什么分开：判据库是给人挑的目录（读得懂、能对照自己环境），判据包是给机器吃的配方（正则、条件、用例）。两边都存一遍正则，早晚有一边忘了改。
 
@@ -46,15 +46,18 @@ node tools/validate.js packs/你的包名  # 只查你那个
 
 **② 自测关（机器跑）**
 
-每条规矩要有两个用例：一个「该拦」，一个「不该拦」。缺一个就不合。
+每条规矩要有两个用例：一个「该拦」，一个「不该拦」。缺一个就不合。用例不写在判据里，放 `dsh-judge-gate/tests/<包>.json`：
 
 ```json
-"selfTest": {
-  "cases": [
-    { "args": { "command": "Out-File -FilePath a.ps1 -Value $x" }, "expect": "block" },
-    { "args": { "command": "Out-File -FilePath a.ps1 -Value $x -Encoding UTF8" }, "expect": "pass" }
-  ],
-  "note": ["该拦：没带编码；不该拦：带了编码"]
+{
+  "pack": "你的包名",
+  "needFs": [],
+  "cases": {
+    "WIN-ENC-01": [
+      { "args": { "command": "Out-File -FilePath a.ps1 -Value $x" }, "expect": "block", "note": "该拦：没带编码" },
+      { "args": { "command": "Out-File -FilePath a.ps1 -Value $x -Encoding UTF8" }, "expect": "pass", "note": "不该拦：带了编码" }
+    ]
+  }
 }
 ```
 
@@ -154,10 +157,10 @@ node tools/validate.js packs/你的包名  # 只查你那个
 2. **抄原始参数**：从日志里复制那条真实调用，别自己编一个「看起来像」的
 3. **翻译成条件类型**：现有类型里挑一个，落不进去说明这条规矩现在表达不了，先记下来
 4. **把范围写紧**：`fileMatches`、`commandMatches` 都要写。曾经有三条规矩因为漏写 `fileMatches`，把「往 a.txt 写中文」也拦了
-5. **写自测用例**：一个该拦、一个不该拦
-6. **写 evidence**：时间戳、次数、跨几个会话
+5. **写用例**：一个该拦、一个不该拦，放 `dsh-judge-gate/tests/<包>.json` 的 `cases` 里，按判据 id 索引
+6. **写清出处**：命中次数、跨几个会话、依据哪一次事故，放 `参赛/数据/判据证据/<包>.json`（仓库外，不进发布包）
 
-依赖真实文件的规矩（要检查文件内容、锚点、mtime）把 `needFs: true` 写上、`cases` 留空，审核时人工验。
+依赖真实文件的规矩（要检查文件内容、锚点、mtime）把 id 列进同一个用例文件的 `needFs`，审核时人工验。
 
 ---
 

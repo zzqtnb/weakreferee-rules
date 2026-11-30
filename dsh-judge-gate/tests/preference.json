@@ -1,0 +1,49 @@
+{
+  "pack": "preference",
+  "needFs": [],
+  "cases": {
+    "PREF-BRIEF-01": [
+      {
+        "args": {
+          "demo": "PREFERENCE-DEMO"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "demo": "other"
+        },
+        "expect": "pass"
+      }
+    ],
+    "PREF-PATH-LINK-01": [
+      {
+        "args": {
+          "demo": "PREFERENCE-DEMO"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "demo": "other"
+        },
+        "expect": "pass"
+      }
+    ],
+    "PREF-NO-ENCOURAGE-01": [
+      {
+        "args": {
+          "demo": "PREFERENCE-DEMO"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "demo": "other"
+        },
+        "expect": "pass"
+      }
+    ]
+  },
+  "notes": {}
+}

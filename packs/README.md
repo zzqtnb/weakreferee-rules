@@ -14,12 +14,12 @@ packs/
     └── <作者>/<域>/           整包：pack.json + rules.json + README.md
 ```
 
-三个内置包分别管：**core** 跨环境的通用约束（7 条）、**dsh-host** DSH 桌面版自身特性（3 条）、**windows-powershell** Windows + PowerShell 的坑（16 条）。合计 26 条手写规则，带契约表展开后 475 条。
+十个包，各管一段：**core** 跨环境通用约束（18 条）、**dsh-host** DSH 桌面版自身特性（4 条）、**windows-powershell** Windows + PowerShell 的坑（17 条），另有 assert 5、browser 4、cross-call 4、doc-suite 4、scenario 11、publish 2、preference 3。合计 72 条手写规则，带契约表展开后 521 条（现查：`node weakreferee-cli.js packs`）。
 
 ## 一个包两个文件
 
 - `pack.json`：包的身份（`name`/`kind`/`version`/`rules` 条数/`ruleIds`/适用环境）
-- `rules.json`：规则数组，每条含 `id`/`title`/`when`/`appliesTo`/`condition`/`action`/`selfTest`
+- `rules.json`：判据数组，每条含 `id`/`title`/`when`/`appliesTo`/`condition`/`action`/`severity`/`scope`/`message`/`fix`；用例在 `dsh-judge-gate/tests/<包>.json`，出处在仓库外的 `参赛/数据/判据证据/<包>.json`
 
 条件类型与字段定义见 `schema/`。写新规则看 `CONTRIBUTING.md` 的四道关和 `docs/怎么写一条规矩.md`。
 

@@ -2,6 +2,20 @@
 
 只写「换到这一版会有什么不同」，不写内部重构过程。
 
+## 未发布（下一批，2026-11-30）
+
+这一批只改「判据长什么样」，不改判什么。
+
+- **判据本体瘦身**：一条判据只剩十项——`id`、`title`、`when`、`appliesTo`、`condition`、`action`、`severity`、`scope`、`message`、`fix`。`when` 默认 `tool:pre`、`appliesTo` 默认 `{tool:"*"}` 可省，其余必填。`CORE-ARG-ENUM-01` 从 61 行降到 12 行
+- **出处搬出仓库**：`provenance` / `evidence` / `scene` / `origin` / 长 `notes` 全部挪到仓库外的 `参赛/数据/判据证据/<包>.json`，按 id 索引。判据文件里不再夹带链接与实验记录——那些是给人看出处的，不是给引擎判的
+- **测试题搬出本体**：`selfTest.cases` → `tests/<包>.json`。规则是：每条判据至少一条「该拦」、一条「该放」，缺了就**校验拒装**；`needFs` 的用例标出来走 `_selftest-anchor.cjs`；`DSH-STALE-JUDGE-01` 显式豁免（命中取决于宿主进程启动时间，用例构造不出）。判据总数不变：92 条（包内 72＋本机 20），用例 297 条
+- **新增 `scope`（大概适用范围）**：`contract` 换模型也成立／`behavior` 多数模型会犯／`environment` 绑定本机环境／`preference` 个人习惯。同时把七句禁语写进校验（「仅供参考」「未经实测」「仅适用于」等），出现即报错——这类话等于自己承认判据不成立
+- **补两条该有的文案**：`CORE-PARAMS-GEN` 此前只有条件没有 `message`/`fix`，用户只会看到一句原始报错；现在两样都补上
+- **`CORE-ARG-ENUM-01` 认得更宽**：枚举写成驼峰（`dangerFullAccess`）、去掉分隔符（`dangerfullaccess`）也算命中；`JavaScript`/`Python` 这类语言别名映射到 `js`/`py`；枚举键给空串直接拦（空串不可能是合法枚举）
+- **校验器跟着改**：默认校验活体目录（`dsh-judge-gate/rules`），镜像目录不一致降为提示；新增覆盖检查——列出「契约里有、没有判据管」和「判据管了、契约里没有」的工具
+- **面板新建判据的模板**同步瘦身（去掉 evidence/selfTest，加 scope 与 fix）
+- 换到这一版：判据文件更短、更好读，也能被别的模型/别的客户端直接拿走用；代价是出处不在包里，要看出处得去参赛目录
+
 ## 0.4.5 — 2026-11-27
 
 这一版只做一件事：把 `CROSS-CLAIM-01` 撤掉。

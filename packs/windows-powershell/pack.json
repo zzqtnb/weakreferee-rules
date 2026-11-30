@@ -15,7 +15,7 @@
     ]
   },
   "loadOrder": 20,
-  "rules": 16,
+  "rules": 17,
   "ruleIds": [
     "WIN-ENC-01",
     "WIN-AUTOVAR-CMD-01",

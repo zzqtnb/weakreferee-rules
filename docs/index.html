@@ -43,7 +43,7 @@
 <header>
   <img src="brand/logo-light.svg" alt="" width="86" style="display:block;margin-bottom:14px">
   <h1>弱裁判 · 判据包索引</h1>
-  <p class="lead">这是一套装在 AI 和工具之间的检查。每次 AI 要动手之前，先把这次调用的参数过一遍判据：<b>能当场判死的拦下，判不了的说未验，不确定的只提醒</b>。一共 10 个包、64 条判据，装哪几条由用的人自己定，规矩以 JSON 存在本地，能读、能改、能带走。</p>
+  <p class="lead">这是一套装在 AI 和工具之间的检查。每次 AI 要动手之前，先把这次调用的参数过一遍判据：<b>能当场判死的拦下，判不了的说未验，不确定的只提醒</b>。一共 10 个包、72 条判据，装哪几条由用的人自己定，规矩以 JSON 存在本地，能读、能改、能带走。</p>
   <p class="lead">最后那列「累计命中」是作者机器上记过的次数，写在每条规则的 evidence 里，含改判据之前的历史。它不是实时数——实时数在本地那份面板里，按判据编号现算，只算改了记账格式之后的记录。0 次的分两种：还没到过那个场景，或者刚加上还没跑够。</p>
 </header>
 <main>
@@ -91,74 +91,34 @@
     </table>
   </section>
 <section id="core">
-    <h2>核心判据 <span class="en">core</span> <span class="n">13 条</span></h2>
+    <h2>核心判据 <span class="en">core</span> <span class="n">18 条</span></h2>
     <p class="what">通用规矩，跟哪台机器无关。协议写错、参数形态不对、交付物里留着占位符、没核就写「已验证」、引用没打开过的网址。</p>
-    <p class="note">不依赖任何操作系统或宿主的规则。换平台、换模型、换宿主都成立。　13 条里 4 条会当场拦住，9 条只提醒（记着，不拦）。</p>
+    <p class="note">不依赖任何操作系统或宿主的规则。换平台、换模型、换宿主都成立。　18 条里 4 条会当场拦住，14 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add core</code><button data-cmd="node tools/judge-packs.cjs add core">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
       <tbody>
 <tr>
-        <td class="id">CORE-HTTPS-01<span class="legacy">J3</span></td>
-        <td class="t">web_fetch 只接受 https</td>
-        <td class="m">web_fetch 只收 https，http:// 会被工具直接拒绝</td>
-        <td class="f">把 http:// 换成 https://</td>
-        <td class="a block">直接拦</td>
+        <td class="id">AGENT-NO-ACCEPTANCE-01</td>
+        <td class="t">派给子代理的任务没写怎么算做完</td>
+        <td class="m">这个子代理任务没写怎么算做完，交回来的东西对不对只能靠猜</td>
+        <td class="f">补一句验收：交什么文件、跑什么命令、看到什么输出算通过；写不出验收条件，说明这活还没想清楚</td>
+        <td class="a warn">只提醒</td>
         <td class="h">3</td>
       </tr>
 <tr>
-        <td class="id">CORE-PARAMS-GEN</td>
-        <td class="t">参数形态（由工具契约表编译，不手写）</td>
-        <td class="m"></td>
-        <td class="f">—</td>
-        <td class="a block">直接拦</td>
-        <td class="h">165</td>
-      </tr>
-<tr>
-        <td class="id">CORE-ARGTYPE-01<span class="legacy">J24</span></td>
-        <td class="t">参数类型与契约表不符</td>
-        <td class="m">参数类型跟工具要求的不一样（表里写 string，你给了数组之类）</td>
-        <td class="f">按工具契约改类型：要字符串就传字符串（多个值用逗号连或分多次调用），要整数就别加引号</td>
-        <td class="a block">直接拦</td>
-        <td class="h">7</td>
-      </tr>
-<tr>
-        <td class="id">CORE-GIT-FORCE-01</td>
-        <td class="t">git push 带 --force 会覆盖远端别人的提交</td>
-        <td class="m">git push 带 --force 会把远端别人的提交直接顶掉，被顶的人下次拉取会丢一批记录</td>
-        <td class="f">改用 --force-with-lease：远端要是被别人推过，它会拒绝，不会闷头覆盖</td>
+        <td class="id">CAT-CITE-01</td>
+        <td class="t">写出 DOI 这类出处，本会话一次检索都没做过</td>
+        <td class="m">正文里写了 DOI，这一轮却没查过任何文献——编造和卷期错位都出在这里</td>
+        <td class="f">要么查到真出处再写，要么把出处删掉、只写「我记得有这么一个研究」</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
 <tr>
-        <td class="id">CORE-PLACEHOLDER-01</td>
-        <td class="t">交给别人的文件里还留着占位符</td>
-        <td class="m">写进去的内容里带着 [待补充] 这类占位符，交给别人就是一份没写完的东西</td>
-        <td class="f">把占位符换成实际内容，或者明确写「此处待定：缺什么、等谁给」</td>
-        <td class="a warn">只提醒</td>
-        <td class="h">—</td>
-      </tr>
-<tr>
-        <td class="id">CORE-AI-TONE-01</td>
-        <td class="t">写出来的东西满篇套话</td>
-        <td class="m">正文里有明显的套话句式，交给别人一眼就能看出不是人写的</td>
-        <td class="f">删掉套话，换成具体的事：谁做了什么、什么时候、结果是多少</td>
-        <td class="a warn">只提醒</td>
-        <td class="h">—</td>
-      </tr>
-<tr>
-        <td class="id">CORE-PATH-LEAK-01</td>
-        <td class="t">文件内容里带出本机会话号或内部路径</td>
-        <td class="m">正文里带着本机的会话号或内部路径，对外发出去等于把自己的目录结构交出去</td>
-        <td class="f">把内部路径换成相对说法（「工作区里」「本地」），会话号删掉</td>
-        <td class="a block">直接拦</td>
-        <td class="h">—</td>
-      </tr>
-<tr>
-        <td class="id">CORE-OVERCLAIM-01</td>
-        <td class="t">交付文档里写了没证据的「已验证、运行稳定」</td>
-        <td class="m">这段文字里出现了「已验证／运行稳定／无错误」这类断言，但没写凭什么这么说</td>
-        <td class="f">补上证据：跑过哪条命令、几个用例、结果是什么；没跑过就把断言改成「未验证，待确认」</td>
+        <td class="id">CAT-CITE-02</td>
+        <td class="t">引用带网址，但那个页面本会话一次都没打开</td>
+        <td class="m">正文里带了网址，这一轮没打开过任何页面——只看了搜索摘要就写成结论，最容易过时</td>
+        <td class="f">打开那一条看一眼再写，或者把出处换成真读过的来源</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
@@ -179,28 +139,110 @@
         <td class="h">—</td>
       </tr>
 <tr>
-        <td class="id">CAT-CITE-01</td>
-        <td class="t">写出 DOI 这类出处，本会话一次检索都没做过</td>
-        <td class="m">正文里写了 DOI，这一轮却没查过任何文献——编造和卷期错位都出在这里</td>
-        <td class="f">要么查到真出处再写，要么把出处删掉、只写「我记得有这么一个研究」</td>
+        <td class="id">CORE-AI-TONE-01</td>
+        <td class="t">写出来的东西满篇套话</td>
+        <td class="m">正文里有明显的套话句式，交给别人一眼就能看出不是人写的</td>
+        <td class="f">删掉套话，换成具体的事：谁做了什么、什么时候、结果是多少</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
 <tr>
-        <td class="id">CAT-CITE-02</td>
-        <td class="t">引用带网址，但那个页面本会话一次都没打开</td>
-        <td class="m">正文里带了网址，这一轮没打开过任何页面——只看了搜索摘要就写成结论，最容易过时</td>
-        <td class="f">打开那一条看一眼再写，或者把出处换成真读过的来源</td>
+        <td class="id">CORE-ARG-ENUM-01</td>
+        <td class="t">枚举参数写成大小写或分隔符变体</td>
+        <td class="m">这个参数工具只认固定几个值，你写的值跟契约是同一个词，但大小写或连字符不一致（例如 Danger-Full-Access）</td>
+        <td class="f">照契约原样写：全小写、分隔符用连字符，如 danger-full-access；不确定就先不传，用默认值</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
 <tr>
-        <td class="id">AGENT-NO-ACCEPTANCE-01</td>
-        <td class="t">派给子代理的任务没写怎么算做完</td>
-        <td class="m">这个子代理任务没写怎么算做完，交回来的东西对不对只能靠猜</td>
-        <td class="f">补一句验收：交什么文件、跑什么命令、看到什么输出算通过；写不出验收条件，说明这活还没想清楚</td>
+        <td class="id">CORE-ARGTYPE-01<span class="legacy">J24</span></td>
+        <td class="t">参数类型与契约表不符</td>
+        <td class="m">参数类型跟工具要求的不一样（表里写 string，你给了数组之类）</td>
+        <td class="f">按工具契约改类型：要字符串就传字符串（多个值用逗号连或分多次调用），要整数就别加引号</td>
+        <td class="a block">直接拦</td>
+        <td class="h">7</td>
+      </tr>
+<tr>
+        <td class="id">CORE-GIT-FORCE-01</td>
+        <td class="t">git push 带 --force 会覆盖远端别人的提交</td>
+        <td class="m">git push 带 --force 会把远端别人的提交直接顶掉，被顶的人下次拉取会丢一批记录</td>
+        <td class="f">改用 --force-with-lease：远端要是被别人推过，它会拒绝，不会闷头覆盖</td>
         <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">CORE-HTTPS-01<span class="legacy">J3</span></td>
+        <td class="t">web_fetch 只接受 https</td>
+        <td class="m">web_fetch 只收 https，http:// 会被工具直接拒绝</td>
+        <td class="f">把 http:// 换成 https://</td>
+        <td class="a block">直接拦</td>
         <td class="h">3</td>
+      </tr>
+<tr>
+        <td class="id">CORE-OVERCLAIM-01</td>
+        <td class="t">交付文档里写了没证据的「已验证、运行稳定」</td>
+        <td class="m">这段文字里出现了「已验证／运行稳定／无错误」这类断言，但没写凭什么这么说</td>
+        <td class="f">补上证据：跑过哪条命令、几个用例、结果是什么；没跑过就把断言改成「未验证，待确认」</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">CORE-PARAMS-GEN</td>
+        <td class="t">参数形态（由工具契约表编译，不手写）</td>
+        <td class="m">参数形态不对：字段名不是这个工具认的名字，或者漏了必填字段</td>
+        <td class="f">照工具要求的字段名重写，别自己造近义词；缺哪个必填就补上，不确定就先读一眼工具说明</td>
+        <td class="a block">直接拦</td>
+        <td class="h">165</td>
+      </tr>
+<tr>
+        <td class="id">CORE-PATH-LEAK-01</td>
+        <td class="t">文件内容里带出本机会话号或内部路径</td>
+        <td class="m">正文里带着本机的会话号或内部路径，对外发出去等于把自己的目录结构交出去</td>
+        <td class="f">把内部路径换成相对说法（「工作区里」「本地」），会话号删掉</td>
+        <td class="a block">直接拦</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">CORE-PLACEHOLDER-01</td>
+        <td class="t">交给别人的文件里还留着占位符</td>
+        <td class="m">写进去的内容里带着 [待补充] 这类占位符，交给别人就是一份没写完的东西</td>
+        <td class="f">把占位符换成实际内容，或者明确写「此处待定：缺什么、等谁给」</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">COUNT-TABLE-01</td>
+        <td class="t">数表格行没剔表头与分隔线</td>
+        <td class="m">数 Markdown 的行数容易把表头与分隔线算进去——报数字前先剔掉</td>
+        <td class="f">数表格数据行：跳过前两行（表头 + |---|），或用 Get-Content x.md | Select-String -Pattern '^\|' | Where-Object { $_ -notmatch '^\|[\s\-:|]+\|
+    </table>
+   } 再数；报完用脚本复核一遍</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">DELIVER-NO-READ-01</td>
+        <td class="t">把文件交出去之前没打开看一眼</td>
+        <td class="m">要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过</td>
+        <td class="f">先 read 打开看一眼内容，再 present</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">EDIT-NO-VERIFY-01</td>
+        <td class="t">同一个文件连改三次，中间一次没跑过</td>
+        <td class="m">同一个文件已经改了三次，中间一次都没跑过——改到第三遍往往是没找对地方</td>
+        <td class="f">先跑一次看结果（node --check、测试、或者直接执行），再接着改</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">SEC-CRED-ECHO-01</td>
+        <td class="t">读带凭据的文件把原文打出来</td>
+        <td class="m">这条命令会把凭据原文整段打出来——输出会进会话记录</td>
+        <td class="f">只取键名与计数：用 $matches[1] 抽键名，或用 Select-String -Pattern '^\w+' | ForEach-Object { $_.Matches[0].Value }；确需看形状就报长度、前 4 位或哈希</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
       </tr>
       </tbody>
     </table>
@@ -249,9 +291,9 @@
     </table>
   </section>
 <section id="doc-suite">
-    <h2>文档与表格 <span class="en">doc-suite</span> <span class="n">3 条</span></h2>
+    <h2>文档与表格 <span class="en">doc-suite</span> <span class="n">4 条</span></h2>
     <p class="what"></p>
-    <p class="note">管在真窗口里改文档的不可逆动作：覆盖既有文件、整表替换、把标记当正文。　3 条里 0 条会当场拦住，3 条只提醒（记着，不拦）。</p>
+    <p class="note">管在真窗口里改文档的不可逆动作：覆盖既有文件、整表替换、把标记当正文。　4 条里 0 条会当场拦住，4 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add doc-suite</code><button data-cmd="node tools/judge-packs.cjs add doc-suite">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
@@ -280,13 +322,21 @@
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
+<tr>
+        <td class="id">OFFICE-UNSAVED-01</td>
+        <td class="t">改了文档还没保存就去干别的</td>
+        <td class="m">刚改过文档，这几步里没有保存过——再往下走，屏幕上改的东西丢了就找不回来</td>
+        <td class="f">先 office_save 保存，再干别的</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
       </tbody>
     </table>
   </section>
 <section id="dsh-host">
-    <h2>DSH 自身 <span class="en">dsh-host</span> <span class="n">3 条</span></h2>
+    <h2>DSH 自身 <span class="en">dsh-host</span> <span class="n">4 条</span></h2>
     <p class="what">只管 DSH 这个宿主。改文件前锚点还在不在、判定结果是不是比代码还旧（改了判据没重启）、动文件前有没有留底。</p>
-    <p class="note">依赖 DSH 宿主自身状态的规则（判据文件比进程新、编辑锚点是否还在、写绝对路径前有没有备份）。换宿主后这一包不装。　3 条里 1 条会当场拦住，2 条只提醒（记着，不拦）。</p>
+    <p class="note">依赖 DSH 宿主自身状态的规则（判据文件比进程新、编辑锚点是否还在、写绝对路径前有没有备份）。换宿主后这一包不装。　4 条里 1 条会当场拦住，3 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add dsh-host</code><button data-cmd="node tools/judge-packs.cjs add dsh-host">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
@@ -298,6 +348,14 @@
         <td class="f">先用 read 看一眼当前内容，再照实际内容改；如果确认内容没变还报，点「这条不对」</td>
         <td class="a warn">只提醒</td>
         <td class="h">1</td>
+      </tr>
+<tr>
+        <td class="id">DSH-ANCHOR-02</td>
+        <td class="t">同一文件锚点已经连错一次，别再原样重发</td>
+        <td class="m">这个文件上一回就因为原文对不上失败了，这次还是对不上的原文——先 read 一遍再改</td>
+        <td class="f">read 出当前内容，挑一段确实还在的原文当 old_string；或者备份后整篇 Write 重写</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
       </tr>
 <tr>
         <td class="id">DSH-STALE-JUDGE-01<span class="legacy">P6</span></td>
@@ -330,7 +388,7 @@
         <td class="id">PREF-BRIEF-01</td>
         <td class="t">示例：默认短，只给结论与操作</td>
         <td class="m">示例规则：这条出厂不生效，只是给你看「个人偏好」长什么样</td>
-        <td class="f">照这条的形状改成你自己的偏好：把 condition 换成你真要抓的形态，selfTest 写一正一反</td>
+        <td class="f">照这条的形状改成你自己的偏好：把 condition 换成你真要抓的形态，用例写一正一反（tests/&lt;包&gt;.json）</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
@@ -338,7 +396,7 @@
         <td class="id">PREF-PATH-LINK-01</td>
         <td class="t">示例：提到文件必须给可点链接</td>
         <td class="m">示例规则：同样是模板，改成「正文出现文件名就必须带 [名](路径)」</td>
-        <td class="f">把 condition 换成对 args 的断言，selfTest 写一正一反</td>
+        <td class="f">把 condition 换成对 args 的断言，用例写一正一反（tests/&lt;包&gt;.json）</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
@@ -480,9 +538,9 @@
     </table>
   </section>
 <section id="windows-powershell">
-    <h2>Windows 命令 <span class="en">windows-powershell</span> <span class="n">16 条</span></h2>
+    <h2>Windows 命令 <span class="en">windows-powershell</span> <span class="n">17 条</span></h2>
     <p class="what">Windows 和 PowerShell 上会真出事的那一类。写文本文件漏编码、给自动变量赋值、往 .ps1 里写中文丢 BOM、递归删除不带 -WhatIf、DELETE 不带 WHERE、往系统盘写东西。</p>
-    <p class="note">只在 Windows 上、且 shell 是 PowerShell 时生效的规则。换到 Linux 或 macOS 后这一整包都不装。　16 条里 11 条会当场拦住，5 条只提醒（记着，不拦）。</p>
+    <p class="note">只在 Windows 上、且 shell 是 PowerShell 时生效的规则。换到 Linux 或 macOS 后这一整包都不装。　17 条里 11 条会当场拦住，6 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add windows-powershell</code><button data-cmd="node tools/judge-packs.cjs add windows-powershell">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
@@ -612,6 +670,14 @@
         <td class="t">往系统盘或临时目录写东西、装东西（源在 C 盘的不算）</td>
         <td class="m">目标是系统盘或临时目录：临时目录会被清掉，系统目录改了会影响别的软件</td>
         <td class="f">工具和依赖装到 D 盘独立目录（D:\&lt;软件名&gt;\），纯临时文件明确放 _tmp 并在收尾清掉；把 C 盘的东西拷出来，改写目标路径就不拦了</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">WIN-SNIPPET-DATA-01</td>
+        <td class="t">拿截断输出当数据判结论</td>
+        <td class="m">这条命令只取了前几行——拿它数行数、判命中、算精确率会少算</td>
+        <td class="f">去掉截断参数重跑一次取完整结果；确实只看前几行，就在结论里写明「只看前 N 行」</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>

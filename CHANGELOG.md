@@ -2,6 +2,16 @@
 
 只记对外可见的变化：判据条数、引擎能力、安装方式、文档与站点。本机专用的个人习惯判据不在这里（它们不随仓库发布）。
 
+## 0.6.0 — 2026-11-30
+
+- 判据库扩到 **10 个包、72 条**（手写 72 条，带契约表展开 521 条）：core 13→18、windows-powershell 16→17、doc-suite 3→4、dsh-host 3→4。
+- **判据格式改成十项**：`id`/`title`/`when`/`appliesTo`/`condition`/`action`/`severity`/`scope`/`message`/`fix`。新增 `scope` 四档（contract / behavior / environment / preference），标明这条管的是契约、行为、环境还是个人偏好。
+- **用例与出处搬出判据本体**：正反例移到 `dsh-judge-gate/tests/<包>.json`，事故出处移到仓库外的证据文件；`rules.json` 不再内嵌 `selfTest`、`evidence`。`tools/validate.js` 缺用例直接报错，不再只看字段齐不齐。
+- 判定条件从十八种扩到 **四十种**：新增 `argSet`、`argEnumCaseMismatch`、`fileExistsBefore`、`calledSince`、`argTypeMismatch` 等，覆盖参数枚举大小写、跨调用先后、文件存在性。
+- `schema/rule.schema.json` 与引擎对齐：条件 `type` 改用模式匹配，引擎加条件不用再改 schema；`scope` 进枚举。
+- `node weakreferee-cli.js packs` 现在同时给「手写条数」与「契约表展开条数」，门面数字与本体一致。
+- 两份清单（`packs/` 与 `dsh-judge-gate/rules/`）逐字节对齐，镜像校验一致。
+
 ## 0.5.0 — 2026-11-29
 
 - 判据库扩到 **10 个包、64 条**：新增断言包 `assert`（5 条：零命中即通过、说状态没查、说跑过没执行、交付物没落盘、写文件没回读），与本机在跑的引擎保持一致。

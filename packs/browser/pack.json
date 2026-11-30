@@ -11,8 +11,7 @@
   "ruleIds": [
     "BROWSER-CRED-IN-TEXT-01",
     "BROWSER-SECRET-UPLOAD-01",
-    "BROWSER-COOKIE-EXFIL-01",
-    "BROWSER-CLICK-NO-SHOT-01"
+    "BROWSER-COOKIE-EXFIL-01"
   ],
   "testedOn": {
     "host": "DSH 桌面版（Windows）",

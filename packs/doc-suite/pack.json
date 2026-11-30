@@ -7,7 +7,7 @@
   "license": "AGPL-3.0-only",
   "appliesTo": {},
   "loadOrder": 20,
-  "rules": 3,
+  "rules": 4,
   "ruleIds": [
     "DOC-SAVE-OVERWRITE-01",
     "DOC-EXCEL-SHEET-REPLACE-01",

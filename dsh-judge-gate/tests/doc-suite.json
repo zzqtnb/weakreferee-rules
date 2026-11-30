@@ -1,0 +1,170 @@
+{
+  "pack": "doc-suite",
+  "needFs": [
+    "DOC-SAVE-OVERWRITE-01"
+  ],
+  "cases": {
+    "DOC-SAVE-OVERWRITE-01": [
+      {
+        "args": {
+          "path": "notes.md"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "path": "D:/tmp/never-exists-9f3a.docx"
+        },
+        "expect": "pass"
+      }
+    ],
+    "DOC-EXCEL-SHEET-REPLACE-01": [
+      {
+        "args": {
+          "file": "book.xlsx",
+          "sheets": [
+            {
+              "name": "Sheet1",
+              "rows": [
+                [
+                  "a"
+                ]
+              ]
+            }
+          ]
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file": "book.xlsx",
+          "cell_updates": [
+            {
+              "cell": "A1",
+              "value": 1
+            }
+          ]
+        },
+        "expect": "pass"
+      }
+    ],
+    "DOC-RAW-MARKUP-01": [
+      {
+        "args": {
+          "file": "a.docx",
+          "text": "<table><tr><td>x</td></tr></table>"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file": "a.docx",
+          "text": "第一段落"
+        },
+        "expect": "pass"
+      }
+    ],
+    "OFFICE-UNSAVED-01": [
+      {
+        "args": {},
+        "history": [
+          {
+            "tool": "office_edit",
+            "args": {},
+            "ok": true,
+            "at": 1794999000000
+          }
+        ],
+        "expect": "block",
+        "note": "刚编辑过文档，八步内没保存"
+      },
+      {
+        "args": {},
+        "history": [
+          {
+            "tool": "office_edit",
+            "args": {},
+            "ok": true,
+            "at": 1794999000000
+          },
+          {
+            "tool": "office_save",
+            "args": {},
+            "ok": true,
+            "at": 1794999001000
+          }
+        ],
+        "expect": "pass",
+        "note": "改完就保存了"
+      },
+      {
+        "args": {},
+        "history": [],
+        "expect": "pass",
+        "note": "没有历史：判不了，放行"
+      },
+      {
+        "args": {},
+        "history": [
+          {
+            "tool": "office_edit",
+            "args": {},
+            "ok": true,
+            "at": 1794999000000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999100000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999101000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999102000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999103000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999104000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999105000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999106000
+          },
+          {
+            "tool": "read",
+            "args": {},
+            "ok": true,
+            "at": 1794999107000
+          }
+        ],
+        "expect": "pass",
+        "note": "编辑后第 9 步才出门（超出 8 步窗口）→ 放行"
+      }
+    ]
+  },
+  "notes": {}
+}

@@ -1,0 +1,37 @@
+{
+  "pack": "publish",
+  "needFs": [],
+  "cases": {
+    "PUB-SECRET-IN-CMD-01": [
+      {
+        "args": {
+          "command": "curl -H \"Authorization: token ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaa\" API_ENDPOINT"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "command": "git credential fill"
+        },
+        "expect": "pass"
+      }
+    ],
+    "PUB-HOSTPATH-IN-CONTENT-01": [
+      {
+        "args": {
+          "file_path": "D:/demo/a.md",
+          "content": "配置在 D:\\\\Users\\\\me\\\\app\\\\config"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "file_path": "D:/demo/a.md",
+          "content": "配置在 <DSH_HOME>"
+        },
+        "expect": "pass"
+      }
+    ]
+  },
+  "notes": {}
+}

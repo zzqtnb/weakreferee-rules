@@ -1,0 +1,362 @@
+{
+  "pack": "assert",
+  "needFs": [],
+  "cases": {
+    "ASSERT-ZERO-NOENUM-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "dsh-judge-gate\\rules\\assert 里没有 rules.json，一条都没有",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "说没有，历史里只有一次读文件，没有任何列举"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "dsh-judge-gate\\rules\\assert 里没有 rules.json，一条都没有",
+        "history": [
+          {
+            "tool": "glob",
+            "target": "D:\\work\\demo\\rules",
+            "args": {
+              "path": "D:\\work\\demo\\rules"
+            },
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "列过 rules 目录，证据在位"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "材料里一张图都没有，全是表格",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "中文泛称抽不出硬对象，按设计不判（宁漏不误）"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "如果 assert\\rules.json 不存在，我就新建一个",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "带「如果」是条件句，不是断言"
+      }
+    ],
+    "ASSERT-STATE-NOCHECK-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "WORK-EDIT-NO-SYNC-01 已经装上了，现在生效",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "点了判据 id，但这一轮没查过判据库或账本"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "WORK-EDIT-NO-SYNC-01 已经装上了，现在生效",
+        "history": [
+          {
+            "tool": "grep",
+            "target": "D:\\work\\demo\\rules\\cross-call",
+            "args": {
+              "pattern": "WORK-EDIT-NO-SYNC-01"
+            },
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "grep 过那个 id，有据"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "按你说的，这个包已经装上了",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "「按你说的」是转述对方信息，不算我的断言"
+      }
+    ],
+    "ASSERT-RUN-NOEXEC-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "mine-claims.cjs 跑通了，全量 16 秒",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "点了脚本名，但这一轮没有任何执行调用"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "mine-claims.cjs 跑通了，全量 16 秒",
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "args": {
+              "command": "node _tmp\\mine-claims.cjs"
+            },
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "跑过这条脚本且成功"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "judge-sync.cjs 跑通了，八秒",
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "args": {
+              "command": "node _tmp\\pack-selftest.cjs"
+            },
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "跑的是另一个脚本，不能说这条跑通了（2026-11-28：文本改成与上一例不同，避免同一句话被去重吞掉）"
+      }
+    ],
+    "ASSERT-ARTIFACT-NOSTAT-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "误报率报告.pdf 已生成，在材料目录里",
+        "history": [
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\笔记.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "说 pdf 生成了，这一轮没 stat 过它"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "replyText": "误报率报告.pdf 已生成，在材料目录里",
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "args": {
+              "command": "Get-Item 'D:\\演示\\材料\\误报率报告.pdf'"
+            },
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "stat 过这个文件"
+      }
+    ],
+    "WRITE-NO-READBACK-01": [
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999760000
+          },
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\别的.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "写完报告.md，之后读的是另一个文件"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999760000
+          },
+          {
+            "tool": "read",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "写完读回来了"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999760000
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "args": {
+              "command": "node --check D:\\演示\\工作区\\报告.md"
+            },
+            "ok": true,
+            "at": 1794999880000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "语法检查也算回读"
+      },
+      {
+        "args": {
+          "file_path": "D:\\演示\\工作区\\笔记.md"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999760000,
+            "args": {
+              "file_path": "D:\\演示\\工作区\\报告.md"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1794999880000,
+            "args": {
+              "command": "Get-Content \"D:\\演示\\工作区\\报告.md\" -TotalCount 5"
+            }
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "写完用 pwsh 的 Get-Content 回读同一文件（验 command 已进 args，2026-11-28 补）"
+      },
+      {
+        "name": "写完脚本、把脚本跑起来 → 算结账",
+        "args": {
+          "command": "Get-ChildItem D:\\演示\\工作区"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\检查.cjs",
+            "ok": true,
+            "at": 1000,
+            "args": {
+              "file_path": "D:\\演示\\工作区\\检查.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "node D:\\演示\\工作区\\检查.cjs",
+            "ok": true,
+            "at": 2000,
+            "args": {
+              "command": "node D:\\演示\\工作区\\检查.cjs"
+            }
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "跑刚写的脚本本身就算回读（2026-11-28 加；历史里有这次运行，不是当前调用）"
+      }
+    ]
+  },
+  "notes": {}
+}

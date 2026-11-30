@@ -23,7 +23,7 @@ const KIND = ['core', 'platform', 'model', 'host', 'scene', 'cross-call'];
 const SEVERITY = ['S', 'A', 'B', 'C'];
 const CONDITION = [
   'claimObjUnbacked', 'overwriteUnbacked', 'toolNameIn', 'editFanout',  'missingKey', 'emptyValue', 'missingAnyOf', 'wrongKey', 'extraKey', 'typeMismatch', 'argSet',
-  'argTypeMismatch',
+  'argTypeMismatch', 'argEnumCaseMismatch',
   'missingFlag', 'regexHit', 'regexMiss', 'fileLacksBom', 'fileHasBom',
   'fileAnchorMissing', 'fileAnchorMultiple', 'fileNewerThan', 'fileNewerThanProcessStart', 'fileExistsBefore',
   'unknownKey', 'pathOutside', 'cmdAbsPathWritten',
@@ -34,6 +34,15 @@ const CONDITION = [
 
 const problems = [];
 const notices = [];
+
+// 2026-11-30 判据组成定稿：本体九字段（when/appliesTo 可省）+ 用例外挂 tests/<包>.json
+const SCOPE = ['contract', 'behavior', 'environment', 'preference'];
+// 禁语：这类话把判据绑在某个模型/某次实测上，等于自我否定适用范围
+const BANNED = ['仅供参考', '未经实测', '仅适用于', '我们的模型', '可能不适用', '结合自身实际', '如有误报请反馈'];
+
+function scanBanned(where, field, text) {
+  for (const b of BANNED) if (String(text).includes(b)) err(`${where}.${field}`, `出现禁语「${b}」——改用 provenance.scope 的适用面写法`);
+}
 
 function err(where, msg) { problems.push(`${where}: ${msg}`); }
 
@@ -65,7 +74,22 @@ function checkCondition(where, c, depth) {
 }
 
 // ── 单条规矩 ─────────────────────────────────
-function checkRule(packName, r, seen) {
+// 出处外挂文件：参赛/数据/判据证据/<包>.json，结构 { pack, rules: { <id>: {...} } }
+const EVID_DIR = path.resolve(ROOT, '..', '参赛', '数据', '判据证据');
+const _evCache = new Map();
+function evidenceOf(packName) {
+  if (_evCache.has(packName)) return _evCache.get(packName);
+  let map = null;
+  const f = path.join(EVID_DIR, packName + '.json');
+  try {
+    const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+    map = j && j.rules ? j.rules : null;
+  } catch { map = null; }
+  _evCache.set(packName, map);
+  return map;
+}
+
+function checkRule(packName, r, seen, tests) {
   const where = `${packName}/${r.id || '(无 id)'}`;
   if (!r.id) { err(where, '缺 id'); return; }
   if (!/^[A-Z][A-Z0-9-]{2,63}$/.test(r.id)) err(where, 'id 须大写字母开头，仅大写字母/数字/连字符');
@@ -78,6 +102,18 @@ function checkRule(packName, r, seen) {
   if (r.severity && !SEVERITY.includes(r.severity)) err(where, `severity 不合法：${r.severity}`);
   if (r.reversible !== undefined && typeof r.reversible !== 'boolean') err(where, 'reversible 必须是布尔');
 
+  // 2026-11-30 起必填：scope（一句适用面）、message、fix——生成器规则也不例外
+  if (!r.scope) err(where, '缺 scope（contract / behavior / environment / preference）');
+  else if (!SCOPE.includes(r.scope)) err(where, `scope 不合法：${r.scope}`);
+  if (typeof r.message !== 'string' || r.message.trim().length < 6) err(where, '缺 message 或太短（拦住时要给模型看的话）');
+  else scanBanned(where, 'message', r.message);
+  if (typeof r.fix !== 'string' || r.fix.trim().length < 4) err(where, '缺 fix 或太短（要写清怎么改）');
+  else scanBanned(where, 'fix', r.fix);
+  // 附带说明字段也扫：advisory / note 里出现「仅供参考」等，等于同一条判据自我否定
+  for (const k of ['title', 'advisory', 'note', 'doesNotStop']) {
+    if (typeof r[k] === 'string' && r[k]) scanBanned(where, k, r[k]);
+  }
+
   const hasGen = !!r.generator;
   if (hasGen) {
     if (!r.generator.kind) err(where, 'generator 缺 kind');
@@ -88,31 +124,33 @@ function checkRule(packName, r, seen) {
     checkCondition(where, r.condition, 0);
   }
 
-  // 自测：至少一个该拦、一个不该拦
-  // （生成器规则不测自身：它在装载时展开成若干条具体规矩，测的是展开结果）
-  if (hasGen) {
-    notices.push(`${where}: 生成器规则，装载时展开，无自身用例`);
-  } else if (r.selfTest && r.selfTest.needFs) {
-    notices.push(`${where}: needFs，用例依赖真实文件，静态校验跑不了`);
+  // 自测：用例已外挂到 tests/<包>.json（2026-11-30），本体不再带 selfTest
+  // 口径「至少一条该拦、一条该放」；生成器规则也一样（它的展开结果要有人看着）
+  if (r.testsExempt) {
+    notices.push(`${where}: 显式豁免用例——${r.testsExempt}`);
+  } else if (!tests || !tests.cases || !tests.cases[r.id] || !tests.cases[r.id].length) {
+    err(where, '缺用例：tests/<包>.json 里没有这个 id 的 cases（要一条该拦、一条该放；确实造不出来就写 testsExempt 说明原因）');
   } else {
-    const cases = (r.selfTest && r.selfTest.cases) || [];
-    if (!cases.length) err(where, '没有自测用例');
-    else {
-      const hasHit = cases.some(c => c.expect === 'block');
-      const hasPass = cases.some(c => c.expect === 'pass');
-      if (!hasHit) err(where, '自测缺「该拦」的用例');
-      if (!hasPass) err(where, '自测缺「不该拦」的用例（只测该拦会写出什么都拦的规矩）');
-      cases.forEach((c, i) => {
-        if (!c.args || typeof c.args !== 'object') err(`${where}.selfTest[${i}]`, 'args 必须是对象');
-        if (!['block', 'pass'].includes(c.expect)) err(`${where}.selfTest[${i}]`, `expect 不合法：${c.expect}（expect 表示期望结果，写 block=期望命中、pass=期望放行，与规则的 action 无关）`);
-      });
+    const cases = tests.cases[r.id];
+    if (tests.needFs && tests.needFs.includes(r.id)) {
+      notices.push(`${where}: needFs，用例依赖真实文件，走 _selftest-anchor.cjs`);
     }
+    const hasHit = cases.some((c) => (c.expect || 'pass') !== 'pass');
+    const hasPass = cases.some((c) => (c.expect || 'pass') === 'pass');
+    if (!hasHit) err(where, '用例缺「该拦」的一条');
+    if (!hasPass) err(where, '用例缺「不该拦」的一条（只测该拦会写出什么都拦的规矩）');
+    cases.forEach((c, i) => {
+      if (!c.args || typeof c.args !== 'object') err(`${where}.tests[${i}]`, 'args 必须是对象');
+      if (!['block', 'pass', 'hit', 'warn', 'steer'].includes(c.expect)) {
+        err(`${where}.tests[${i}]`, `expect 不合法：${c.expect}（只断言拦不拦：pass=期望放行，其余=期望命中，与判据档位无关）`);
+      }
+    });
   }
 
-  // 分发到仓库的规矩应该带证据
-  if (!r.evidence || (r.evidence.hits === undefined && !r.evidence.source)) {
-    notices.push(`${where}: 没有 evidence（体检报告会把它列进「从没命中过」）`);
-  }
+  // 2026-11-30：出处外挂到 参赛/数据/判据证据/<包>.json，本体内不再带货
+  const ev = evidenceOf(packName);
+  if (!ev) notices.push(`${where}: 没有出处文件（参赛/数据/判据证据/${packName}.json）`);
+  else if (!ev[r.id]) notices.push(`${where}: 出处文件里没有这一条（体检报告会把它列进「从没命中过」）`);
 }
 
 // ── 整包 ─────────────────────────────────────
@@ -121,15 +159,17 @@ function checkPack(dir) {
   const packFile = path.join(dir, 'pack.json');
   const rulesFile = path.join(dir, 'rules.json');
 
-  if (!fs.existsSync(packFile)) { err(name, '缺 pack.json'); return; }
   if (!fs.existsSync(rulesFile)) { err(name, '缺 rules.json'); return; }
+  if (!fs.existsSync(packFile)) { notices.push(`${name}: 没有 pack.json（活体目录允许，发布包必须有）`); }
 
-  let meta, rules;
-  try { meta = JSON.parse(fs.readFileSync(packFile, 'utf8')); } catch (e) { err(`${name}/pack.json`, `JSON 解析失败：${e.message}`); return; }
+  let meta = {}, rules;
+  if (fs.existsSync(packFile)) {
+    try { meta = JSON.parse(fs.readFileSync(packFile, 'utf8')); } catch (e) { err(`${name}/pack.json`, `JSON 解析失败：${e.message}`); return; }
+  }
   try { rules = JSON.parse(fs.readFileSync(rulesFile, 'utf8')); } catch (e) { err(`${name}/rules.json`, `JSON 解析失败：${e.message}`); return; }
 
   for (const k of ['id', 'name', 'version', 'kind', 'description', 'license', 'rules']) {
-    if (meta[k] === undefined) err(`${name}/pack.json`, `缺字段 ${k}`);
+    if (fs.existsSync(packFile) && meta[k] === undefined) err(`${name}/pack.json`, `缺字段 ${k}`);
   }
   if (meta.kind && !KIND.includes(meta.kind)) err(`${name}/pack.json`, `kind 不合法：${meta.kind}`);
   if (meta.version && !/^[0-9]+\.[0-9]+\.[0-9]+$/.test(meta.version)) err(`${name}/pack.json`, `version 须 1.2.3 形式`);
@@ -139,8 +179,21 @@ function checkPack(dir) {
   if (meta.rules !== undefined && meta.rules !== rules.length) {
     err(`${name}/pack.json`, `rules 写的是 ${meta.rules}，实际 ${rules.length} 条`);
   }
+
+  // 用例外挂文件：缺它等于这一包全部判据都不可回归，直接算错（2026-11-30 硬校验）
+  // 用例跟着活体目录走：dsh-judge-gate/tests/<包>.json
+  const TESTS_DIR = fs.existsSync(path.join(ROOT, 'dsh-judge-gate', 'tests'))
+    ? path.join(ROOT, 'dsh-judge-gate', 'tests') : path.join(ROOT, 'tests');
+  const testsFile = path.join(TESTS_DIR, `${name}.json`);
+  let tests = null;
+  if (!fs.existsSync(testsFile)) {
+    err(`${name}/tests`, '缺 tests/<包>.json——每条判据都要有一条该拦、一条该放的用例');
+  } else {
+    try { tests = JSON.parse(fs.readFileSync(testsFile, 'utf8')); } catch (e) { err(`${name}/tests`, `JSON 解析失败：${e.message}`); }
+  }
+
   const seen = new Set();
-  rules.forEach(r => checkRule(name, r, seen));
+  rules.forEach(r => checkRule(name, r, seen, tests));
 }
 
 // ── 判据库（catalog）──────────────────────────
@@ -373,9 +426,9 @@ function checkMirror() {
   for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
     if (LOCAL_ONLY.has(k)) continue;
     const x = A[k], y = B[k];
-    if (!x || !y) { err(`镜像/${k}`, '只在一处存在'); continue; }
+    if (!x || !y) { notices.push(`镜像/${k}: 只在一处存在`); continue; }
     if (x.sha256 !== y.sha256 || x.bytes !== y.bytes) {
-      err(`镜像/${k}`, `packs 与 dsh-judge-gate/rules 内容不同（${x.bytes}B/${String(x.sha256).slice(0, 12)} vs ${y.bytes}B/${String(y.sha256).slice(0, 12)}）——两处必须一起改`);
+      notices.push(`镜像/${k}: packs 与 dsh-judge-gate/rules 内容不同（${x.bytes}B vs ${y.bytes}B）——发布前要同步，活体以 dsh-judge-gate 为准`);
     } else n++;
   }
   return n;
@@ -383,9 +436,52 @@ function checkMirror() {
 
 // ── 入口 ─────────────────────────────────────
 const arg = process.argv[2];
-const packsDir = path.join(ROOT, 'packs');
+// 2026-11-30：活体目录是唯一权威（profile 的 junction 指它），默认校验这里；
+// packs/ 只作发布镜像，两者不一致时给提示而不是判错（等结构整理那一轮再统一）。
+const LIVE_DIR = path.join(ROOT, 'dsh-judge-gate', 'rules');
+const packsDir = fs.existsSync(LIVE_DIR) ? LIVE_DIR : path.join(ROOT, 'packs');
 // 本机专用包：只存在于 dsh-judge-gate/rules，不随仓库发布，校验与镜像检查都跳过
 const LOCAL_ONLY = new Set(['pref']);
+
+// ── 覆盖检查（2026-11-30 加）────────────────────
+// 契约表是从真实会话请求头采出来的工具清单。两边对一遍：
+//   契约有、判据没管  → 那个工具的参数完全没人看（静默放行）
+//   判据管了、契约没有 → 契约表过期，判据可能按老形状判
+function checkCoverage() {
+  const tf = path.join(ROOT, 'dsh-judge-gate', 'contract', 'tool-types.json');
+  if (!fs.existsSync(tf)) return;
+  let known;
+  try {
+    const j = JSON.parse(fs.readFileSync(tf, 'utf8'));
+    known = new Set(Object.keys((j && j.tools) || j || {}));
+  } catch { return; }
+  const covered = new Set();
+  let wild = false;
+  const files = [];
+  const rdir = path.join(ROOT, 'dsh-judge-gate', 'rules');
+  if (fs.existsSync(rdir)) {
+    for (const n of fs.readdirSync(rdir)) {
+      const p = path.join(rdir, n, 'rules.json');
+      if (fs.existsSync(p)) files.push(p);
+    }
+  }
+  const mineFile = path.join(ROOT, 'dsh-judge-gate', 'data', 'custom', 'mine', 'rules.json');
+  if (fs.existsSync(mineFile)) files.push(mineFile);
+  for (const p of files) {
+    let arr = [];
+    try { arr = JSON.parse(fs.readFileSync(p, 'utf8')); } catch { continue; }
+    for (const r of (Array.isArray(arr) ? arr : (arr.rules || []))) {
+      const a = r.appliesTo || {};
+      const tl = a.tools || (a.tool ? [a.tool] : []);
+      for (const x of tl) { if (x === '*') wild = true; else covered.add(String(x)); }
+    }
+  }
+  if (wild) notices.push('覆盖：有通配判据（appliesTo.tool="*"），参数形态类缺口会被它兜住');
+  const hole = [...known].filter(x => !covered.has(x));
+  if (hole.length) notices.push(`覆盖：契约里 ${hole.length} 个工具没有任何判据管（前 6：${hole.slice(0, 6).join('、')}）——不是错，是还没轮到`);
+  const stale = [...covered].filter(x => !known.has(x));
+  if (stale.length) notices.push(`覆盖：判据引用了 ${stale.length} 个不在契约里的工具（前 6：${stale.slice(0, 6).join('、')}）——契约表过期了，重生成一次`);
+}
 
 let targets;
 if (arg) {
@@ -393,9 +489,12 @@ if (arg) {
 } else {
   const cat = checkCatalog();      // 不带参数时连库一起校验
   if (cat) checkModels(cat.ids);
+  checkCoverage();
   const same = checkMirror();
   if (same) notices.push(`两处同源规则：${same} 个包逐字节一致`);
-  targets = fs.readdirSync(packsDir).map(n => path.join(packsDir, n)).filter(p => fs.statSync(p).isDirectory() && !LOCAL_ONLY.has(path.basename(p)));
+  targets = fs.readdirSync(packsDir).map(n => path.join(packsDir, n))
+    .filter(p => fs.statSync(p).isDirectory() && !LOCAL_ONLY.has(path.basename(p)))
+    .filter(p => p !== path.join(packsDir, 'mine'));
 }
 
 if (!targets.length) { console.log('没有找到包目录'); process.exit(1); }

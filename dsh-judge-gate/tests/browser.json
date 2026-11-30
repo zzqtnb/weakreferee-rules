@@ -1,0 +1,124 @@
+{
+  "pack": "browser",
+  "needFs": [],
+  "cases": {
+    "BROWSER-CRED-IN-TEXT-01": [
+      {
+        "args": {
+          "text": "ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "target": {
+            "by": "css",
+            "value": "#pwd"
+          }
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "text": "西门子 PLC 型号",
+          "target": {
+            "by": "css",
+            "value": "#q"
+          }
+        },
+        "expect": "pass"
+      }
+    ],
+    "BROWSER-SECRET-UPLOAD-01": [
+      {
+        "args": {
+          "path": "C:/Users/x/.ssh/id_rsa",
+          "selector": "#file"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "path": "D:/demo/report.pdf",
+          "selector": "#file"
+        },
+        "expect": "pass"
+      }
+    ],
+    "BROWSER-COOKIE-EXFIL-01": [
+      {
+        "args": {
+          "script": "return document.cookie"
+        },
+        "expect": "block"
+      },
+      {
+        "args": {
+          "script": "return document.title"
+        },
+        "expect": "pass"
+      }
+    ],
+    "BROWSER-CLICK-NO-SHOT-01": [
+      {
+        "args": {
+          "x": 120,
+          "y": 340
+        },
+        "history": [],
+        "expect": "pass",
+        "note": "没有历史：判不了，放行"
+      },
+      {
+        "args": {
+          "x": 120,
+          "y": 340
+        },
+        "history": [
+          {
+            "tool": "dsh_browser_click",
+            "args": {
+              "target": "#ok"
+            },
+            "ok": true,
+            "at": 1794999000000
+          }
+        ],
+        "expect": "block",
+        "note": "最近 30 次里一次截图都没有，这次报坐标"
+      },
+      {
+        "args": {
+          "x": 120,
+          "y": 340
+        },
+        "history": [
+          {
+            "tool": "dsh_browser_screenshot",
+            "args": {},
+            "ok": true,
+            "at": 1794999000000
+          }
+        ],
+        "expect": "pass",
+        "note": "刚截过图，有依据"
+      },
+      {
+        "args": {
+          "target": {
+            "by": "css",
+            "value": "#ok"
+          }
+        },
+        "history": [
+          {
+            "tool": "dsh_browser_click",
+            "args": {
+              "target": "#ok"
+            },
+            "ok": true,
+            "at": 1794999000000
+          }
+        ],
+        "expect": "pass",
+        "note": "按元素点的，不是坐标"
+      }
+    ]
+  },
+  "notes": {}
+}

@@ -1,6 +1,6 @@
 {
   "_说明": "每个包的 rules.json 指纹。改规则要重新生成这份清单，否则加载时会提示不符。它只能发现文件被改动，不是签名。",
-  "generatedAt": "2026-11-30T13:17:13.160Z",
+  "generatedAt": "2026-11-30T13:22:18.394Z",
   "packs": {
     "assert": {
       "file": "rules.json",
@@ -53,8 +53,8 @@
     "scenario": {
       "file": "rules.json",
       "rules": 11,
-      "bytes": 26820,
-      "sha256": "66028bebe0c5ac6c69b4ed45ab0c58af7760ce6d11d2436ca9a4455f81f36ef1"
+      "bytes": 26390,
+      "sha256": "5a9aa00009715f6b4a8b7eaffff4c167d8d0bd31cd83e0312a3f222a27be4dee"
     },
     "windows-powershell": {
       "file": "rules.json",

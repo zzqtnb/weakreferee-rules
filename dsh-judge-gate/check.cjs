@@ -4,7 +4,7 @@
  * 用法：
  *   node check.cjs --selfcheck
  *       零件与规则自检：paramcheck 能不能载入、三份契约表在不在、
- *       规则包装了几条、被拒装几条。exit 0 全好 / 1 有问题。
+ *       清单里装了几个包、装了几条、被拒装几条。exit 0 全好 / 1 有问题。
  *
  *   node check.cjs <工具名> key=value [key=value ...]
  *       主判定（paramcheck）与新引擎（规则包）各判一次并排输出。
@@ -13,7 +13,15 @@
  *   node check.cjs <工具名> --arg '{"command":"..."}'
  *       参数里带空格、引号、中文时用这个，整段 JSON 传进来更省事。
  *
+ *   node check.cjs ... --all-packs
+ *       不管清单，按 rules/ 下全部包判一次（改判据的人看全量用）。
+ *
  * 它只读、不写日志、不挂 guard：问完就退，跟真闸判的是同一份代码。
+ *
+ * 2026-12-01 改：装着哪几个包按 data/judges-installed.json 读，跟真闸同口径。
+ * 之前这里把 core / windows-powershell / dsh-host 三个目录写死，清单一条都没装时
+ * 它照样报「装 48 条」、照样打出 CORE-HTTPS-01——拿它当安装验收，空转和装齐长得
+ * 一模一样，等于体温计不管有病没病都显示 37 度。要全量看用 --all-packs。
  */
 'use strict';
 
@@ -23,11 +31,8 @@ const fs = require('fs');
 const SELF_DIR = __dirname;
 const LIB = path.join(SELF_DIR, 'lib');
 const ENGINE = path.join(SELF_DIR, 'engine');
-const RULE_DIRS = [
-  path.join(SELF_DIR, 'rules', 'core'),
-  path.join(SELF_DIR, 'rules', 'windows-powershell'),
-  path.join(SELF_DIR, 'rules', 'dsh-host'),
-];
+const RULES = path.join(SELF_DIR, 'rules');
+const DATA_DIR = process.env.DSH_JUDGE_DATA || path.join(SELF_DIR, 'data');
 if (!process.env.DSH_JUDGE_TOOLS_DIR) process.env.DSH_JUDGE_TOOLS_DIR = LIB;
 
 // 条目级启用名单（2026-11-23 加）：只想判目录里点名的几条时用它。
@@ -43,16 +48,64 @@ const skipArg = preArg('--skip');
 if (onlyArg) process.env.DSH_JUDGE_ONLY = onlyArg;
 if (skipArg) process.env.DSH_JUDGE_SKIP = skipArg;
 
+// rules/ 下所有带 rules.json 的包目录（--all-packs 与自检的「能装哪些」都用它）
+function listPackDirs() {
+  try {
+    return fs.readdirSync(RULES, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && fs.existsSync(path.join(RULES, d.name, 'rules.json')))
+      .map((d) => path.join(RULES, d.name))
+      .sort();
+  } catch { return []; }
+}
+
+// 装哪几个包：默认读安装清单，与 index.js 的解析同一套口径。
+function resolvePacks() {
+  const all = process.argv.includes('--all-packs') || process.env.DSH_JUDGE_ALL_PACKS === '1';
+  if (all) {
+    const dirs = listPackDirs();
+    return { source: 'rules/ 下全部包（--all-packs）', packs: null, dirs, listFile: null, missing: [] };
+  }
+  let packs = (process.env.DSH_JUDGE_PACKS || '').split(',').map((s) => s.trim()).filter(Boolean);
+  const listFile = path.join(DATA_DIR, 'judges-installed.json');
+  const hasFile = fs.existsSync(listFile);
+  if (!packs.length && hasFile) {
+    try {
+      const j = JSON.parse(fs.readFileSync(listFile, 'utf8').replace(/^\uFEFF/, ''));
+      packs = Array.isArray(j.packs) ? j.packs : [];
+    } catch { packs = []; }
+  }
+  const dirs = [];
+  const missing = [];
+  for (const p of packs) {
+    if (p === 'mine' || p === 'custom') {
+      // 自建包不走 rules/，在 data/custom/<名字>/rules.json
+      const cr = path.join(DATA_DIR, 'custom');
+      try {
+        for (const d of fs.readdirSync(cr, { withFileTypes: true })) {
+          const fp = path.join(cr, d.name);
+          if (d.isDirectory() && fs.existsSync(path.join(fp, 'rules.json'))) dirs.push(fp);
+        }
+      } catch { /* 还没有自建包 */ }
+      continue;
+    }
+    if (!/^[A-Za-z0-9][A-Za-z0-9_-]*$/.test(p)) { missing.push(p); continue; }
+    if (fs.existsSync(path.join(RULES, p, 'rules.json'))) dirs.push(path.join(RULES, p));
+    else missing.push(p);
+  }
+  const source = hasFile ? '安装清单 ' + listFile : '没有安装清单（' + listFile + ' 不存在）';
+  return { source, packs, dirs, listFile: hasFile ? listFile : null, missing };
+}
+
 function loadMain() {
   const pc = require(path.join(LIB, 'paramcheck.js'));
   if (typeof pc.check !== 'function') throw new Error('lib/paramcheck.js 没有导出 check()');
   return { check: pc.check, checkText: typeof pc.checkText === 'function' ? pc.checkText : null };
 }
 
-function loadEngine() {
+function loadEngine(resolved) {
   const JE = require(path.join(ENGINE, 'judge.js'));
   const EX = require(path.join(ENGINE, 'expand.js'));
-  const rs0 = JE.load(RULE_DIRS, JE.ENV);
+  const rs0 = JE.load(resolved.dirs, JE.ENV);
   const ex = EX.expandAll(rs0.rules, { dir: LIB });
   const pre = ex.rules.filter((r) => (r.when || 'tool:pre') === 'tool:pre');
   return { JE, loaded: rs0.rules.length, rejected: rs0.rejected, expanded: pre.length, pre,
@@ -69,9 +122,6 @@ function selfcheck() {
     'engine/package.json',
     'engine/judge.js',
     'engine/expand.js',
-    'rules/core/rules.json',
-    'rules/windows-powershell/rules.json',
-    'rules/dsh-host/rules.json',
   ];
   let bad = 0;
   for (const rel of need) {
@@ -87,9 +137,23 @@ function selfcheck() {
     bad++;
     console.log('主判定 paramcheck: 载入失败 ' + e.message);
   }
+  const resolved = resolvePacks();
+  const allPacks = listPackDirs().map((d) => path.basename(d));
+  console.log('判据来源: ' + resolved.source);
+  console.log('能装哪些: ' + (allPacks.length ? allPacks.join('、') + '（共 ' + allPacks.length + ' 个包）' : 'rules/ 下一个包都没有'));
+  if (resolved.packs) console.log('清单里装: ' + (resolved.packs.length ? resolved.packs.join('、') : '一个包都没装'));
+  if (resolved.missing.length) {
+    bad++;
+    console.log('  ⚠ 清单里这些包找不到: ' + resolved.missing.join('、'));
+  }
   try {
-    const e = loadEngine();
-    console.log('规则包: 装 ' + e.loaded + ' 条，展开后 ' + e.expanded + ' 条，拒装 ' + e.rejected.length + ' 条');
+    const e = loadEngine(resolved);
+    if (!resolved.dirs.length) {
+      console.log('规则包: 空转（清单里一个包都没装，这是正常状态——装什么由使用者决定）');
+      console.log('  要看全部包的判定效果: 加 --all-packs');
+    } else {
+      console.log('规则包: 装 ' + e.loaded + ' 条，展开后 ' + e.expanded + ' 条，拒装 ' + e.rejected.length + ' 条');
+    }
     if (e.only.length || e.skip.length) {
       console.log('  名单: ' + (e.only.length ? '只装 ' + e.only.join('、') : '不限')
         + (e.skip.length ? '，排除 ' + e.skip.join('、') : '') + '，没装 ' + e.filtered.length + ' 条');
@@ -138,6 +202,7 @@ function main() {
   if (!tool) { console.log('没给工具名。用法见 node check.cjs --help'); return 2; }
 
   const out = { tool, args, main: null, engine: null };
+  const resolved = resolvePacks();
 
   // 主判定（真闸用的那份）
   try {
@@ -158,15 +223,22 @@ function main() {
     out.main = { status: '错误', judge: '-', notes: e.message };
   }
 
-  // 新引擎（规则包，默认只旁路对照）
+  // 新引擎（规则包，按清单装载）
+  let engineEmpty = false;
   try {
-    const e = loadEngine();
-    const hits = e.JE.judge({ when: 'tool:pre', tool, args }, e.pre);
-    const v = e.JE.adjudicate(hits);
-    out.engine = {
-      action: (v && v.action) || 'pass',
-      rules: hits.map((h) => (h.ruleId || (h.rule && h.rule.id) || '?') + ':' + (h.action || '?')),
-    };
+    const e = loadEngine(resolved);
+    if (!resolved.dirs.length) {
+      engineEmpty = true;
+      out.engine = { action: '空转', rules: [] };
+    } else {
+      const hits = e.JE.judge({ when: 'tool:pre', tool, args }, e.pre);
+      const v = e.JE.adjudicate(hits);
+      out.engine = {
+        action: (v && v.action) || 'pass',
+        rules: hits.map((h) => (h.ruleId || (h.rule && h.rule.id) || '?') + ':' + (h.action || '?')),
+        count: e.expanded,
+      };
+    }
   } catch (e) {
     out.engine = { action: '错误', rules: [e.message] };
   }
@@ -174,11 +246,19 @@ function main() {
   console.log('工具    : ' + tool);
   console.log('主判定  : ' + out.main.status + (out.main.judge !== 'J3' || out.main.status === '拦下' ? ' [' + out.main.judge + ']' : '') +
     (out.main.notes ? ' ' + out.main.notes : ''));
-  console.log('新引擎  : ' + out.engine.action + (out.engine.rules.length ? ' [' + out.engine.rules.join(' ') + ']' : ''));
+  if (engineEmpty) {
+    console.log('新引擎  : 空转（没装任何判据包，规则一条都没生效；装判据用 tools/judge-packs.cjs add <包名>）');
+    console.log('判据来源: ' + resolved.source);
+  } else {
+    console.log('新引擎  : ' + out.engine.action + (out.engine.rules.length ? ' [' + out.engine.rules.join(' ') + ']' : ''));
+    console.log('判据来源: ' + resolved.source + '｜本次装载 ' + (out.engine.count || 0) + ' 条');
+    const a0 = out.main.status === '拦下';
+    const b0 = out.engine.action === 'block';
+    console.log('一致    : ' + (a0 === b0 ? '是（都' + (a0 ? '拦' : '放') + '）' : '否（主判定' + (a0 ? '拦' : '放') + '、新引擎' + (b0 ? '拦' : '放') + '）'));
+  }
+
   const a = out.main.status === '拦下';
   const b = out.engine.action === 'block';
-  console.log('一致    : ' + (a === b ? '是（都' + (a ? '拦' : '放') + '）' : '否（主判定' + (a ? '拦' : '放') + '、新引擎' + (b ? '拦' : '放') + '）'));
-
   if (a || b) return 1;
   return out.main.status === '未验' ? 2 : 0;
 }

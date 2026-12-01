@@ -4,7 +4,7 @@
 
 判定只看机器当场能判的东西——缺必填键、形近错键、多余键、非法 JSON；写文本文件漏 `-Encoding`；给 PowerShell 自动变量赋值；往 `.ps1` 写中文不带 BOM；往 `.bat`/`.cmd` 写中文（控制台按 GBK 读，必乱码）；判据代码比宿主新（改了没重启，闸跑的还是旧逻辑）；一次写了多个文件没备份；命令里有删/改绝对路径的文件动词而没先备份。判不了的它不猜，只记一行。
 
-当前 14 条规则、分三包：`core` 2 条（工具参数形态）、`windows-powershell` 9 条（PowerShell 与批处理的写读坑）、`dsh-host` 3 条（闸自己的状态与备份）。条数以 `rules/manifest.json` 为准。
+包里带十个判据包（`rules/` 下各一个目录：assert、browser、core、cross-call、doc-suite、dsh-host、preference、publish、scenario、windows-powershell）。**条数与包清单不写死在文档里**——跑 `node tools/judge-packs.cjs list` 看这台机器装了哪些，或读 `rules/manifest.json` 看一共能装哪些。
 
 包里自带全部运行零件（判据代码、引擎、规则包、契约表），**装到哪台机器都从自己所在的目录找**，不认本机路径。
 

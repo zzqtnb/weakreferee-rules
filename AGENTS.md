@@ -6,7 +6,8 @@
 ## 先搞清楚这是什么（三句）
 
 1. 它在 AI 调工具之前判一次「这次调用的参数写对没有」：缺必填键、键名写成形近词、写文本文件漏编码、改文件前锚点丢了。
-2. 判据是数据，不是代码：`catalog/` 是目录（看有哪些），`packs/` 是挑好的一批（按域整包装），`data/judges-installed.json` 是这台机器上到底装了哪些——**清单空着它就不拦任何东西，这是设计，不是坏了**。
+2. 判据是数据，不是代码：`catalog/` 是目录（看有哪些），`packs/` 是挑好的一批（按域整包装），`data/judges-installed.json` 是这台机器上到底装了哪些。
+   **清单空着＝判据包一条都不判（空转）；参数形态的基础判定（缺必填键、只收 https）不依赖清单，照常生效**——这是设计，不是坏了。
 3. 它不判断一件事该不该做（那是策略层），只判断做的时候参数对不对。
 
 ## 第 0 步：确认环境（一条）
@@ -16,6 +17,7 @@ node -v
 ```
 
 - 期望：`v22` 或更高。低于 22 就停下，告诉用户「需要 Node 22 以上」，不要自己装别的版本管理器。
+- 机器上没有 `node`、只在 DSH 里见过（桌面版自带一份）：用 `<DSH_HOME>\tools\bin\node.exe` 代替下面所有 `node`，不要为此装版本管理器。
 
 ## 第 1 步：不装任何东西，先证明它能判（三条，都在仓库根跑）
 
@@ -29,7 +31,7 @@ node weakreferee-cli.js check pwsh "command=Get-ChildItem -Path ."
 
 | 命令 | 期望退出码 | 输出里应出现 |
 |---|---|---|
-| `selftest` | 0 | 末行 `自检：全部通过（15 项）` |
+| `selftest` | 0 | 末行 `自检：全部通过`（括号里是条数，随版本变，**不核对数字**） |
 | 第 2 条 | **1** | `判定：拦下`，判据编号 `WIN-ENC-01`（写文本文件没带 -Encoding） |
 | 第 3 条 | **0** | `判定：通过`，以及一句 `装载 <N> 条判据（展开 <M> 条规则）`——N、M 随装了哪几个包而变，别拿数字对照，看这两句在不在 |
 
@@ -56,6 +58,20 @@ node "<上一步的插件目录>\tools\judge-packs.cjs" add core
 node "<上一步的插件目录>\tools\judge-packs.cjs" add windows-powershell
 ```
 
+上面两条是「最小可感」：装完大约三十多条判据在拦，覆盖参数形态与 Windows 写读坑。
+仓库里一共十个包，其余八个按需要加（各包一句话作用看 `node <插件目录>\tools\judge-packs.cjs list` 的分组标题）：
+
+```bash
+node "<插件目录>\tools\judge-packs.cjs" add assert        # 说「没有 / 跑通了 / 已生成」，但这一轮没验过
+node "<插件目录>\tools\judge-packs.cjs" add browser       # 往页面里敲凭据、上传凭据文件、读 cookie
+node "<插件目录>\tools\judge-packs.cjs" add cross-call    # 连着几次动作在原地打转 / 无视上一次失败
+node "<插件目录>\tools\judge-packs.cjs" add doc-suite     # 文档表格的改而不读、数字不核
+node "<插件目录>\tools\judge-packs.cjs" add dsh-host      # 闸自己的状态：改了没重启、备份与账本
+node "<插件目录>\tools\judge-packs.cjs" add preference    # 使用者个人偏好（这一包默认随个人环境，不用就跳过）
+node "<插件目录>\tools\judge-packs.cjs" add publish       # 对外发布前该核的东西
+node "<插件目录>\tools\judge-packs.cjs" add scenario      # 具体场景形态的合成判据
+```
+
 然后让用户**完全退出 DSH 再打开**（托盘退出，不是关窗口）。不重启，加载的还是旧代码。
 
 ### 2B：用户用 Claude Code / Cursor / 其它 MCP 客户端
@@ -72,7 +88,7 @@ claude mcp add weakreferee -- node <仓库绝对路径>/dsh-judge-gate/mcp-serve
 { "mcpServers": { "weakreferee": { "command": "node", "args": ["<仓库绝对路径>/dsh-judge-gate/mcp-server.cjs"] } } }
 ```
 
-注册完让它调一次 `judge_packs` 验证：应打出「实际生效 N 条」或「空转」（清单空＝空转，正常）。要继续装判据，用仓库里那份工具：
+注册完让它调一次 `judge_packs` 验证：应打出「实际生效 N 条」，或者「空转」——清单空＝判据包空转（参数形态的基础判定照常生效），这是正常状态。要继续装判据，用仓库里那份工具：
 
 ```bash
 node dsh-judge-gate/tools/judge-packs.cjs add core
@@ -83,18 +99,24 @@ node dsh-judge-gate/tools/judge-packs.cjs add core
 ## 第 3 步：验收（三条，缺一条都不算装好）
 
 ```bash
-node "<插件目录>\tools\judge-packs.cjs"
+node "<插件目录>\tools\judge-packs.cjs" status
 node "<插件目录>\check.cjs" --selfcheck
 node "<插件目录>\check.cjs" web_fetch url=http://example.com
 ```
 
 | 命令 | 期望 |
 |---|---|
-| judge-packs（不带参数） | 打出「来源：…node_modules\dsh-judge-gate\data\judges-installed.json」与「实际生效 N 条」，N ≥ 6 |
-| selfcheck | exit 0，末两行 `规则包: 装 N 条，展开后 M 条，拒装 0 条` 与 `自检通过` |
-| 第 3 条 | 输出里有 `引擎：block [CORE-HTTPS-01:block]` 且 exit 1 |
+| `judge-packs.cjs status` | 打出「实际生效 N 条」，N ≥ 6。**这是唯一能证明「判据真装上了」的数字** |
+| selfcheck | exit 0，出现「判据来源: 安装清单 …」「清单里装: core、windows-powershell」，且「规则包: 装 N 条，展开后 M 条」里的 N 与上一条对得上 |
+| 第 3 条 | 装了 `core` 才有 `新引擎  : block [CORE-HTTPS-01:block]`；**清单空着时这一行必须是 `新引擎  : 空转（没装任何判据包…）`** |
 
-第三行为什么用它做验收：`CORE-HTTPS-01` 是**规则包**里的判据，只有包真的装上了才会出现在「引擎」那一行。清单空着时它不会出现（那时只剩基础参数判定在拦），所以看的是这行文字，不是退出码。
+第 3 条怎么读：它同时打印「主判定」和「新引擎」两层。主判定（参数形态那层）不看清单，http 照拦；能反映「判据包装没装」的只有「新引擎」这一行——`block [CORE-HTTPS-01:block]` 是装上了，`空转（没装任何判据包…）` 是一条都没装。**验收看这两行是否与预期状态一致，不要只看退出码**（两种状态下退出码都可能是 1）。另外 `status` 报的条数比 selfcheck 少一条是正常的：生成器 `CORE-PARAMS-GEN` 只负责展开成一族参数判据、自己不算一条能判的规矩（实测只装 core：status 18 条、selfcheck 19 条）。
+
+改过 `check.cjs` 之后跑这条回归，它会自己造空清单与装了 core 两种状态对照：
+
+```bash
+node "<插件目录>\tools\check-manifest-test.cjs"
+```
 
 ## 失败怎么办（照顺序，别乱试）
 
@@ -102,7 +124,8 @@ node "<插件目录>\check.cjs" web_fetch url=http://example.com
 |---|---|
 | `selftest` 报 engine 载入失败 | 仓库不完整（多半是只下了一个子目录），让用户删掉重下整个仓库 |
 | install.ps1 报 `check.cjs` 找不到 | 用 `-Source` 指到 `dsh-judge-gate` 目录 |
-| 装完不拦东西 | 先跑第 3 步第一条：清单里 `实际生效` 是 0，就是判据没写进插件目录那份（克隆目录里装的不算数） |
+| 装完不拦东西 | 先跑第 3 步第一条：`实际生效` 是 0，就是判据没写进插件目录那份（克隆目录里装的不算数） |
+| check 第 3 条打「空转」 | 正常，说明一个判据包都没装；跑 `judge-packs.cjs add core` 再退回重开 |
 | 装完重启后第一次工具调用被拦一次 | 正常：判据文件比宿主新时，它先拦一次提醒「改了没重启」，同一 key 第二次放行 |
 | 改完配置后行为没变 | 面板/进程需要完全退出，不是关窗口 |
 
@@ -110,8 +133,9 @@ node "<插件目录>\check.cjs" web_fetch url=http://example.com
 
 - 不要手改 `data/judges-installed.json` 里的桶号或字节；用 `judge-packs.cjs add/remove`，它才负责展开与校验。
 - 不要在克隆目录里 `add` 完就以为装好了：插件读的是自己目录那份清单。
-- 不要用 `node --check` 当验收：它只查语法，查不出「用了没声明的变量」——真验收是上面第 3 步喂三条真参数。
+- 不要用 `node --check` 当验收：它只查语法，查不出「用了没声明的变量」——真验收是上面第 3 步那三条。
 - 不要把 `catalog/` 里的条目当成已装：目录是「能装什么」，清单是「装了什么」。
+- 不要拿 `check.cjs` 的退出码当安装成功的证据：装没装看「新引擎」那行文字，看退出码会误判。
 
 ## 判据从哪来（两条路，落点同一份清单）
 

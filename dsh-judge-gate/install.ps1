@@ -214,6 +214,11 @@ if ($DryRun) {
 $bak = "$pjPath.bak-judge-gate-$ts"
 Copy-Item -LiteralPath $pjPath -Destination $bak -Force
 Write-Step 3 "备份 $bak"
+# 只留最近 3 个备份：每次装都攒一个同名 .bak，profile 目录里越堆越多（2026-12-01 实测）
+$oldBaks = @(Get-ChildItem -LiteralPath (Split-Path -Parent $pjPath) -Filter ((Split-Path -Leaf $pjPath) + '.bak-judge-gate-*') -ErrorAction SilentlyContinue |
+  Sort-Object LastWriteTime -Descending | Select-Object -Skip 3)
+foreach ($ob in $oldBaks) { Remove-Item -LiteralPath $ob.FullName -Force -ErrorAction SilentlyContinue }
+if ($oldBaks.Count) { Write-Step 3 "清掉 $($oldBaks.Count) 个更旧的备份，只留最近 3 个" }
 
 New-Item -ItemType Directory -Force -Path $nmDir | Out-Null
 if (Test-Path -LiteralPath $target) { $null = Remove-DirSafe $target }
@@ -237,7 +242,10 @@ if (Test-Path -LiteralPath $srcList) {
 $dep = Find-JsonBlock $lines 'dependencies'
 $depEntry = '"' + $Pkg + '": "file:' + $fileSpec + '"'
 if ($null -eq $dep) {
-  if (Add-InlineEntry $lines 'dependencies' $depEntry) { Write-Step 5 '依赖已登记（单行 JSON）' }
+  # 单行 JSON 里 Find-JsonBlock 认不出块，第二次装会再插一条同名键（2026-12-01 实测：装两次就出现重复键）
+  if ((($lines -join $nl)) -match ('"dependencies"\s*:\s*\{[^{}]*"' + [regex]::Escape($Pkg) + '"')) {
+    Write-Step 5 '依赖已存在，不动'
+  } elseif (Add-InlineEntry $lines 'dependencies' $depEntry) { Write-Step 5 '依赖已登记（单行 JSON）' }
   else { Write-Host 'WARN package.json 里没有 dependencies 块，跳过依赖登记（插件目录已就位，仍能加载）' }
 } elseif ($dep.text -match [regex]::Escape('"' + $Pkg + '"')) {
   Write-Step 5 '依赖已存在，不动'
@@ -249,8 +257,31 @@ if ($null -eq $dep) {
 # bundles
 $bun = Find-JsonBlock $lines 'bundles'
 if ($null -eq $bun) {
-  if (Add-InlineEntry $lines 'bundles' ('"' + $Pkg + '"')) { Write-Step 6 'bundle 已登记（单行 JSON）' }
-    Write-Host 'WARN package.json 里没有 dsh.profile.bundles 块，bundle 没登记（插件不会自动加载）。下一步：打开 profile 的 package.json，手工把 "dsh-judge-gate" 加进 dsh.profile.bundles 数组'
+  # 2026-12-01：原来这里少了 else，登记成功的分支也会打印「没登记、要手工加」的 WARN，
+  # 把装好的人吓回手工改（实测全新 profile 上复现）
+  if ((($lines -join $nl)) -match ('"bundles"\s*:\s*\[[^\]]*"' + [regex]::Escape($Pkg) + '"')) {
+    Write-Step 6 'bundle 已存在，不动'
+  } elseif (Add-InlineEntry $lines 'bundles' ('"' + $Pkg + '"')) {
+    Write-Step 6 'bundle 已登记（单行 JSON，dsh.profile.bundles）'
+  } else {
+    # 全新 profile 里连 bundles 键都没有（只有 "profile": {}）：往 dsh.profile 块里补一条，
+    # 别让使用者回去手工改——2026-12-01 外部安装实测，全新 profile 上这一步必定落到这个分支
+    # 「profile」常写在 "dsh":{"profile":{}} 这种单行里，Find-JsonBlock 只认行首的键，认不出这种情况，
+    # 所以在整段文本上按 "profile": {…} 补一条（2026-12-01 实测：全新 profile 走的正是这条路）
+    $added = $false
+    $textAll = ($lines -join $nl)
+    $pat2 = '("profile"\s*:\s*\{)([^{}]*)(\})'
+    if ($textAll -match $pat2) {
+      $inner = $Matches[2].Trim()
+      $body = ' "bundles": [ "' + $Pkg + '" ] ' + $(if ($inner) { ', ' + $inner + ' ' } else { '' })
+      $textAll = [regex]::Replace($textAll, $pat2, { param($m) $m.Groups[1].Value + $body + $m.Groups[3].Value })
+      $lines.Clear()
+      $lines.AddRange([string[]]($textAll -split "`r?`n"))
+      $added = $true
+    }
+    if ($added) { Write-Step 6 'bundle 已登记（新建 dsh.profile.bundles）' }
+    else { Write-Host 'WARN package.json 里没有 dsh.profile.bundles 块，bundle 没登记（插件不会自动加载）。下一步：打开 profile 的 package.json，手工把 "dsh-judge-gate" 加进 dsh.profile.bundles 数组' }
+  }
 } elseif ($bun.text -match [regex]::Escape('"' + $Pkg + '"')) {
   Write-Step 6 'bundle 已存在，不动'
 } else {

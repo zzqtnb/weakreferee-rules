@@ -183,24 +183,28 @@ if (cmd === 'export') {
   const srcRules = path.join(ROOT, 'rules');
   const srcCatalog = path.join(ROOT, '..', 'catalog');
   const man = readJson(path.join(srcRules, 'manifest.json'), { packs: {} });
-  // 本机专用包不进发布版：pref 里含使用者机器的绝对路径与个人习惯，只在本机跑
-  const LOCAL_ONLY = new Set(['pref']);
+  // 本机专用包不进发布版：pref/preference 里是使用者自己的习惯写法，只在本机跑。
+  // 2026-12-01 实测发现清单里写的 'pref' 跟真实包名 'preference' 对不上，这条过滤一直是空转，
+  // 换成两个名字都认，才真的挡得住。
+  const LOCAL_ONLY = new Set(['pref', 'preference']);
   const names = Object.keys(man.packs || {}).filter((n) => !LOCAL_ONLY.has(n));
   if (!names.length) { console.error('rules/manifest.json 里没有包，先跑 node tools/gen-manifest.js rules'); process.exit(2); }
   const crypto = require('crypto');
   const sha = (buf) => crypto.createHash('sha256').update(buf).digest('hex');
   // 返回 { files: 复制了几个文件, entries: 其中几条说明（*.json，不含 schema 与目录页） }
-  // skipSchema 顺带跳过 *.bak-* 之类的备份文件，免得安装包里带上一堆改动前的旧文件
-  const copyTree = (from, to, skipSchema = true) => {
+  // skipSchema 顺带跳过 schema 说明页；skipBak 跳过 *.bak-* 之类改动前的旧文件——
+  // 2026-12-01 外部安装实测发现 v0.5.0 的安装包里混进了 engine/judge.js.bak-20261128-assert，
+  // 所以 payload 那几层（engine/lib/rules/tools）也必须跳备份，不能只跳 catalog。
+  const copyTree = (from, to, skipSchema = true, skipBak = true) => {
     const acc = { files: 0, entries: 0 };
     fs.mkdirSync(to, { recursive: true });
     for (const e of fs.readdirSync(from, { withFileTypes: true })) {
       if (e.isDirectory() && from === srcRules && e.name === 'pref') continue;
       const a = path.join(from, e.name), b = path.join(to, e.name);
       if (e.isDirectory()) {
-        const sub = copyTree(a, b, skipSchema);
+        const sub = copyTree(a, b, skipSchema, skipBak);
         acc.files += sub.files; acc.entries += sub.entries;
-      } else if (!(skipSchema && /(schema|\.bak)/i.test(e.name))) {
+      } else if (!((skipSchema && /schema/i.test(e.name)) || (skipBak && /\.bak/i.test(e.name)))) {
         fs.copyFileSync(a, b); acc.files += 1;
         if (/\.json$/i.test(e.name)) acc.entries += 1;
       }

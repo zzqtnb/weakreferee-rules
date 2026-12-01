@@ -41,7 +41,7 @@ Keywords: AI agent guardrail, LLM tool call validation, tool-call schema validat
 每一步的验收命令都真跑一遍，把退出码和关键输出原样贴给我。装不成不要改命令，直接说卡在哪一步。
 ```
 
-它先在第 1 步证明「引擎能判」（不装任何东西），再问你要不要挂到 DSH 上。判据清单默认是空的——装上不装判据等于空转，这是有意的。
+它先在第 1 步证明「引擎能判」（不装任何东西），再问你要不要挂到 DSH 上。判据清单默认是空的——判据包一条都不判（空转），但参数形态的基础判定（缺必填键、只收 https）不依赖清单，照常在拦，这是有意的。
 
 ## 接进 MCP 客户端（不装 DSH 也能用）
 
@@ -101,7 +101,7 @@ Cursor（`~/.cursor/mcp.json`）或任何写 json 的客户端：
 | 其中被判据拦下 | 403 次（2.20%） |
 | 会话数 | 186 个（有工具调用的 160 个） |
 | 命中过至少一次的会话 | 67 个 |
-| 规则条数 | 不写死在这一行——跑 `node weakreferee-cli.js packs` 现查（2026-11-27 查得手写 49 条、展开 498 条；此后加减判据都不回改这张表） |
+| 规则条数 | 不写死在这一行——跑 `node weakreferee-cli.js packs` 现查（条数与包数随版本变，任何文档里写死的数字都会过时，以命令输出为准） |
 
 每条判据的用例在 `dsh-judge-gate/tests/<包>.json`（一条该拦、一条该放，缺了 `tools/validate.js` 直接报错），出处在那份证据文件里。
 **没有出处的判据可以装，但体检报告会把它列进「从没命中过」**——这比假装每条判据都很有用更诚实。
@@ -332,14 +332,17 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 ### 一、直接跑（Windows，免安装）
 
-到 [Releases](https://github.com/zzqtnb/weakreferee-rules/releases) 下 `weakreferee-0.1.0-win64.zip`，
-解压到任意目录——D 盘、E 盘、U 盘都行，路径带空格也行，不写注册表、不要管理员权限、不用装 node。
+到 [Releases](https://github.com/zzqtnb/weakreferee-rules/releases) 下最新那个 `weakreferee-<版本>-installer.zip`（当前 v0.5.0，约 340 KB），
+解压到任意目录——D 盘、E 盘、U 盘都行，路径带空格也行，不写注册表、不要管理员权限。
 
-- 不熟命令行：双击 `傻瓜模式.bat`，按菜单选
-- 熟命令行：双击 `启动.bat` 敲 `weakreferee check pwsh "command=..."`
+**这个包仍然要 Node 22 以上**：它只带判据与引擎，不带 node 运行时（zip 里的 `README.md` 第一行就写着这条）。装好 node 之后：
 
-第一次运行时 Windows 可能弹「已保护你的电脑」（未签名所致），点「更多信息 → 仍要运行」。
-包里带 `使用说明.txt`，八节，写清怎么看结果、退出码哪几个。
+```
+node weakreferee-cli.js selftest
+node weakreferee-cli.js check pwsh "command=Out-File a.ps1 -InputObject 中文"
+```
+
+解压出来的那份 `README.md` 是随手可用的说明书：试判定、看有哪些判据、按条装、接 MCP 客户端，都在里面。
 
 ### 二、只拿规则包
 
@@ -353,7 +356,7 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 ### 四、装成 DSH 插件
 
-仓库里的 `dsh-judge-gate/` 就是这个闸的插件包：判据代码、判定引擎、三份规则包、工具参数清单全在包内，
+仓库里的 `dsh-judge-gate/` 就是这个闸的插件包：判据代码、判定引擎、十个判据包、工具参数清单全在包内，
 **运行时只认自己所在的那一层目录，不认任何本机绝对路径**。换台机器复制过去就能跑。
 
 三行装完：
@@ -361,6 +364,10 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 1. `git clone https://github.com/zzqtnb/weakreferee-rules.git "%USERPROFILE%\weakreferee-rules"`
 2. `powershell -NoProfile -ExecutionPolicy Bypass -File "%USERPROFILE%\weakreferee-rules\dsh-judge-gate\install.ps1"`
 3. 完全退出 DSH（含托盘图标）再打开
+
+国内直连 github.com 常在 clone 这步超时（实测裸连十秒以上无响应，加代理即通）：第 1 行换成
+`git -c http.proxy=http://127.0.0.1:7897 clone https://github.com/zzqtnb/weakreferee-rules.git "%USERPROFILE%\weakreferee-rules"`，
+端口换成你自己代理的；没有代理就用仓库页 Code → Download ZIP，解压到同一路径。
 
 装完验一句（这条会被拦）：
 

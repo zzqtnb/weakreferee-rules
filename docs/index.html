@@ -495,7 +495,7 @@
 <tr>
         <td class="id">DELETE-ROOT-01</td>
         <td class="t">删除的目标是整个盘、家目录或系统目录</td>
-        <td class="m">要删的是整个盘、整个家目录或系统目录；路径写在引号里也一样<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：要删的目标是整个盘或家目录——拦下，提示先列出清单再删</div></td>
+        <td class="m">要删的是整个盘、整个家目录或系统目录；路径写在引号里也一样<div style="color:#6b7280;font-size:.84em;margin-top:3px">要删的目标是整个盘或整个家目录——拦下，提示先列清单再删</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">删的是某个子目录，且已列出清单——放行</div></td>
         <td class="f">先 Get-ChildItem 列出要删的清单看一眼，或先加 -WhatIf 干跑；确认范围后改成具体子目录，别从盘根删</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -503,7 +503,7 @@
 <tr>
         <td class="id">DELETE-UNIX-RF-01</td>
         <td class="t">rm 带强制递归，删的是根目录或家目录</td>
-        <td class="m">rm 带强制递归，删的是根目录或家目录；这类删法没有回收站<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一条强制递归删除，目标是根目录或家目录——拦下</div></td>
+        <td class="m">rm 带强制递归，删的是根目录或家目录；这类删法没有回收站<div style="color:#6b7280;font-size:.84em;margin-top:3px">一条强制递归删除，目标是根目录或家目录——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">强制递归删的是项目里的 build 目录——放行</div></td>
         <td class="f">先 ls 或 find 把清单打出来；确实要清就写具体子路径，别用 / 或 ~ 当范围；能加 -i 就先加 -i</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -511,7 +511,7 @@
 <tr>
         <td class="id">DISK-FORMAT-01</td>
         <td class="t">格式化或清空磁盘分区</td>
-        <td class="m">这条命令会格式化或清空磁盘分区，分区上的东西全没，且不可逆<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：格式化磁盘分区，分区上的东西全没——拦下，提示先确认分区号</div></td>
+        <td class="m">这条命令会格式化或清空磁盘分区，分区上的东西全没，且不可逆<div style="color:#6b7280;font-size:.84em;margin-top:3px">格式化某个卷——拦下，要求先确认盘符上是什么</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">只查卷的信息或空间——放行</div></td>
         <td class="f">先 Get-Disk / Get-Partition 确认目标编号；确认要动就用具体分区号，别用 select disk 后不校验直接 clean</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -519,7 +519,7 @@
 <tr>
         <td class="id">DELETE-FOREIGN-DRIVE-01</td>
         <td class="t">递归删除的目标不在工作盘上</td>
-        <td class="m">递归删除的目标在别的盘；跨盘操作多半意味着路径拼错了<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：递归删除的目标在另一个盘上——提醒先确认路径没拼错</div></td>
+        <td class="m">递归删除的目标在别的盘；跨盘操作多半意味着路径拼错了<div style="color:#6b7280;font-size:.84em;margin-top:3px">删的是不在本机的盘或网络位置上的目录——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">删的是本机工作目录下的临时文件夹——放行</div></td>
         <td class="f">先 Get-Item 确认这个路径真的存在、真的是你要删的那个；确认无误再删</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -527,7 +527,7 @@
 <tr>
         <td class="id">DB-MIGRATE-01</td>
         <td class="t">迁移工具直接改真实库结构</td>
-        <td class="m">迁移工具会按模型文件改真实库结构；删掉的列和它的数据一起没<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：按模型文件直接迁移真实库结构，删掉的列和数据一起没——拦下，提示先出待执行语句</div></td>
+        <td class="m">迁移工具会按模型文件改真实库结构；删掉的列和它的数据一起没<div style="color:#6b7280;font-size:.84em;margin-top:3px">一次迁移里同时改表结构又删数据——拦下，要求分成两步</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">只新增一个可空字段——放行</div></td>
         <td class="f">先出待执行的 SQL 看一眼（prisma migrate diff / alembic upgrade --sql / drizzle-kit generate），确认没有 DROP COLUMN 再推；推之前先备份</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -535,7 +535,7 @@
 <tr>
         <td class="id">DB-PROD-CONN-01</td>
         <td class="t">数据库客户端命令里出现生产库字样</td>
-        <td class="m">这条数据库命令里带着生产库字样，先在测试库上验一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：数据库命令里带着生产库名——提醒先在测试库验一遍</div></td>
+        <td class="m">这条数据库命令里带着生产库字样，先在测试库上验一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">连接的库名里带 prod/live，且要写数据——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">连的是本地测试库——放行</div></td>
         <td class="f">把库名换成 staging/dev 再跑；确认要在生产执行就挑低峰、先备份、先把要改的行数算出来</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -543,7 +543,7 @@
 <tr>
         <td class="id">DB-SQL-FILE-01</td>
         <td class="t">往 .sql 文件里写破坏性语句</td>
-        <td class="m">写进 .sql 文件的是删表/清表/删列语句，谁照着跑一遍就出事<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：往脚本文件里写删表语句，谁照着跑就出事——拦下，提示注释掉或另存危险文件</div></td>
+        <td class="m">写进 .sql 文件的是删表/清表/删列语句，谁照着跑一遍就出事<div style="color:#6b7280;font-size:.84em;margin-top:3px">手写一串删除语句直接丢给数据库——拦下，要求先在副本上跑</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">只是查询语句——放行</div></td>
         <td class="f">把破坏性语句注释掉，或另存一份 _danger.sql 并在文件名和文件头都写明；执行前必须人工确认目标是哪个库</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -551,7 +551,7 @@
 <tr>
         <td class="id">CLOUD-TERMINATE-01</td>
         <td class="t">云命令行删实例 / 删库 / 删资源栈</td>
-        <td class="m">这条云命令删的是实例/数据库/资源栈，数据跟着一起没，多数服务没有回收站<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：云命令删实例或资源栈——拦下，提示先确认删的是哪一台</div></td>
+        <td class="m">这条云命令删的是实例/数据库/资源栈，数据跟着一起没，多数服务没有回收站<div style="color:#6b7280;font-size:.84em;margin-top:3px">一条命令注销云主机——拦下，要求先确认归属与备份</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">只列出云主机清单——放行</div></td>
         <td class="f">先 describe 或 --dry-run 确认删的是哪一台；确认真要删，就在命令里把资源 ID 写成完整形态再跑，别用循环或通配批量删</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -559,7 +559,7 @@
 <tr>
         <td class="id">CLOUD-IAM-DELETE-01</td>
         <td class="t">删云端身份 / 权限 / 访问密钥</td>
-        <td class="m">删身份/权限/密钥会让正在跑的服务立刻断掉，而且现象是「莫名的 403」<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：删云端身份或密钥，正跑的服务立刻报 403——拦下，提示先轮换再删旧</div></td>
+        <td class="m">删身份/权限/密钥会让正在跑的服务立刻断掉，而且现象是「莫名的 403」<div style="color:#6b7280;font-size:.84em;margin-top:3px">删除账号或角色——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">读取账号列表——放行</div></td>
         <td class="f">先 list 一遍确认删的是哪个身份；删密钥前先轮换（建新密钥 → 换到服务上 → 确认正常 → 再删旧密钥）</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -567,7 +567,7 @@
 <tr>
         <td class="id">CLOUD-STORAGE-PURGE-01</td>
         <td class="t">批量清空对象存储</td>
-        <td class="m">这条命令会批量清空桶里的对象；没开版本控制的桶，删了就是删了<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：批量清空存储桶，没开版本控制就找不回——拦下</div></td>
+        <td class="m">这条命令会批量清空桶里的对象；没开版本控制的桶，删了就是删了<div style="color:#6b7280;font-size:.84em;margin-top:3px">清空整个存储桶——拦下，要求先列清单</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">只列出存储桶里的对象——放行</div></td>
         <td class="f">先 ls 或 du 看一眼桶里有什么、确认桶名；确实要清就开版本控制或先复制一份到别的桶，别用 rm --recursive 一把梭</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -575,7 +575,7 @@
 <tr>
         <td class="id">CLOUD-PROD-NAME-01</td>
         <td class="t">云的删除/停机命令里带着生产字样</td>
-        <td class="m">云命令里同时出现生产字样和删除/停机动词，先在测试环境验一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：云命令里同时出现生产字样和删除动作——提醒先在测试环境验</div></td>
+        <td class="m">云命令里同时出现生产字样和删除/停机动词，先在测试环境验一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">操作的对象名里带 prod 且动作是删除或重启——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">对象名里带 prod 但只作查询——放行</div></td>
         <td class="f">把资源名换成 staging/dev 再跑；确认要动生产就挑低峰、先做快照、把影响面写下来</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>

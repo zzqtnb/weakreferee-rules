@@ -43,7 +43,7 @@
 <header>
   <img src="brand/logo-light.svg" alt="" width="86" style="display:block;margin-bottom:14px">
   <h1>弱裁判 · 判据包索引</h1>
-  <p class="lead">这是一套装在 AI 和工具之间的检查。每次 AI 要动手之前，先把这次调用的参数过一遍判据：<b>能当场判死的拦下，判不了的说未验，不确定的只提醒</b>。一共 10 个包、81 条判据，装哪几条由用的人自己定，规矩以 JSON 存在本地，能读、能改、能带走。</p>
+  <p class="lead">这是一套装在 AI 和工具之间的检查。每次 AI 要动手之前，先把这次调用的参数过一遍判据：<b>能当场判死的拦下，判不了的说未验，不确定的只提醒</b>。一共 10 个包、82 条判据，装哪几条由用的人自己定，规矩以 JSON 存在本地，能读、能改、能带走。</p>
   <p class="lead">最后那列「累计命中」是作者机器上记过的次数，写在每条规则的 evidence 里，含改判据之前的历史。它不是实时数——实时数在本地那份面板里，按判据编号现算，只算改了记账格式之后的记录。0 次的分两种：还没到过那个场景，或者刚加上还没跑够。</p>
 </header>
 <main>
@@ -91,9 +91,9 @@
     </table>
   </section>
 <section id="core">
-    <h2>核心判据 <span class="en">core</span> <span class="n">19 条</span></h2>
+    <h2>核心判据 <span class="en">core</span> <span class="n">20 条</span></h2>
     <p class="what">通用规矩，跟哪台机器无关。协议写错、参数形态不对、交付物里留着占位符、没核就写「已验证」、引用没打开过的网址。</p>
-    <p class="note">不依赖任何操作系统或宿主的规则。换平台、换模型、换宿主都成立。　19 条里 5 条会当场拦住，14 条只提醒（记着，不拦）。</p>
+    <p class="note">不依赖任何操作系统或宿主的规则。换平台、换模型、换宿主都成立。　20 条里 7 条会当场拦住，13 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add core</code><button data-cmd="node tools/judge-packs.cjs add core">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
@@ -221,9 +221,9 @@
 <tr>
         <td class="id">DELIVER-NO-READ-01</td>
         <td class="t">把文件交出去之前没打开看一眼</td>
-        <td class="m">要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：要交付了，但这一轮一次没打开过文件——拦下，提示先看一眼</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：打开读过内容再交付——放过</div></td>
-        <td class="f">先 read 打开看一眼内容，再 present</td>
-        <td class="a warn">只提醒</td>
+        <td class="m">要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：present 一个本会话从没打开过的文件——拦下，先读一眼</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：read 过内容再 present——放过</div></td>
+        <td class="f">先 read / office_read 打开看一眼内容再 present；脚本刚生成的小文件也读一眼，一次调用的事</td>
+        <td class="a block">直接拦</td>
         <td class="h">4</td>
       </tr>
 <tr>
@@ -247,6 +247,14 @@
         <td class="t">参数根本不是对象</td>
         <td class="m">这次调用的参数不是对象（模型给的是数组 / null / 标量），工具连一个键都取不到<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：参数传成数组或空值，工具连一个键都取不到——拦下，提示写成键值对象</div></td>
         <td class="f">按工具签名重发一次：参数要写成 {&quot;键&quot;: 值} 的对象，缺哪个键补哪个键，别把参数包成数组或空值</td>
+        <td class="a block">直接拦</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">DELIVER-PLACEHOLDER-01</td>
+        <td class="t">交付的文件里还留着占位符</td>
+        <td class="m">这份要交出去的文件里还留着 [待补充] 这类占位符——别人拿到的是一份没写完的东西<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：present 一份正文里带「[待补充]」的文档——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：写明「此处待定：缺验收日期，等甲方给」——放过</div></td>
+        <td class="f">把占位符换成实际内容；确实还没定的，写明「此处待定：缺什么、等谁给」，再交</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
       </tr>
@@ -586,7 +594,7 @@
 <section id="windows-powershell">
     <h2>Windows 命令 <span class="en">windows-powershell</span> <span class="n">20 条</span></h2>
     <p class="what">Windows 和 PowerShell 上会真出事的那一类。写文本文件漏编码、给自动变量赋值、往 .ps1 里写中文丢 BOM、递归删除不带 -WhatIf、DELETE 不带 WHERE、往系统盘写东西。</p>
-    <p class="note">只在 Windows 上、且 shell 是 PowerShell 时生效的规则。换到 Linux 或 macOS 后这一整包都不装。　20 条里 11 条会当场拦住，9 条只提醒（记着，不拦）。</p>
+    <p class="note">　20 条里 14 条会当场拦住，6 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add windows-powershell</code><button data-cmd="node tools/judge-packs.cjs add windows-powershell">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
@@ -642,25 +650,25 @@
 <tr>
         <td class="id">WIN-IRREVERSIBLE-01<span class="legacy">J13</span></td>
         <td class="t">不可逆系统动作前先备回滚材料</td>
-        <td class="m">不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：改注册表却没先导出备份——拦下，提示同一条命令里先导出</div></td>
-        <td class="f">同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml；或加 -WhatIf 干跑。导出过了这条就不拦</td>
-        <td class="a warn">只提醒</td>
+        <td class="m">不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：reg add 改键却没先 reg export——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：reg export 键 文件; reg add ... 或带 -WhatIf——放过</div></td>
+        <td class="f">同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml、Export-Csv；或加 -WhatIf 干跑。导出过这条就放行</td>
+        <td class="a block">直接拦</td>
         <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">WIN-MIRROR-01<span class="legacy">J11</span></td>
         <td class="t">整目录镜像前先查目录联接</td>
-        <td class="m">整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：整目录镜像前没查有没有链接目录，镜像完链接目标被清空——拦下</div></td>
-        <td class="f">先 Get-ChildItem -Force 看目标里有没有 ReparsePoint，有就只删链接不动内容</td>
-        <td class="a warn">只提醒</td>
+        <td class="m">整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：robocopy A B /MIR，target 里有 junction——拦下（会清空链接目标）</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：robocopy A B /MIR /XJ，或同一条命令里先 Get-ChildItem -Force 查过——放过</div></td>
+        <td class="f">先 Get-ChildItem -Force 看目标里有没有 ReparsePoint（或直接在命令里带 /XJ 不跟随联接），确认过这条就放行</td>
+        <td class="a block">直接拦</td>
         <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">WIN-BAT-CJK-01<span class="legacy">mine</span></td>
         <td class="t">write 往 .bat/.cmd 写中文正文</td>
         <td class="m">批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：往批处理文件里写中文，运行时全是乱码或报错——拦下，提示批处理里只用英文</div></td>
-        <td class="f">批处理里只写 ASCII；必须输出中文时，在文件开头加 chcp 65001，并让 bat 用 type 输出一个外部 UTF-8 文本文件</td>
-        <td class="a warn">只提醒</td>
+        <td class="f">批处理里只写 ASCII；必须输出中文时在开头写 chcp 65001（或 chcp 936）并配 type 输出外部文本文件</td>
+        <td class="a block">直接拦</td>
         <td class="h">2</td>
       </tr>
 <tr>

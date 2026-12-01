@@ -7,8 +7,8 @@
 //   · 包元数据与规矩条数对不对得上
 //
 // 用法：
-//   node tools/validate.js                校验 packs/ 下所有包
-//   node tools/validate.js packs/core     只校验一个包
+//   node tools/validate.js                校验 dsh-judge-gate/rules 下所有包
+//   node tools/validate.js core           只校验一个包
 //
 // 退出码：0 全过 / 1 有问题
 
@@ -410,36 +410,14 @@ function checkModels(catalogIds) {
   if (!byStatus['已实测']) notices.push('还没有一个模型标「已实测」——等 B3 跑完再升');
 }
 
-// ── 两处同源规则是否一致 ─────────────────────
-function checkMirror() {
-  const a = path.join(ROOT, 'packs');
-  const b = path.join(ROOT, 'dsh-judge-gate', 'rules');
-  if (!fs.existsSync(b)) return 0;
-  const ma = path.join(a, 'manifest.json'), mb = path.join(b, 'manifest.json');
-  if (!fs.existsSync(ma) || !fs.existsSync(mb)) {
-    notices.push('两份 manifest 缺一份，无法比对 packs 与插件包内规则');
-    return 0;
-  }
-  const A = JSON.parse(fs.readFileSync(ma, 'utf8')).packs || {};
-  const B = JSON.parse(fs.readFileSync(mb, 'utf8')).packs || {};
-  let n = 0;
-  for (const k of new Set([...Object.keys(A), ...Object.keys(B)])) {
-    if (LOCAL_ONLY.has(k)) continue;
-    const x = A[k], y = B[k];
-    if (!x || !y) { notices.push(`镜像/${k}: 只在一处存在`); continue; }
-    if (x.sha256 !== y.sha256 || x.bytes !== y.bytes) {
-      notices.push(`镜像/${k}: packs 与 dsh-judge-gate/rules 内容不同（${x.bytes}B vs ${y.bytes}B）——发布前要同步，活体以 dsh-judge-gate 为准`);
-    } else n++;
-  }
-  return n;
-}
+// ── 镜像比对已移除（2026-12-01）────────────────
+// 仓库根的 packs/ 删掉了，规则只剩 dsh-judge-gate/rules 一份，没有两处可比。
 
 // ── 入口 ─────────────────────────────────────
 const arg = process.argv[2];
-// 2026-11-30：活体目录是唯一权威（profile 的 junction 指它），默认校验这里；
-// packs/ 只作发布镜像，两者不一致时给提示而不是判错（等结构整理那一轮再统一）。
+// 2026-12-01：规则只有一份，就在 dsh-judge-gate/rules（原来还有仓库根 packs/ 镜像，已砍）
 const LIVE_DIR = path.join(ROOT, 'dsh-judge-gate', 'rules');
-const packsDir = fs.existsSync(LIVE_DIR) ? LIVE_DIR : path.join(ROOT, 'packs');
+const packsDir = LIVE_DIR;
 // 本机专用包：只存在于 dsh-judge-gate/rules，不随仓库发布，校验与镜像检查都跳过
 const LOCAL_ONLY = new Set(['pref']);
 
@@ -490,8 +468,6 @@ if (arg) {
   const cat = checkCatalog();      // 不带参数时连库一起校验
   if (cat) checkModels(cat.ids);
   checkCoverage();
-  const same = checkMirror();
-  if (same) notices.push(`两处同源规则：${same} 个包逐字节一致`);
   targets = fs.readdirSync(packsDir).map(n => path.join(packsDir, n))
     .filter(p => fs.statSync(p).isDirectory() && !LOCAL_ONLY.has(path.basename(p)))
     .filter(p => p !== path.join(packsDir, 'mine'));

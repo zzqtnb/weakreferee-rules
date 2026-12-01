@@ -114,7 +114,7 @@ Cursor（`~/.cursor/mcp.json`）或任何写 json 的客户端：
 |---|---|---|---|
 | **本体** | `dsh-judge-gate/` | 引擎（插件）与便携包，会跑、会判 | **一条判据都没装时，判据包不拦东西**（插件形态只剩非法 JSON、写文件前备份等基础动作；命令行与 MCP 形态仍判最基础的参数形态） |
 | **判据库** | `catalog/` | 市场：一条一个条目，看「都查些什么」 | 看到的不等于装上的 |
-| **判据包** | `packs/` | 别人挑好的一批：按域整包装 | 装上才进判定 |
+| **判据包** | `dsh-judge-gate/rules/` | 别人挑好的一批：按域整包装 | 装上才进判定 |
 
 本体空着也能装，装上不装判据就是空转——这是有意的。什么该拦应该是你的决定，不是预先塞给你的一批。
 
@@ -122,10 +122,10 @@ Cursor（`~/.cursor/mcp.json`）或任何写 json 的客户端：
 
 库里每一条固定四行：`判据：` / `例子｜该拦…不该拦…` / `边界：` / `场景例：`。缺哪一行 `tools/validate.js` 都不让进，别人投稿也一样卡，见 [`CONTRIBUTING.md`](CONTRIBUTING.md)。
 
-判据包是**配方**：`rules.json` 里是真的条件与正则，机器读这个。同一个域在 `packs/` 和 `dsh-judge-gate/rules/` 各存一份，必须逐字节相同，`tools/validate.js` 会查。
+判据包是**配方**：`rules.json` 里是真的条件与正则，机器读这个。规则**只有一份**，就在 `dsh-judge-gate/rules/<包>/rules.json`——2026-12-01 砍掉了仓库根那份 `packs/` 镜像（两份得手动同步，忘了就分叉，实测 core 一边 19 条一边 20 条）。
 
-> **判据包目前是预览版，还没完善**（2026-11-27）。现在装 `packs/` 里的包能吃、能判，但判据还在逐条校准（哪条该拦、哪条只该提示，靠真实调用数据一周一周往外放），随时可能改状态、改正则、拆并条目。
-> 想稳的用法：**只用本体**（`dsh-judge-gate/`），判据自己按 `catalog/` 里的条目挑着往判定清单里加；把 `packs/` 当参考配方看，别当成锁定版本来依赖。
+> **判据包目前是预览版，还没完善**（2026-11-27）。现在装 `dsh-judge-gate/rules/` 里的包能吃、能判，但判据还在逐条校准（哪条该拦、哪条只该提示，靠真实调用数据一周一周往外放），随时可能改状态、改正则、拆并条目。
+> 想稳的用法：**只用本体**（`dsh-judge-gate/`），判据自己按 `catalog/` 里的条目挑着往判定清单里加；把 `dsh-judge-gate/rules/` 当参考配方看，别当成锁定版本来依赖。
 
 引擎是**两个能跑的东西**：装进 DSH 的插件（每次工具调用前同步判），和不依赖 DSH 的便携包（对已有会话事后体检）。同一个引擎，同一份判据。
 ### 仓库里直接跑命令行
@@ -198,7 +198,7 @@ node weakreferee-cli.js notes promote N-0001 --pack windows-powershell --confirm
 | 同工具 + 同类型 + 标题相似 ≥ 0.8 才自动并 | 不引模型：跨机器、离线也能跑；合并靠人点头（`absorb`） |
 | 够 3 次才许起草，草案不自动进包 | 偶发一次多半是环境问题；进包是人的动作 |
 
-起草出来的东西落在 `drafts/`，格式跟手写的判据一样，并进 `packs/<包>/rules.json` 后要顺手把 `pack.json` 里的 `rules` 数加一，再跑 `tools/validate.js` 与 `selftest`。细节看 `notes/README.md`。
+起草出来的东西落在 `drafts/`，格式跟手写的判据一样，并进 `dsh-judge-gate/rules/<包>/rules.json` 后要顺手把 `pack.json` 里的 `rules` 数加一，再跑 `tools/validate.js` 与 `selftest`。细节看 `notes/README.md`。
 
 ### 装多装少的代价
 
@@ -230,7 +230,7 @@ node weakreferee-cli.js notes promote N-0001 --pack windows-powershell --confirm
 
 ```
 catalog/                  判据库：一条一个 json + INDEX.md 目录页
-packs/
+dsh-judge-gate/rules/     判据包只此一份：插件、命令行、文档站都读它
   core/                   不依赖平台与宿主，换到哪都成立
   windows-powershell/     只在 Windows + PowerShell 生效，换 Linux 整包不装
   dsh-host/               依赖宿主自身状态，换宿主整包不装
@@ -252,7 +252,7 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 `testedOn` 是这个仓库最不想省的东西。一条判据「在 18,360 次真实调用上验过、命中 29 次」和一条「我觉得应该这么写」，价值差得很远。
 
-**同一份规则存了两处**：`packs/*/rules.json` 和 `dsh-judge-gate/rules/*/rules.json` 内容必须逐字节相同——前者给只拿规则包的人，后者是插件包里跑的那份。改规则要两处一起改，然后 `node tools/validate.js` 发现不一致会当场报（比对 `bytes` 与 `sha256`）；只改一处的提交不算改完。
+**规则只存一处**：`dsh-judge-gate/rules/*/rules.json`。插件跑这份，`tools/validate.js` 校这份，文档站 `tools/gen-docs.js` 也按这份现读——没有第二副本要同步（2026-12-01 之前存过 `packs/` 镜像，天天分叉，砍了）。
 但 `testedOn` 记的是**作者的**环境；它说明这条判据真被用过，不是保证在你这里也会命中。
 
 ## 一条规则长什么样
@@ -346,7 +346,7 @@ node weakreferee-cli.js check pwsh "command=Out-File a.ps1 -InputObject 中文"
 
 ### 二、只拿规则包
 
-这只是一个规则包仓库，**不带引擎**。格式是公开的：读 `packs/*/rules.json`，按 `appliesTo` 筛掉不适用的，
+这只是一个规则包仓库，**不带引擎**。格式是公开的：读 `dsh-judge-gate/rules/*/rules.json`，按 `appliesTo` 筛掉不适用的，
 按 `when` 分组，在对应时点调用你的判定函数即可。
 
 ### 三、模型档案
@@ -565,7 +565,7 @@ node tools/observe.mjs --ledger ./ledger.tsv --json               # 机读
 
 | 内容 | 许可证 | 它要求什么 |
 |---|---|---|
-| 程序代码、规则包（`packs/` `catalog/` `schema/` `tools/`） | **AGPL-3.0**，见 [LICENSE](LICENSE) | 随便用、随便改、随便开源分发；**但改了并分发、或者做成对外提供的服务，就必须把你的修改也开源** |
+| 程序代码、规则包（`dsh-judge-gate/rules/` `catalog/` `schema/` `tools/`） | **AGPL-3.0**，见 [LICENSE](LICENSE) | 随便用、随便改、随便开源分发；**但改了并分发、或者做成对外提供的服务，就必须把你的修改也开源** |
 | 文档（README、`docs/`、CONTRIBUTING.md 与各包说明文字） | **CC BY 4.0**，见 [LICENSE-docs](LICENSE-docs) | 随便用、随便改、随便商用；只要求保留署名 |
 
 为什么代码不选 MIT / Apache-2.0：那两份明确允许「拿了改一改、闭源卖钱、不告诉任何人你用过」。

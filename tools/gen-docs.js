@@ -24,7 +24,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs', 'index.html');
-const PACKS = path.join(ROOT, 'packs');
+// 2026-12-01 砍掉仓库根的 packs/ 镜像：规则只有一份，就在插件包里
+const PACKS = path.join(ROOT, 'dsh-judge-gate', 'rules');
 const APPLY = process.argv.includes('--apply');
 // 真命中：账本回填出来的 _tmp/hits-map.json（tools/stats-carry.js --apply 生成）。
 // 有它就覆盖「保留旧 HTML 里那列」，站点展示的是账本里的真实次数，而不是历史遗留的一堆「—」。
@@ -41,7 +42,7 @@ for (const f of HITS_CANDIDATES) {
   try { if (require('fs').existsSync(f)) { HITS_MAP = JSON.parse(require('fs').readFileSync(f, 'utf8')); break; } } catch { HITS_MAP = null; }
 }
 
-// 包清单不再写死：按 packs/ 下的目录现读，再用 pack.json 的 loadOrder 排
+// 包清单不再写死：按 rules/ 下的目录现读，再用 pack.json 的 loadOrder 排
 // （2026-11-27 加了 browser / doc-suite / publish 三包，写死的名单会把新包漏在页面外）
 function packNames() {
   return fs.readdirSync(PACKS)

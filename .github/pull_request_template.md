@@ -39,7 +39,7 @@
 
 ## 四、自测
 
-- [ ] 跑过 `node engine/packmgr.js selftest packs/<包名>`，全过
+- [ ] 跑过 `node engine/packmgr.js selftest dsh-judge-gate/rules/<包名>`，全过
 - [ ] 每条规矩都有一个「该拦」用例
 - [ ] **每条规矩都有一个「不该拦」用例**（防误拦，这一项最重要）
 - [ ] 依赖真实文件的规矩已标 `needFs: true`

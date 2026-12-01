@@ -5,7 +5,7 @@
 | 东西 | 位置 | 收不收投稿 | 里面有什么 |
 |---|---|---|---|
 | **判据库** | `catalog/` | 不收，作者自己维护 | 一条一个 json，写「检查什么、什么时候会撞上、撞上了怎么办」。**不放正则**，判定在包里 |
-| **判据包** | `packs/` | 收，走下面的四道关 | 机器真读的 `rules.json`（十项字段 + `condition`），用例在 `dsh-judge-gate/tests/<包>.json` |
+| **判据包** | `dsh-judge-gate/rules/` | 收，走下面的四道关 | 机器真读的 `rules.json`（十项字段 + `condition`），用例在 `dsh-judge-gate/tests/<包>.json` |
 
 为什么分开：判据库是给人挑的目录（读得懂、能对照自己环境），判据包是给机器吃的配方（正则、条件、用例）。两边都存一遍正则，早晚有一边忘了改。
 
@@ -39,7 +39,7 @@
 
 ```bash
 node tools/validate.js              # 全部
-node tools/validate.js packs/你的包名  # 只查你那个
+node tools/validate.js dsh-judge-gate/rules/你的包名  # 只查你那个
 ```
 
 字段齐不齐、枚举合不合法、条件类型认不认识、id 有没有撞。有问题会指到哪一条哪一段，退出码非 0。
@@ -88,11 +88,11 @@ node tools/validate.js packs/你的包名  # 只查你那个
 
 | 情况 | 放哪 |
 |---|---|
-| 你自己的包 | `packs/<包名>/`，两个文件：`pack.json` + `rules.json` |
-| 别人也要用的包 | `packs/community/<你的名字>/<域>/`，整包放进去，附一段 README 写清适用环境 |
+| 你自己的包 | `dsh-judge-gate/rules/<包名>/`，两个文件：`pack.json` + `rules.json` |
+| 别人也要用的包 | `dsh-judge-gate/rules/community/<你的名字>/<域>/`，整包放进去，附一段 README 写清适用环境 |
 | 想改已经发布的包 | 别动别人的目录，复制一份新的、在 `notes` 里说明基于哪个改的 |
 
-社区包不合并进 `packs/` 顶层，是为了让「作者维护的包」和「社区贡献的包」一眼分得开：前者跟着版本走，后者谁写谁负责。
+社区包不合并进 `rules/` 顶层，是为了让「作者维护的包」和「社区贡献的包」一眼分得开：前者跟着版本走，后者谁写谁负责。
 
 ---
 
@@ -103,7 +103,7 @@ node tools/validate.js packs/你的包名  # 只查你那个
 四种改法：
 
 0. **不用碰文件**：面板每条右边三档「拦 / 提示 / 默认」，或 `node dsh-judge-gate/tools/judge-packs.cjs action <编号> block|warn|default`。改动记在 `data/judges-installed.json` 的 `actions` 里，包里的 `rules.json` 不动，包升级也冲不掉；这是给使用者准备的入口，下面的三种是给包作者改默认值用的
-1. 直接改包里的 `packs\<域>\rules.json`，把那条的 `action` 换成 `block`（拦下）/ `warn`（提醒）/ `steer`（只记账）
+1. 直接改包里的 `dsh-judge-gate\rules\<域>\rules.json`，把那条的 `action` 换成 `block`（拦下）/ `warn`（提醒）/ `steer`（只记账）
 2. 或者在自己的包里写一条同 `id` 的规则——同名后写覆盖，不改别人的文件
 3. 只想先观察：把 `action` 留成 `steer`，跑一周看周报里的命中数与自己抽看的几条，再决定要不要改成 `block`
 

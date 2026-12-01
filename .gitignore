@@ -32,7 +32,8 @@ drafts/
 
 # observe.mjs 的产物（观察期报告），本机数据，不入库（2026-11-27）
 observations/
-packs/pref/
+# 生成器留下的原地备份（gen-docs --apply 每次写一份）
+_backup/
 
 # 本机专用包的用例（mine 20 条不随仓库发布，2026-11-30）
 dsh-judge-gate/tests/mine.json

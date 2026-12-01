@@ -15,7 +15,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 const JUDGES = path.join(ROOT, 'judges');
-const PACKS = path.join(ROOT, 'packs');
+// 2026-12-01：包只有一份，在插件包的 rules/ 下（原来读 ROOT/packs，那个目录在插件里不存在，list 一直是空的）
+const PACKS = path.join(ROOT, 'rules');
 const DATA = process.env.DSH_JUDGE_DATA || path.join(ROOT, 'data');
 const STORE = path.join(DATA, 'judges-installed.json');
 

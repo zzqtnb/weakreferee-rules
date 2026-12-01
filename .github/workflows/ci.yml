@@ -1,7 +1,7 @@
 name: ci
 
 # 为什么只跑这三条：
-#   validate 是结构闸（规则字段、编号唯一、两处同源清单一致），
+#   validate 是结构闸（规则字段、编号唯一、包清单与产物一致），
 #   packs 是完整性（手写条数 → 展开条数、契约表读没读到），
 #   selftest 是行为闸（39 项装载/冒烟/记账/统计断言）。
 # 都不需要宿主、不需要网络、不需要装包，跑完一两分钟。
@@ -24,7 +24,7 @@ jobs:
         with:
           node-version: '22'
 
-      - name: 结构校验（规则字段 / 编号唯一 / 两处同源清单）
+      - name: 结构校验（规则字段 / 编号唯一 / 包清单）
         run: node tools/validate.js
 
       - name: 判据包完整性（手写 → 展开、契约表读到没）
@@ -42,5 +42,5 @@ jobs:
           $after = Get-FileHash docs/index.html -Algorithm SHA256
           git checkout -- docs/index.html
           if ($before.Hash -ne $after.Hash) {
-            Write-Error "docs/index.html 与 packs 不一致：跑 node tools/gen-docs.js --apply 并提交"
+            Write-Error "docs/index.html 与 dsh-judge-gate/rules 不一致：跑 node tools/gen-docs.js --apply 并提交"
           }

@@ -475,6 +475,78 @@
         "expect": "pass",
         "note": "不截断"
       }
+    ],
+    "WIN-JSON-CN-PS1-01": [
+      {
+        "args": {
+          "command": "Get-Content 'D:\\work\\配置.json' -Raw | ConvertFrom-Json"
+        },
+        "expect": "warn"
+      },
+      {
+        "args": {
+          "command": "ConvertFrom-Json (Get-Content D:\\深\\a.json -Raw)"
+        },
+        "expect": "warn"
+      },
+      {
+        "args": {
+          "command": "node -e \"JSON.parse(require('fs').readFileSync(p))\""
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "ConvertFrom-Json (Get-Content D:\\cfg\\a.json -Raw)"
+        },
+        "expect": "pass"
+      }
+    ],
+    "WIN-NODE-PS1-01": [
+      {
+        "args": {
+          "command": "node D:\\tools\\whoami.ps1 -Prefix"
+        },
+        "expect": "warn"
+      },
+      {
+        "args": {
+          "command": "node 'D:\\tools\\whoami.ps1' -Prefix 2>&1 | Select-Object -First 3"
+        },
+        "expect": "warn"
+      },
+      {
+        "args": {
+          "command": "node -e \"console.log(1)\""
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "powershell -NoProfile -File D:\\x\\whoami.ps1 -Prefix"
+        },
+        "expect": "pass"
+      }
+    ],
+    "SCAN-BIG-DIR-01": [
+      {
+        "args": {
+          "command": "Get-ChildItem D:\\data\\storages -Recurse | Select-Object FullName"
+        },
+        "expect": "steer"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem D:\\data\\storages -Recurse | Measure-Object"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem D:\\work -Recurse -Filter *.md"
+        },
+        "expect": "pass"
+      }
     ]
   },
   "notes": {

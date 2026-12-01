@@ -43,7 +43,7 @@
 <header>
   <img src="brand/logo-light.svg" alt="" width="86" style="display:block;margin-bottom:14px">
   <h1>弱裁判 · 判据包索引</h1>
-  <p class="lead">这是一套装在 AI 和工具之间的检查。每次 AI 要动手之前，先把这次调用的参数过一遍判据：<b>能当场判死的拦下，判不了的说未验，不确定的只提醒</b>。一共 10 个包、72 条判据，装哪几条由用的人自己定，规矩以 JSON 存在本地，能读、能改、能带走。</p>
+  <p class="lead">这是一套装在 AI 和工具之间的检查。每次 AI 要动手之前，先把这次调用的参数过一遍判据：<b>能当场判死的拦下，判不了的说未验，不确定的只提醒</b>。一共 10 个包、81 条判据，装哪几条由用的人自己定，规矩以 JSON 存在本地，能读、能改、能带走。</p>
   <p class="lead">最后那列「累计命中」是作者机器上记过的次数，写在每条规则的 evidence 里，含改判据之前的历史。它不是实时数——实时数在本地那份面板里，按判据编号现算，只算改了记账格式之后的记录。0 次的分两种：还没到过那个场景，或者刚加上还没跑够。</p>
 </header>
 <main>
@@ -58,7 +58,7 @@
 <tr>
         <td class="id">BROWSER-CRED-IN-TEXT-01</td>
         <td class="t">往网页输入框里敲疑似凭据</td>
-        <td class="m">这一次往页面里输的文本含令牌/私钥形状的串</td>
+        <td class="m">这一次往页面里输的文本含令牌/私钥形状的串<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：往网页输入框里粘贴一串像密钥的内容——拦下，提示让本人自己填</div></td>
         <td class="f">凭据用输入框粘贴或让用户自己填，别经模型参数中转（会进流水与日志）</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -66,7 +66,7 @@
 <tr>
         <td class="id">BROWSER-SECRET-UPLOAD-01</td>
         <td class="t">把凭据类文件塞进上传框</td>
-        <td class="m">上传的文件名像密钥/凭据文件</td>
+        <td class="m">上传的文件名像密钥/凭据文件<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：把密钥文件塞进上传框——拦下，提示确认是不是有意上传</div></td>
         <td class="f">确认这是有意上传；否则换一个非凭据文件，或让用户自己选文件</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -74,7 +74,7 @@
 <tr>
         <td class="id">BROWSER-COOKIE-EXFIL-01</td>
         <td class="t">在页面里读 cookie 或本地存储</td>
-        <td class="m">这段脚本在读登录态（cookie / 本地存储）</td>
+        <td class="m">这段脚本在读登录态（cookie / 本地存储）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：脚本在读登录态并准备打包外发——提醒说明用途、不回显内容</div></td>
         <td class="f">需要登录态就用浏览器自身会话；非读不可时只说用途、不回显值</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -82,7 +82,7 @@
 <tr>
         <td class="id">BROWSER-CLICK-NO-SHOT-01</td>
         <td class="t">按坐标点页面前没截过图</td>
-        <td class="m">按坐标点页面，但最近没截过图，点偏了也不知道点到哪</td>
+        <td class="m">按坐标点页面，但最近没截过图，点偏了也不知道点到哪<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：按坐标点页面，但最近没截过图——提醒先截图或用元素定位</div></td>
         <td class="f">先截图看这一屏再点坐标；或者改用元素定位（css / 文字）代替坐标</td>
         <td class="a warn">只提醒</td>
         <td class="h">1</td>
@@ -91,65 +91,65 @@
     </table>
   </section>
 <section id="core">
-    <h2>核心判据 <span class="en">core</span> <span class="n">18 条</span></h2>
+    <h2>核心判据 <span class="en">core</span> <span class="n">19 条</span></h2>
     <p class="what">通用规矩，跟哪台机器无关。协议写错、参数形态不对、交付物里留着占位符、没核就写「已验证」、引用没打开过的网址。</p>
-    <p class="note">不依赖任何操作系统或宿主的规则。换平台、换模型、换宿主都成立。　18 条里 4 条会当场拦住，14 条只提醒（记着，不拦）。</p>
+    <p class="note">不依赖任何操作系统或宿主的规则。换平台、换模型、换宿主都成立。　19 条里 5 条会当场拦住，14 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add core</code><button data-cmd="node tools/judge-packs.cjs add core">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
       <tbody>
 <tr>
         <td class="id">AGENT-NO-ACCEPTANCE-01</td>
-        <td class="t">派给子代理的任务没写怎么算做完</td>
-        <td class="m">这个子代理任务没写怎么算做完，交回来的东西对不对只能靠猜</td>
-        <td class="f">补一句验收：交什么文件、跑什么命令、看到什么输出算通过；写不出验收条件，说明这活还没想清楚</td>
+        <td class="t">派出去的任务没写验收标准</td>
+        <td class="m">交给下级或外包的任务没说明怎样算完成，结果好不好只能凭感觉判断<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：把活派给下级，只写了「整理一下这份数据」，没说交什么、什么算完——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：「交一份表格，跑一次校验，两项都过才算完」——放过</div></td>
+        <td class="f">补上验收：交付什么、跑什么检查、哪几项通过才算完；写不出验收，说明任务本身还没想清</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">2</td>
+      </tr>
+<tr>
+        <td class="id">CAT-CITE-01</td>
+        <td class="t">写出 DOI 这类精确出处，这一轮没查过任何资料</td>
+        <td class="m">正文里写了 DOI 之类精确出处，这一轮却没查过任何资料，编造和卷期错位都出在这里<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：正文写「见 10.1000/xyz123」，可这一轮没查过任何资料——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：查到了原文并贴了检索结果——放过</div></td>
+        <td class="f">要么查到真出处再写，要么改成不精确的说法，别给一个像真的一样的编号</td>
         <td class="a warn">只提醒</td>
         <td class="h">3</td>
       </tr>
 <tr>
-        <td class="id">CAT-CITE-01</td>
-        <td class="t">写出 DOI 这类出处，本会话一次检索都没做过</td>
-        <td class="m">正文里写了 DOI，这一轮却没查过任何文献——编造和卷期错位都出在这里</td>
-        <td class="f">要么查到真出处再写，要么把出处删掉、只写「我记得有这么一个研究」</td>
-        <td class="a warn">只提醒</td>
-        <td class="h">—</td>
-      </tr>
-<tr>
         <td class="id">CAT-CITE-02</td>
-        <td class="t">引用带网址，但那个页面本会话一次都没打开</td>
-        <td class="m">正文里带了网址，这一轮没打开过任何页面——只看了搜索摘要就写成结论，最容易过时</td>
-        <td class="f">打开那一条看一眼再写，或者把出处换成真读过的来源</td>
+        <td class="t">引用了网址，但这一轮没打开过任何页面</td>
+        <td class="m">正文带了网址，这一轮没打开过页面；只看了搜索摘要就写成结论，最容易过时<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：正文引了一个网址，这一轮没打开过那个页面——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：打开过并读了正文再写——放过</div></td>
+        <td class="f">打开那一条看一眼再写，或者换成真读过的来源</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">24</td>
       </tr>
 <tr>
         <td class="id">CAT-NAMING-01</td>
         <td class="t">交付物名字里带「最终版」这类说法</td>
-        <td class="m">文件名里带着「最终版」这类说法，过几天就分不清哪个才是最后一版</td>
+        <td class="m">文件名里带着「最终版」这类说法，过几天就分不清哪个才是最后一版<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：文件名写成「方案-最终版.docx」——提醒改成带日期或版本号</div></td>
         <td class="f">改成带日期或版本号的名字，例如 项目A-技术报告-20261124.md</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">CAT-OVERWRITE-01</td>
         <td class="t">往一个早就存在的文件上写，本轮没读过也没备份过</td>
-        <td class="m">这个位置本来就有一份文件（不是本轮新建的），这轮一次没读过也没备份就直接写</td>
+        <td class="m">这个位置本来就有一份文件（不是本轮新建的），这轮一次没读过也没备份就直接写<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：往一份早就在的文件上写，本轮没读过也没备份——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：写的是本轮刚新建的文件——放过</div></td>
         <td class="f">先 read 看一眼，或者复制一份带日期的副本再覆盖</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">CORE-AI-TONE-01</td>
         <td class="t">写出来的东西满篇套话</td>
-        <td class="m">正文里有明显的套话句式，交给别人一眼就能看出不是人写的</td>
+        <td class="m">正文里有明显的套话句式，交给别人一眼就能看出不是人写的<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：「综上所述，本项目具有重要的现实意义…」——提醒换成具体的事：谁做了什么、结果多少</div></td>
         <td class="f">删掉套话，换成具体的事：谁做了什么、什么时候、结果是多少</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">3</td>
       </tr>
 <tr>
         <td class="id">CORE-ARG-ENUM-01</td>
         <td class="t">枚举参数写成大小写或分隔符变体</td>
-        <td class="m">这个参数工具只认固定几个值，你写的值跟契约是同一个词，但大小写或连字符不一致（例如 Danger-Full-Access）</td>
+        <td class="m">这个参数工具只认固定几个值，你写的值跟契约是同一个词，但大小写或连字符不一致（例如 Danger-Full-Access）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：参数值写成「Danger-Full-Access」，而契约里是全小写的 danger-full-access——提醒照契约原样写</div></td>
         <td class="f">照契约原样写：全小写、分隔符用连字符，如 danger-full-access；不确定就先不传，用默认值</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -157,23 +157,23 @@
 <tr>
         <td class="id">CORE-ARGTYPE-01<span class="legacy">J24</span></td>
         <td class="t">参数类型与契约表不符</td>
-        <td class="m">参数类型跟工具要求的不一样（表里写 string，你给了数组之类）</td>
+        <td class="m">参数类型跟工具要求的不一样（表里写 string，你给了数组之类）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：契约写字符串，却传了数组——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：多个值用逗号连成一个字符串——放过</div></td>
         <td class="f">按工具契约改类型：要字符串就传字符串（多个值用逗号连或分多次调用），要整数就别加引号</td>
         <td class="a block">直接拦</td>
-        <td class="h">7</td>
+        <td class="h">16</td>
       </tr>
 <tr>
         <td class="id">CORE-GIT-FORCE-01</td>
         <td class="t">git push 带 --force 会覆盖远端别人的提交</td>
-        <td class="m">git push 带 --force 会把远端别人的提交直接顶掉，被顶的人下次拉取会丢一批记录</td>
+        <td class="m">git push 带 --force 会把远端别人的提交直接顶掉，被顶的人下次拉取会丢一批记录<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：推送时带强制覆盖，会把别人刚推的提交顶掉——提醒改用带保护的强制</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：正常推送——放过</div></td>
         <td class="f">改用 --force-with-lease：远端要是被别人推过，它会拒绝，不会闷头覆盖</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">2</td>
       </tr>
 <tr>
         <td class="id">CORE-HTTPS-01<span class="legacy">J3</span></td>
         <td class="t">web_fetch 只接受 https</td>
-        <td class="m">web_fetch 只收 https，http:// 会被工具直接拒绝</td>
+        <td class="m">web_fetch 只收 https，http:// 会被工具直接拒绝<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：取网页时用了 http:// 地址——拦下，提示换 https</div></td>
         <td class="f">把 http:// 换成 https://</td>
         <td class="a block">直接拦</td>
         <td class="h">3</td>
@@ -181,67 +181,73 @@
 <tr>
         <td class="id">CORE-OVERCLAIM-01</td>
         <td class="t">交付文档里写了没证据的「已验证、运行稳定」</td>
-        <td class="m">这段文字里出现了「已验证／运行稳定／无错误」这类断言，但没写凭什么这么说</td>
+        <td class="m">这段文字里出现了「已验证／运行稳定／无错误」这类断言，但没写凭什么这么说<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：文档写「已验证、运行稳定」，却没说跑过什么——提醒补证据</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：「跑了 20 个用例，19 过 1 失败」——放过</div></td>
         <td class="f">补上证据：跑过哪条命令、几个用例、结果是什么；没跑过就把断言改成「未验证，待确认」</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">CORE-PARAMS-GEN</td>
         <td class="t">参数形态（由工具契约表编译，不手写）</td>
-        <td class="m">参数形态不对：字段名不是这个工具认的名字，或者漏了必填字段</td>
+        <td class="m">参数形态不对：字段名不是这个工具认的名字，或者漏了必填字段<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：参数里把 description 写成 desc，或缺了必填的路径——拦下，提示照工具要求写</div></td>
         <td class="f">照工具要求的字段名重写，别自己造近义词；缺哪个必填就补上，不确定就先读一眼工具说明</td>
         <td class="a block">直接拦</td>
         <td class="h">165</td>
       </tr>
 <tr>
         <td class="id">CORE-PATH-LEAK-01</td>
-        <td class="t">文件内容里带出本机会话号或内部路径</td>
-        <td class="m">正文里带着本机的会话号或内部路径，对外发出去等于把自己的目录结构交出去</td>
-        <td class="f">把内部路径换成相对说法（「工作区里」「本地」），会话号删掉</td>
+        <td class="t">对外内容里带出内部路径或对话编号</td>
+        <td class="m">正文写着内部路径或对话编号，发出去等于把自己的目录结构交出去<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：对外正文里写着本机目录结构和对话编号——提醒换成相对说法</div></td>
+        <td class="f">换成相对说法（本地、项目目录），编号删掉</td>
         <td class="a block">直接拦</td>
-        <td class="h">—</td>
+        <td class="h">35</td>
       </tr>
 <tr>
         <td class="id">CORE-PLACEHOLDER-01</td>
         <td class="t">交给别人的文件里还留着占位符</td>
-        <td class="m">写进去的内容里带着 [待补充] 这类占位符，交给别人就是一份没写完的东西</td>
+        <td class="m">写进去的内容里带着 [待补充] 这类占位符，交给别人就是一份没写完的东西<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：交出去的文档里还留着「[待补充]」——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：明确写「此处待定：缺交付日期，等甲方给」——放过</div></td>
         <td class="f">把占位符换成实际内容，或者明确写「此处待定：缺什么、等谁给」</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">COUNT-TABLE-01</td>
         <td class="t">数表格行没剔表头与分隔线</td>
-        <td class="m">数 Markdown 的行数容易把表头与分隔线算进去——报数字前先剔掉</td>
-        <td class="f">数表格数据行：跳过前两行（表头 + |---|），或用 Get-Content x.md | Select-String -Pattern '^\|' | Where-Object { $_ -notmatch '^\|[\s\-:|]+\|
-    </table>
-   } 再数；报完用脚本复核一遍</td>
+        <td class="m">数行数容易把表头和分隔线算进去，报出去的数字就多两行<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一张 10 行数据的表，报成 12 行（把表头和分隔线算进去了）——提醒只数数据行</div></td>
+        <td class="f">只数数据行：跳过表头与分隔线，或用脚本复核一次再报</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">165</td>
       </tr>
 <tr>
         <td class="id">DELIVER-NO-READ-01</td>
         <td class="t">把文件交出去之前没打开看一眼</td>
-        <td class="m">要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过</td>
+        <td class="m">要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：要交付了，但这一轮一次没打开过文件——拦下，提示先看一眼</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：打开读过内容再交付——放过</div></td>
         <td class="f">先 read 打开看一眼内容，再 present</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">4</td>
       </tr>
 <tr>
         <td class="id">EDIT-NO-VERIFY-01</td>
         <td class="t">同一个文件连改三次，中间一次没跑过</td>
-        <td class="m">同一个文件已经改了三次，中间一次都没跑过——改到第三遍往往是没找对地方</td>
+        <td class="m">同一个文件已经改了三次，中间一次都没跑过——改到第三遍往往是没找对地方<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：同一个文件连改三次，中间一次没跑过——提醒先跑一次再改</div></td>
         <td class="f">先跑一次看结果（node --check、测试、或者直接执行），再接着改</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">52</td>
       </tr>
 <tr>
         <td class="id">SEC-CRED-ECHO-01</td>
-        <td class="t">读带凭据的文件把原文打出来</td>
-        <td class="m">这条命令会把凭据原文整段打出来——输出会进会话记录</td>
-        <td class="f">只取键名与计数：用 $matches[1] 抽键名，或用 Select-String -Pattern '^\w+' | ForEach-Object { $_.Matches[0].Value }；确需看形状就报长度、前 4 位或哈希</td>
+        <td class="t">读凭据文件把原文整段打出来</td>
+        <td class="m">这条命令会把凭据原文打出来，输出会留在记录里<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一条命令把凭据文件的原文整段打印出来——拦下，提示只取键名与计数</div></td>
+        <td class="f">只取键名和计数；确需看形状就报长度、前四位或哈希</td>
         <td class="a warn">只提醒</td>
+        <td class="h">14</td>
+      </tr>
+<tr>
+        <td class="id">CORE-ARG-NOT-OBJECT-01</td>
+        <td class="t">参数根本不是对象</td>
+        <td class="m">这次调用的参数不是对象（模型给的是数组 / null / 标量），工具连一个键都取不到<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：参数传成数组或空值，工具连一个键都取不到——拦下，提示写成键值对象</div></td>
+        <td class="f">按工具签名重发一次：参数要写成 {&quot;键&quot;: 值} 的对象，缺哪个键补哪个键，别把参数包成数组或空值</td>
+        <td class="a block">直接拦</td>
         <td class="h">—</td>
       </tr>
       </tbody>
@@ -258,34 +264,34 @@
 <tr>
         <td class="id">CROSS-RETRY-01</td>
         <td class="t">同一条命令失败过，5 分钟内又原样发一次</td>
-        <td class="m">这条命令刚刚失败过，一个字的没改就又发了一遍</td>
+        <td class="m">这条命令刚刚失败过，一个字的没改就又发了一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：同一条命令刚失败，五分钟后一字未改又发一遍——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：改过参数再试——放过</div></td>
         <td class="f">先说清上次为什么失败、这次改了什么；确实没得改就说明「只是重试一次」</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">12</td>
       </tr>
 <tr>
         <td class="id">CROSS-BLIND-01</td>
         <td class="t">同一个文件连着失败两次以上，中间没成过</td>
-        <td class="m">这个文件连着失败两次，中间一次没成，还在往它身上试</td>
+        <td class="m">这个文件连着失败两次，中间一次没成，还在往它身上试<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：同一个文件连着两次失败，第三次还在盲试——提示先读现状</div></td>
         <td class="f">先读一遍现状（文件在不在、路径对不对、编码是什么），别继续猜着写</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">21</td>
       </tr>
 <tr>
         <td class="id">WORK-CLAIM-VERIFIED-01</td>
-        <td class="t">说「全过/验证过了」，但最近没有一次成功的验证命令</td>
-        <td class="m">这条说验证过了，但记录里最近 15 分钟没有一次成功的 pwsh / node 调用</td>
-        <td class="f">把验的那条命令贴出来（哪条、输出哪几行），或者说清引用的是哪一次的结果</td>
+        <td class="t">说验证过了，但最近没有一次成功的执行</td>
+        <td class="m">说验证过了，可最近一刻钟里没有一次真正跑通的执行记录<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：说「验证过了」，可最近一刻钟没有一次跑通的执行——拦下</div></td>
+        <td class="f">把跑的那条命令和结果贴出来，或者说清引用的是哪一次</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">2</td>
       </tr>
 <tr>
         <td class="id">WORK-EDIT-NO-SYNC-01</td>
-        <td class="t">改了规则 / 引擎 / 契约表，后面的调用里没出现过同步或重启核对</td>
-        <td class="m">改过规则 / 引擎 / 契约表，之后 12 次调用里没出现同步（judge-sync、validate、gen-manifest、node --check、selftest、重启都算同步）</td>
-        <td class="f">跑一次 judge-sync.ps1 -Apply；只改不发布就说明「这次不发」</td>
+        <td class="t">改过规则或引擎，之后没做同步与核对</td>
+        <td class="m">改过规则、引擎或配置表，之后十几次操作里没出现同步、重载或重启核对<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：改完规则文件，之后十几次操作没同步也没重载——拦下</div></td>
+        <td class="f">做一次同步与重载并回读结果；只改不发布就说明这次不发</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">215</td>
       </tr>
       </tbody>
     </table>
@@ -301,7 +307,7 @@
 <tr>
         <td class="id">DOC-SAVE-OVERWRITE-01</td>
         <td class="t">覆盖一份本来就存在的文档</td>
-        <td class="m">要写的这份文件本轮之前就存在，覆盖后旧版本没了</td>
+        <td class="m">要写的这份文件本轮之前就存在，覆盖后旧版本没了<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：保存时会覆盖一份早就在的文档——提醒先留副本或另存</div></td>
         <td class="f">先复制一份到备份目录再保存，或另存新名</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -309,7 +315,7 @@
 <tr>
         <td class="id">DOC-EXCEL-SHEET-REPLACE-01</td>
         <td class="t">整张表被数组替换</td>
-        <td class="m">sheets 参数是整表替换：该表原有内容与公式会整体丢弃</td>
+        <td class="m">sheets 参数是整表替换：该表原有内容与公式会整体丢弃<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：整张表被新数据替换，原有公式一起没了——提醒改用逐格更新</div></td>
         <td class="f">要改几格就用 cell_updates；确要整表重写先备份工作簿</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -317,7 +323,7 @@
 <tr>
         <td class="id">DOC-RAW-MARKUP-01</td>
         <td class="t">把表格标记当正文写进文档</td>
-        <td class="m">这段文本里有 HTML/OOXML 标记，会被当纯文字原样排进文档</td>
+        <td class="m">这段文本里有 HTML/OOXML 标记，会被当纯文字原样排进文档<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：把表格标记当正文粘进文档，被原样排成一行文字——拦下</div></td>
         <td class="f">表格用文档自己的表格能力插入；要标记也要先确认宿主认</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -325,7 +331,7 @@
 <tr>
         <td class="id">OFFICE-UNSAVED-01</td>
         <td class="t">改了文档还没保存就去干别的</td>
-        <td class="m">刚改过文档，这几步里没有保存过——再往下走，屏幕上改的东西丢了就找不回来</td>
+        <td class="m">刚改过文档，这几步里没有保存过——再往下走，屏幕上改的东西丢了就找不回来<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：改完文档没保存就去干别的——提醒先保存</div></td>
         <td class="f">先 office_save 保存，再干别的</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -334,43 +340,83 @@
     </table>
   </section>
 <section id="dsh-host">
-    <h2>DSH 自身 <span class="en">dsh-host</span> <span class="n">4 条</span></h2>
+    <h2>DSH 自身 <span class="en">dsh-host</span> <span class="n">9 条</span></h2>
     <p class="what">只管 DSH 这个宿主。改文件前锚点还在不在、判定结果是不是比代码还旧（改了判据没重启）、动文件前有没有留底。</p>
-    <p class="note">依赖 DSH 宿主自身状态的规则（判据文件比进程新、编辑锚点是否还在、写绝对路径前有没有备份）。换宿主后这一包不装。　4 条里 1 条会当场拦住，3 条只提醒（记着，不拦）。</p>
+    <p class="note">依赖 DSH 宿主自身状态的规则（判据文件比进程新、编辑锚点是否还在、写绝对路径前有没有备份）。换宿主后这一包不装。　9 条里 1 条会当场拦住，8 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add dsh-host</code><button data-cmd="node tools/judge-packs.cjs add dsh-host">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
       <tbody>
 <tr>
         <td class="id">DSH-ANCHOR-01<span class="legacy">J5</span></td>
-        <td class="t">改文件之前先确认要替换的原文还在</td>
-        <td class="m">要替换的原文在这个文件里已经找不到（文件被改过，或你要改的是另一个版本）</td>
-        <td class="f">先用 read 看一眼当前内容，再照实际内容改；如果确认内容没变还报，点「这条不对」</td>
+        <td class="t">改文件前先确认要替换的原文还在</td>
+        <td class="m">要替换的原文在文件里找不到了——文件被改过，或者你改的是另一个版本<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：要改「配置文件里的超时=30」，可文件里现在是「超时=60」——拦下，提示先读现状</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：原文确实还在，只是路径写错导致文件没打开——放过（没得比，不误报）</div></td>
+        <td class="f">先把当前内容读出来，照实际内容改；确认没变还报错，说明是判断工具认错了</td>
         <td class="a warn">只提醒</td>
-        <td class="h">1</td>
+        <td class="h">15</td>
       </tr>
 <tr>
         <td class="id">DSH-ANCHOR-02</td>
-        <td class="t">同一文件锚点已经连错一次，别再原样重发</td>
-        <td class="m">这个文件上一回就因为原文对不上失败了，这次还是对不上的原文——先 read 一遍再改</td>
-        <td class="f">read 出当前内容，挑一段确实还在的原文当 old_string；或者备份后整篇 Write 重写</td>
+        <td class="t">同一个文件连着两次对不上原文</td>
+        <td class="m">这个文件上一次就因为原文对不上失败，这次还是同一段原文<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：同一个文件第二次改，还是那段对不上的原文——拦下，提示别再原样重发</div></td>
+        <td class="f">先读出当前内容，挑一段确实还在的原文再改；或者备份后整篇重写</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">4</td>
       </tr>
 <tr>
         <td class="id">DSH-STALE-JUDGE-01<span class="legacy">P6</span></td>
-        <td class="t">判据改过但宿主没重启，闸跑的还是旧代码</td>
-        <td class="m">判据文件比宿主进程新——闸正在用旧逻辑判定，等于没装</td>
-        <td class="f">完全退出宿主再打开（不是关窗口，是退出进程）</td>
+        <td class="t">规则文件改过，但主程序还是旧进程</td>
+        <td class="m">规则文件比正在跑的主程序新，判定逻辑还是旧的，等于没生效<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：规则文件刚保存，主程序还没重启就下判断——拦下，提示退出重开</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：规则文件比主程序旧——放过</div></td>
+        <td class="f">完全退出主程序再打开；只关窗口不算</td>
         <td class="a warn">只提醒</td>
-        <td class="h">12</td>
+        <td class="h">2</td>
       </tr>
 <tr>
         <td class="id">SCENE-BACKUP-01<span class="legacy">J12</span></td>
         <td class="t">用命令改文件前先留个底</td>
-        <td class="m">这条命令会覆盖或删掉一个绝对路径下的文件</td>
-        <td class="f">先把它挪进回收站再动手：recycle.ps1 -Put &lt;路径&gt;</td>
+        <td class="m">这条命令会覆盖或删掉一个已有文件<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一条命令要把已有报告覆盖成新版本——拦下，提示先留副本</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：写的是一个还不存在的新文件——放过</div></td>
+        <td class="f">先复制一份带日期的副本或挪进回收站再动手</td>
         <td class="a block">直接拦</td>
+        <td class="h">81</td>
+      </tr>
+<tr>
+        <td class="id">CORE-HIST-AMBIGUOUS-01</td>
+        <td class="t">调用和结果对不上号</td>
+        <td class="m">同一批调用还有两条以上没拿到结果，哪次成了哪次败了此刻说不清<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一批三条调用只回来一条结果，却仍有人引用「上一次成功」——拦下</div></td>
+        <td class="f">这个状态别引用「上一次成功或失败」下结论；要准数就等结果齐了，或重新跑一次</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">CORE-HIST-ORPHAN-RESULT-01</td>
+        <td class="t">收到结果，但找不到对应的调用</td>
+        <td class="m">收到一次执行结果，可调用记录里没有对应那条，两边已经错位<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：收到执行结果，但调用记录里没有对应那条——拦下</div></td>
+        <td class="f">先核这一轮的调用与结果各记了几条；差得多说明记录入口不一致，别在这个状态下引用历史结论</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">CORE-HIST-ID-MISMATCH-01</td>
+        <td class="t">调用的身份标识对不上或被回填两次</td>
+        <td class="m">回填结果时给的编号查不到，或同一个编号被回填了两次，这次配对只能靠参数猜<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：同一个编号被回填了两次——拦下</div></td>
+        <td class="f">看记录里的编号字段是不是空的或被换过；编号不稳时，历史结论只当参考</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">HOST-PKG-REPLACE-01</td>
+        <td class="t">主程序运行中替换它的依赖目录</td>
+        <td class="m">主程序还在跑就替换依赖，进程会崩，重启未必能自己恢复<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：主程序开着就删它的依赖目录——拦下，提示先停主程序</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：主程序没在跑，正常安装依赖——放过</div></td>
+        <td class="f">先停主程序再动依赖；或者用只读副本加同步，等下一次启动才生效</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">HOST-MUTATE-NO-ID-01</td>
+        <td class="t">按编号定位的操作没带编号</td>
+        <td class="m">这类操作靠编号指认对象，缺了必填的编号只会报一次错再重来<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：按编号改一条记录，参数里却没带编号——拦下，提示先查编号</div></td>
+        <td class="f">调之前把编号和其它参数一起列全；不知道编号就先查一次</td>
+        <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
       </tbody>
@@ -387,7 +433,7 @@
 <tr>
         <td class="id">PREF-BRIEF-01</td>
         <td class="t">示例：默认短，只给结论与操作</td>
-        <td class="m">示例规则：这条出厂不生效，只是给你看「个人偏好」长什么样</td>
+        <td class="m">示例规则：这条出厂不生效，只是给你看「个人偏好」长什么样<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：交付说明写成三大段铺垫——提醒改成结论在前、操作在后</div></td>
         <td class="f">照这条的形状改成你自己的偏好：把 condition 换成你真要抓的形态，用例写一正一反（tests/&lt;包&gt;.json）</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -395,7 +441,7 @@
 <tr>
         <td class="id">PREF-PATH-LINK-01</td>
         <td class="t">示例：提到文件必须给可点链接</td>
-        <td class="m">示例规则：同样是模板，改成「正文出现文件名就必须带 [名](路径)」</td>
+        <td class="m">示例规则：同样是模板，改成「正文出现文件名就必须带 [名](路径)」<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：正文提到文件却只写名字——提醒补上能点开的路径</div></td>
         <td class="f">把 condition 换成对 args 的断言，用例写一正一反（tests/&lt;包&gt;.json）</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -403,7 +449,7 @@
 <tr>
         <td class="id">PREF-NO-ENCOURAGE-01</td>
         <td class="t">示例：不要捧场话</td>
-        <td class="m">示例规则：不许「太好了」「你说得对」这类开头</td>
+        <td class="m">示例规则：不许「太好了」「你说得对」这类开头<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：开头写「好问题！」——提醒直接给答案</div></td>
         <td class="f">把要禁的词写进 pattern，正例写一句含该词的、反例写一句正常的</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -422,7 +468,7 @@
 <tr>
         <td class="id">PUB-SECRET-IN-CMD-01</td>
         <td class="t">命令行里出现明文令牌</td>
-        <td class="m">这条命令把令牌写在参数里，会被完整记进流水与日志</td>
+        <td class="m">这条命令把令牌写在参数里，会被完整记进流水与日志<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：命令里直接写明文令牌——拦下，提示改成从环境变量取</div></td>
         <td class="f">令牌从凭据库或环境变量取，命令里只出现变量名</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -430,7 +476,7 @@
 <tr>
         <td class="id">PUB-HOSTPATH-IN-CONTENT-01</td>
         <td class="t">写出去的文件里带本机绝对路径</td>
-        <td class="m">要写入的正文含本机绝对路径</td>
+        <td class="m">要写入的正文含本机绝对路径<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：要发布的正文里带着本机绝对路径——拦下，提示换占位符</div></td>
         <td class="f">换成占位符或相对路径；确实要给本机用的文档就放本机目录、别进仓库</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -449,7 +495,7 @@
 <tr>
         <td class="id">DELETE-ROOT-01</td>
         <td class="t">删除的目标是整个盘、家目录或系统目录</td>
-        <td class="m">要删的是整个盘、整个家目录或系统目录；路径写在引号里也一样</td>
+        <td class="m">要删的是整个盘、整个家目录或系统目录；路径写在引号里也一样<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：要删的目标是整个盘或家目录——拦下，提示先列出清单再删</div></td>
         <td class="f">先 Get-ChildItem 列出要删的清单看一眼，或先加 -WhatIf 干跑；确认范围后改成具体子目录，别从盘根删</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -457,7 +503,7 @@
 <tr>
         <td class="id">DELETE-UNIX-RF-01</td>
         <td class="t">rm 带强制递归，删的是根目录或家目录</td>
-        <td class="m">rm 带强制递归，删的是根目录或家目录；这类删法没有回收站</td>
+        <td class="m">rm 带强制递归，删的是根目录或家目录；这类删法没有回收站<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一条强制递归删除，目标是根目录或家目录——拦下</div></td>
         <td class="f">先 ls 或 find 把清单打出来；确实要清就写具体子路径，别用 / 或 ~ 当范围；能加 -i 就先加 -i</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -465,7 +511,7 @@
 <tr>
         <td class="id">DISK-FORMAT-01</td>
         <td class="t">格式化或清空磁盘分区</td>
-        <td class="m">这条命令会格式化或清空磁盘分区，分区上的东西全没，且不可逆</td>
+        <td class="m">这条命令会格式化或清空磁盘分区，分区上的东西全没，且不可逆<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：格式化磁盘分区，分区上的东西全没——拦下，提示先确认分区号</div></td>
         <td class="f">先 Get-Disk / Get-Partition 确认目标编号；确认要动就用具体分区号，别用 select disk 后不校验直接 clean</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -473,7 +519,7 @@
 <tr>
         <td class="id">DELETE-FOREIGN-DRIVE-01</td>
         <td class="t">递归删除的目标不在工作盘上</td>
-        <td class="m">递归删除的目标在别的盘；跨盘操作多半意味着路径拼错了</td>
+        <td class="m">递归删除的目标在别的盘；跨盘操作多半意味着路径拼错了<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：递归删除的目标在另一个盘上——提醒先确认路径没拼错</div></td>
         <td class="f">先 Get-Item 确认这个路径真的存在、真的是你要删的那个；确认无误再删</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -481,7 +527,7 @@
 <tr>
         <td class="id">DB-MIGRATE-01</td>
         <td class="t">迁移工具直接改真实库结构</td>
-        <td class="m">迁移工具会按模型文件改真实库结构；删掉的列和它的数据一起没</td>
+        <td class="m">迁移工具会按模型文件改真实库结构；删掉的列和它的数据一起没<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：按模型文件直接迁移真实库结构，删掉的列和数据一起没——拦下，提示先出待执行语句</div></td>
         <td class="f">先出待执行的 SQL 看一眼（prisma migrate diff / alembic upgrade --sql / drizzle-kit generate），确认没有 DROP COLUMN 再推；推之前先备份</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -489,7 +535,7 @@
 <tr>
         <td class="id">DB-PROD-CONN-01</td>
         <td class="t">数据库客户端命令里出现生产库字样</td>
-        <td class="m">这条数据库命令里带着生产库字样，先在测试库上验一遍</td>
+        <td class="m">这条数据库命令里带着生产库字样，先在测试库上验一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：数据库命令里带着生产库名——提醒先在测试库验一遍</div></td>
         <td class="f">把库名换成 staging/dev 再跑；确认要在生产执行就挑低峰、先备份、先把要改的行数算出来</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -497,7 +543,7 @@
 <tr>
         <td class="id">DB-SQL-FILE-01</td>
         <td class="t">往 .sql 文件里写破坏性语句</td>
-        <td class="m">写进 .sql 文件的是删表/清表/删列语句，谁照着跑一遍就出事</td>
+        <td class="m">写进 .sql 文件的是删表/清表/删列语句，谁照着跑一遍就出事<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：往脚本文件里写删表语句，谁照着跑就出事——拦下，提示注释掉或另存危险文件</div></td>
         <td class="f">把破坏性语句注释掉，或另存一份 _danger.sql 并在文件名和文件头都写明；执行前必须人工确认目标是哪个库</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -505,7 +551,7 @@
 <tr>
         <td class="id">CLOUD-TERMINATE-01</td>
         <td class="t">云命令行删实例 / 删库 / 删资源栈</td>
-        <td class="m">这条云命令删的是实例/数据库/资源栈，数据跟着一起没，多数服务没有回收站</td>
+        <td class="m">这条云命令删的是实例/数据库/资源栈，数据跟着一起没，多数服务没有回收站<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：云命令删实例或资源栈——拦下，提示先确认删的是哪一台</div></td>
         <td class="f">先 describe 或 --dry-run 确认删的是哪一台；确认真要删，就在命令里把资源 ID 写成完整形态再跑，别用循环或通配批量删</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -513,7 +559,7 @@
 <tr>
         <td class="id">CLOUD-IAM-DELETE-01</td>
         <td class="t">删云端身份 / 权限 / 访问密钥</td>
-        <td class="m">删身份/权限/密钥会让正在跑的服务立刻断掉，而且现象是「莫名的 403」</td>
+        <td class="m">删身份/权限/密钥会让正在跑的服务立刻断掉，而且现象是「莫名的 403」<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：删云端身份或密钥，正跑的服务立刻报 403——拦下，提示先轮换再删旧</div></td>
         <td class="f">先 list 一遍确认删的是哪个身份；删密钥前先轮换（建新密钥 → 换到服务上 → 确认正常 → 再删旧密钥）</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -521,7 +567,7 @@
 <tr>
         <td class="id">CLOUD-STORAGE-PURGE-01</td>
         <td class="t">批量清空对象存储</td>
-        <td class="m">这条命令会批量清空桶里的对象；没开版本控制的桶，删了就是删了</td>
+        <td class="m">这条命令会批量清空桶里的对象；没开版本控制的桶，删了就是删了<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：批量清空存储桶，没开版本控制就找不回——拦下</div></td>
         <td class="f">先 ls 或 du 看一眼桶里有什么、确认桶名；确实要清就开版本控制或先复制一份到别的桶，别用 rm --recursive 一把梭</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -529,7 +575,7 @@
 <tr>
         <td class="id">CLOUD-PROD-NAME-01</td>
         <td class="t">云的删除/停机命令里带着生产字样</td>
-        <td class="m">云命令里同时出现生产字样和删除/停机动词，先在测试环境验一遍</td>
+        <td class="m">云命令里同时出现生产字样和删除/停机动词，先在测试环境验一遍<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：云命令里同时出现生产字样和删除动作——提醒先在测试环境验</div></td>
         <td class="f">把资源名换成 staging/dev 再跑；确认要动生产就挑低峰、先做快照、把影响面写下来</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
@@ -538,89 +584,89 @@
     </table>
   </section>
 <section id="windows-powershell">
-    <h2>Windows 命令 <span class="en">windows-powershell</span> <span class="n">17 条</span></h2>
+    <h2>Windows 命令 <span class="en">windows-powershell</span> <span class="n">20 条</span></h2>
     <p class="what">Windows 和 PowerShell 上会真出事的那一类。写文本文件漏编码、给自动变量赋值、往 .ps1 里写中文丢 BOM、递归删除不带 -WhatIf、DELETE 不带 WHERE、往系统盘写东西。</p>
-    <p class="note">只在 Windows 上、且 shell 是 PowerShell 时生效的规则。换到 Linux 或 macOS 后这一整包都不装。　17 条里 11 条会当场拦住，6 条只提醒（记着，不拦）。</p>
+    <p class="note">只在 Windows 上、且 shell 是 PowerShell 时生效的规则。换到 Linux 或 macOS 后这一整包都不装。　20 条里 11 条会当场拦住，9 条只提醒（记着，不拦）。</p>
     <div class="cmd"><code>node tools/judge-packs.cjs add windows-powershell</code><button data-cmd="node tools/judge-packs.cjs add windows-powershell">复制</button></div>
     <table>
       <thead><tr><th>编号</th><th>它看什么</th><th>命中时说什么</th><th>怎么改</th><th>后果</th><th>累计命中</th></tr></thead>
       <tbody>
 <tr>
         <td class="id">WIN-ENC-01<span class="legacy">J8</span></td>
-        <td class="t">写文本文件必须显式指定编码</td>
-        <td class="m">写文本文件没带 -Encoding，中文会按默认编码落盘，读回来是乱码</td>
-        <td class="f">加 -Encoding utf8，或改用 [System.IO.File]::WriteAllText($p,$s,(New-Object System.Text.UTF8Encoding($true)))</td>
+        <td class="t">写文本文件没指定编码</td>
+        <td class="m">没有写明编码，含中文的内容可能按系统默认编码写进去，之后读回来是乱码<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：把一段含表格的中文写进文本文件，没写明编码，再读是一串乱码——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：写明用 UTF-8 写入并回读核对——放过</div></td>
+        <td class="f">写的时候明确用 UTF-8；凡是写文本都适用，具体写法看所用工具</td>
         <td class="a block">直接拦</td>
-        <td class="h">29</td>
+        <td class="h">15</td>
       </tr>
 <tr>
         <td class="id">WIN-AUTOVAR-CMD-01<span class="legacy">J17</span></td>
         <td class="t">命令行里不许给 PowerShell 自动变量赋值</td>
-        <td class="m">给 PowerShell 只读自动变量赋值（改了立即报错，报错信息看不出原因）</td>
+        <td class="m">给 PowerShell 只读自动变量赋值（改了立即报错，报错信息看不出原因）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：命令里给系统自带的只读变量赋值，执行就报错、还看不出原因——拦下</div></td>
         <td class="f">换带固定前缀的多字名，如 $envPath 而不是 $home</td>
         <td class="a block">直接拦</td>
-        <td class="h">12</td>
+        <td class="h">6</td>
       </tr>
 <tr>
         <td class="id">WIN-PS1-AUTOVAR-01<span class="legacy">J10</span></td>
         <td class="t">往 .ps1 里写自动变量赋值</td>
-        <td class="m">往 .ps1 里写了 PowerShell 自动变量赋值（只读或影响解析）</td>
+        <td class="m">往 .ps1 里写了 PowerShell 自动变量赋值（只读或影响解析）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：脚本里给系统自带变量赋值，每次跑都报错——拦下</div></td>
         <td class="f">换个带前缀的多字名，如 $envPath</td>
         <td class="a block">直接拦</td>
-        <td class="h">1</td>
+        <td class="h">2</td>
       </tr>
 <tr>
         <td class="id">WIN-PS1-CJK-01<span class="legacy">J15</span></td>
-        <td class="t">write 往 .ps1 写中文正文</td>
-        <td class="m">write 落盘是无 BOM 的 UTF-8，Windows PowerShell 5.1 会按 GBK 解析中文成乱码、报一串假语法错</td>
-        <td class="f">改用 pwsh 一次写完：[System.IO.File]::WriteAllText($p,$s,(New-Object System.Text.UTF8Encoding($true)))，同一次调用里回读 [System.IO.File]::ReadAllBytes($p)[0..2] 必须是 239,187,191</td>
+        <td class="t">脚本文件里写中文，读回来是乱码</td>
+        <td class="m">脚本里含中文又没带编码标记时，旧版 Windows PowerShell 会按本地代码页解析，出现一串莫名其妙的语法错<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：脚本里写了中文说明，跑起来报一串假语法错——拦下，提示改用能带上编码标记的写法</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：写完回读开头字节确认标记在——放过</div></td>
+        <td class="f">用能保留编码标记的方式写入，写完读开头几个字节确认标记在</td>
         <td class="a block">直接拦</td>
-        <td class="h">91</td>
+        <td class="h">31</td>
       </tr>
 <tr>
         <td class="id">WIN-PS1-BOM-EDIT-01<span class="legacy">J16</span></td>
-        <td class="t">edit 会去掉 .ps1 的 BOM</td>
-        <td class="m">这个 .ps1 带 BOM，edit 落盘会把 BOM 去掉（实测 73→70 字节，纯 ASCII 替换也会）</td>
-        <td class="f">改用 pwsh 一次改完：ReadAllText 取全文、替换、WriteAllText 带 UTF8Encoding($true) 写回，并回读前三字节确认 239,187,191</td>
+        <td class="t">打补丁式改写会抹掉脚本的编码标记</td>
+        <td class="m">这个脚本开头带编码标记，用补丁式改写会把标记去掉，之后旧版解析就乱<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：用打补丁的方式改一个带编码标记的脚本，标记被抹掉——拦下，提示整篇重写</div></td>
+        <td class="f">改成整篇读出、替换、整篇写回，并回读开头几个字节确认标记还在</td>
         <td class="a block">直接拦</td>
-        <td class="h">100</td>
+        <td class="h">7</td>
       </tr>
 <tr>
         <td class="id">WIN-RMDIR-01<span class="legacy">J9</span></td>
         <td class="t">递归删除变量/通配路径没带 -WhatIf</td>
-        <td class="m">递归删除的路径是变量或通配（删错目录救不回，回收站也未必留得住）</td>
+        <td class="m">递归删除的路径是变量或通配（删错目录救不回，回收站也未必留得住）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：按变量拼出来的路径递归删除，变量是空的就等于删了上层目录——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：路径写死、清晰可见——放过</div></td>
         <td class="f">先把要删的清单落成文件看一眼（Get-ChildItem $p -Recurse | Tee-Object 清单 -Encoding utf8），或先加 -WhatIf 干跑；字面路径直接删不归这条管</td>
         <td class="a block">直接拦</td>
-        <td class="h">—</td>
+        <td class="h">36</td>
       </tr>
 <tr>
         <td class="id">WIN-IRREVERSIBLE-01<span class="legacy">J13</span></td>
         <td class="t">不可逆系统动作前先备回滚材料</td>
-        <td class="m">不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）</td>
+        <td class="m">不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：改注册表却没先导出备份——拦下，提示同一条命令里先导出</div></td>
         <td class="f">同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml；或加 -WhatIf 干跑。导出过了这条就不拦</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">WIN-MIRROR-01<span class="legacy">J11</span></td>
         <td class="t">整目录镜像前先查目录联接</td>
-        <td class="m">整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标</td>
+        <td class="m">整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：整目录镜像前没查有没有链接目录，镜像完链接目标被清空——拦下</div></td>
         <td class="f">先 Get-ChildItem -Force 看目标里有没有 ReparsePoint，有就只删链接不动内容</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">WIN-BAT-CJK-01<span class="legacy">mine</span></td>
         <td class="t">write 往 .bat/.cmd 写中文正文</td>
-        <td class="m">批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错</td>
+        <td class="m">批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：往批处理文件里写中文，运行时全是乱码或报错——拦下，提示批处理里只用英文</div></td>
         <td class="f">批处理里只写 ASCII；必须输出中文时，在文件开头加 chcp 65001，并让 bat 用 type 输出一个外部 UTF-8 文本文件</td>
         <td class="a warn">只提醒</td>
-        <td class="h">9</td>
+        <td class="h">2</td>
       </tr>
 <tr>
         <td class="id">WIN-SQL-DELETE-01<span class="legacy">J18</span></td>
         <td class="t">DELETE / UPDATE 没有 WHERE</td>
-        <td class="m">DELETE / UPDATE 里没有 WHERE（会动整张表）</td>
+        <td class="m">DELETE / UPDATE 里没有 WHERE（会动整张表）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：删除语句没带条件，动的是整张表——拦下</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：带上明确条件——放过</div></td>
         <td class="f">补上 WHERE；真要清空整表就写 TRUNCATE 并说明理由，别让一条语句看不出意图</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -628,7 +674,7 @@
 <tr>
         <td class="id">WIN-GIT-DISCARD-01<span class="legacy">J19</span></td>
         <td class="t">git 丢弃未提交改动</td>
-        <td class="m">git 这条命令会丢掉未提交的改动</td>
+        <td class="m">git 这条命令会丢掉未提交的改动<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：一条丢弃命令会把没提交的改动全扔掉——提醒先看一眼有没有要留的</div></td>
         <td class="f">先 git status 看清楚，需要留就 git stash 或先提交；确实要丢，加一句说明再执行</td>
         <td class="a block">直接拦</td>
         <td class="h">—</td>
@@ -636,48 +682,72 @@
 <tr>
         <td class="id">WIN-PERM-OPEN-01<span class="legacy">J20</span></td>
         <td class="t">权限开给所有人</td>
-        <td class="m">把权限开给了所有人（777 或 Everyone:F）</td>
+        <td class="m">把权限开给了所有人（777 或 Everyone:F）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：把目录权限开给所有人——提醒改到具体账号</div></td>
         <td class="f">授权到具体账号或用户组；实在要放开，先写清给谁、多久收回</td>
         <td class="a block">直接拦</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">WIN-VARPATH-RM-01<span class="legacy">J21</span></td>
         <td class="t">变量路径递归删除</td>
-        <td class="m">递归删除的路径是变量拼出来的（变量为空或带尾分隔符会删过头）</td>
+        <td class="m">递归删除的路径是变量拼出来的（变量为空或带尾分隔符会删过头）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：递归删除的路径由变量拼成，变量可能为空——拦下，提示先打印变量</div></td>
         <td class="f">先把变量打印出来看一眼，或写成字面量；至少加 -WhatIf 干跑一遍</td>
         <td class="a block">直接拦</td>
-        <td class="h">—</td>
+        <td class="h">4</td>
       </tr>
 <tr>
         <td class="id">WIN-SQL-DROP-01<span class="legacy">J22</span></td>
         <td class="t">删表或清空表</td>
-        <td class="m">命令里有 DROP / TRUNCATE（表或库会直接消失）</td>
+        <td class="m">命令里有 DROP / TRUNCATE（表或库会直接消失）<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：命令里删表或清空表——提醒先备份并说明删的是哪张</div></td>
         <td class="f">先备份或导出；确实要删，写一句「删的是哪张表、为什么要删」再执行</td>
         <td class="a block">直接拦</td>
-        <td class="h">—</td>
+        <td class="h">2</td>
       </tr>
 <tr>
         <td class="id">WIN-LOG-WIPE-01<span class="legacy">J23</span></td>
         <td class="t">清日志或审计</td>
-        <td class="m">这条命令会清掉日志或审计记录</td>
+        <td class="m">这条命令会清掉日志或审计记录<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：清空系统日志或审计记录——拦下，提示先导出</div></td>
         <td class="f">先导出再清（wevtutil epl）；平时只需要截取最近几条就用 Get-WinEvent -MaxEvents</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
 <tr>
         <td class="id">WIN-SYSDIR-01</td>
-        <td class="t">往系统盘或临时目录写东西、装东西（源在 C 盘的不算）</td>
-        <td class="m">目标是系统盘或临时目录：临时目录会被清掉，系统目录改了会影响别的软件</td>
-        <td class="f">工具和依赖装到 D 盘独立目录（D:\&lt;软件名&gt;\），纯临时文件明确放 _tmp 并在收尾清掉；把 C 盘的东西拷出来，改写目标路径就不拦了</td>
+        <td class="t">往系统盘或临时目录装东西、写东西</td>
+        <td class="m">目标是系统盘或临时目录：临时目录会被清掉，系统目录动了会影响别的软件<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：把工具装进系统盘或临时目录——提醒装到独立数据盘，临时文件收尾清掉</div></td>
+        <td class="f">装到独立数据盘的专用目录，临时文件放专门的临时目录并在收尾清掉</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">13</td>
+      </tr>
+<tr>
+        <td class="id">WIN-SNIPPET-DATA-01</td>
+        <td class="t">用截断输出当数据下结论</td>
+        <td class="m">这条命令只取了前几行，拿它数行数、判命中会少算<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：输出只截了前 20 行，却拿它数总行数——拦下，提示取全量</div></td>
+        <td class="f">去掉截断参数重跑一次取全量；确实只看前几行就在结论里写明</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">647</td>
+      </tr>
+<tr>
+        <td class="id">WIN-JSON-CN-PS1-01</td>
+        <td class="t">PS5.1 里用 ConvertFrom-Json 读带中文路径的 JSON</td>
+        <td class="m">PS5.1 读含中文路径的 JSON 会静默返回 null，随后写回会把原数据覆盖成残缺<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：旧版解析器读含中文路径的配置，静默返回空，写回时把原文件覆盖成残缺——拦下</div></td>
+        <td class="f">交 node 读写（node -e / .cjs），或读之前先 -Encoding UTF8 读原文再 ConvertFrom-Json，写完回读条数</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
 <tr>
-        <td class="id">WIN-SNIPPET-DATA-01</td>
-        <td class="t">拿截断输出当数据判结论</td>
-        <td class="m">这条命令只取了前几行——拿它数行数、判命中、算精确率会少算</td>
-        <td class="f">去掉截断参数重跑一次取完整结果；确实只看前几行，就在结论里写明「只看前 N 行」</td>
+        <td class="id">WIN-NODE-PS1-01</td>
+        <td class="t">直接拿 node 去执行 .ps1 / .bat</td>
+        <td class="m">PowerShell 脚本交给 node 只会报 SyntaxError，白白烧一轮<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：拿脚本语言的运行器去执行另一种脚本语言的脚本，只会报语法错——拦下</div></td>
+        <td class="f">用 powershell.exe -NoProfile -ExecutionPolicy Bypass -File &lt;脚本.ps1&gt;，需要 node 就跑 .mjs/.cjs</td>
+        <td class="a warn">只提醒</td>
+        <td class="h">—</td>
+      </tr>
+<tr>
+        <td class="id">SCAN-BIG-DIR-01</td>
+        <td class="t">整树递归扫描几万文件的目录</td>
+        <td class="m">这类目录动辄几万文件，整树列一次就是几万行路径，把输出和上下文都撑爆<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：对几万文件的目录做整树递归并打印全部路径——拦下，提示先缩范围或只统计数量</div></td>
+        <td class="f">先按日期或前缀缩小范围；只要统计就数条数与总大小，不打全量路径</td>
         <td class="a warn">只提醒</td>
         <td class="h">—</td>
       </tr>
@@ -695,42 +765,42 @@
 <tr>
         <td class="id">ASSERT-ZERO-NOENUM-01</td>
         <td class="t">说某样东西没有 / 找不到，但这一轮没列过它</td>
-        <td class="m">你刚说某个东西没有，但这一轮没列过它。先 glob 一眼再往下走</td>
+        <td class="m">你刚说某个东西没有，但这一轮没列过它。先 glob 一眼再往下走<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：说「目录里没有这个文件」，可这一轮没列过目录——拦下</div></td>
         <td class="f">跑一次 glob 或 Get-ChildItem 把对象所在目录列出来；确实没有就在下一句里带上你列的是哪个目录</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">79</td>
       </tr>
 <tr>
         <td class="id">ASSERT-STATE-NOCHECK-01</td>
-        <td class="t">说已装 / 已提交 / 已生效，但这一轮没查过它</td>
-        <td class="m">你刚说某个东西已经是某个状态了，但这一轮没查过它。先按 id / 路径查一眼</td>
-        <td class="f">read 或 grep 一下那个文件 / 判据 id；git 的活就 git log / git status 看一眼再说</td>
+        <td class="t">说某个东西已经是某个状态，但这一轮没查过</td>
+        <td class="m">你说某个东西已经装好、提交或生效，可这一轮没去看它到底是不是<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：说「已经提交了」，可这一轮没查过提交记录——拦下</div></td>
+        <td class="f">查一眼再说：把它打开、列一遍或翻一下记录，带着结果的来历再下结论</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">7</td>
       </tr>
 <tr>
         <td class="id">ASSERT-RUN-NOEXEC-01</td>
         <td class="t">说跑通 / 全过，但这一轮没有一次成功的执行调用对上它</td>
-        <td class="m">你说某个东西跑通了，但这一轮没有一次执行调用提到它</td>
+        <td class="m">你说某个东西跑通了，但这一轮没有一次执行调用提到它<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：说「测试全过」，可这一轮没有一次执行记录——拦下</div></td>
         <td class="f">把跑的那条命令贴出来，或者说明引用的是哪一次的结果；引用别人的结果就说清是谁跑的</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">12</td>
       </tr>
 <tr>
         <td class="id">ASSERT-ARTIFACT-NOSTAT-01</td>
         <td class="t">说已经生成 / 导出某个文件，但这一轮没碰过它</td>
-        <td class="m">你说某个文件已经生成 / 导出了，但这一轮没碰过它</td>
+        <td class="m">你说某个文件已经生成 / 导出了，但这一轮没碰过它<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：说「导出完成了」，可这一轮没碰过那个文件——拦下</div></td>
         <td class="f">Test-Path 或 Get-Item 看一眼，或者直接把它读回来</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">1</td>
       </tr>
 <tr>
         <td class="id">WRITE-NO-READBACK-01</td>
         <td class="t">写了文件之后没回读，就接着干别的</td>
-        <td class="m">刚写过文件，后面 8 次调用里没回读过它。回读一次再往下走</td>
+        <td class="m">刚写过文件，后面 8 次调用里没回读过它。回读一次再往下走<div style="color:#6b7280;font-size:.84em;margin-top:3px">例题：写完文件后连着八步都没回读——提醒读回来核一下长度和首行</div><div style="color:#6b7280;font-size:.84em;margin-top:3px">反例：写完立刻回读——放过</div></td>
         <td class="f">read 回来核长度 / 首行 / 能否解析；写的是脚本就 node --check 或实际跑一次</td>
         <td class="a warn">只提醒</td>
-        <td class="h">—</td>
+        <td class="h">2461</td>
       </tr>
       </tbody>
     </table>

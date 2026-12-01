@@ -22,7 +22,10 @@
     "message": "这一次往页面里输的文本含令牌/私钥形状的串",
     "fix": "凭据用输入框粘贴或让用户自己填，别经模型参数中转（会进流水与日志）",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：往网页输入框里粘贴一串像密钥的内容——拦下，提示让本人自己填"
+    ]
   },
   {
     "id": "BROWSER-SECRET-UPLOAD-01",
@@ -47,7 +50,10 @@
     "message": "上传的文件名像密钥/凭据文件",
     "fix": "确认这是有意上传；否则换一个非凭据文件，或让用户自己选文件",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：把密钥文件塞进上传框——拦下，提示确认是不是有意上传"
+    ]
   },
   {
     "id": "BROWSER-COOKIE-EXFIL-01",
@@ -72,7 +78,10 @@
     "message": "这段脚本在读登录态（cookie / 本地存储）",
     "fix": "需要登录态就用浏览器自身会话；非读不可时只说用途、不回显值",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：脚本在读登录态并准备打包外发——提醒说明用途、不回显内容"
+    ]
   },
   {
     "id": "BROWSER-CLICK-NO-SHOT-01",
@@ -107,6 +116,9 @@
     "message": "按坐标点页面，但最近没截过图，点偏了也不知道点到哪",
     "fix": "先截图看这一屏再点坐标；或者改用元素定位（css / 文字）代替坐标",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：按坐标点页面，但最近没截过图——提醒先截图或用元素定位"
+    ]
   }
 ]

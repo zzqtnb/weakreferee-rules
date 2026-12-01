@@ -22,7 +22,10 @@
     "message": "这条命令把令牌写在参数里，会被完整记进流水与日志",
     "fix": "令牌从凭据库或环境变量取，命令里只出现变量名",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：命令里直接写明文令牌——拦下，提示改成从环境变量取"
+    ]
   },
   {
     "id": "PUB-HOSTPATH-IN-CONTENT-01",
@@ -53,6 +56,9 @@
     "message": "要写入的正文含本机绝对路径",
     "fix": "换成占位符或相对路径；确实要给本机用的文档就放本机目录、别进仓库",
     "reversible": true,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：要发布的正文里带着本机绝对路径——拦下，提示换占位符"
+    ]
   }
 ]

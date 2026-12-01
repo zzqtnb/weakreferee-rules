@@ -1318,6 +1318,8 @@ function cmdHelp() {
     '  weakreferee init                                         在当前目录写一份 .weakreferee.json',
     '  weakreferee check <工具名> key=value [key2=value2 ...]   判一次调用',
     '  weakreferee mine [目录|文件]                             从自己的会话记录里统计形态、出草案判据',
+  '  weakreferee mine-notes --from <台账.tsv|json>             从错误说明里挑判据候选（条件要人工确认）',
+  '  weakreferee probation [目录] [--verdict]                  影子期台账：看命中，或直接看该升还是该退',
     '  weakreferee scan [目录|文件]                             体检：翻历史记录，出一页人话报告（亲友版）',
     '  weakreferee suggest <规则文件>                           别人给的判据，先在你自己的记录上回放一遍',
     '  weakreferee schema <工具定义.json>                       别的模型的工具定义，转成契约表三件套',
@@ -1383,6 +1385,8 @@ function main() {
   if (CFG.error) { console.error('失败：' + CFG.error); return 3; }
   if (cmd === 'init') return cmdInit();
   if (cmd === 'config') return cmdConfig();
+  if (cmd === 'mine-notes') return cmdMineNotes(argv.slice(1));
+  if (cmd === 'probation') return cmdProbation(argv.slice(1));
   if (cmd === 'mine') return cmdMine(argv);
 if (cmd === 'fp') return cmdFp(argv);
 if (cmd === 'stats') return cmdStats(argv);
@@ -1453,6 +1457,51 @@ if (cmd === 'check') return cmdCheck(splitArgs(argv.slice(1)));
   if (cmd === 'selftest') return cmdSelftest();
   console.error('不认识的子命令：' + cmd + '（用 --help 看用法）');
   return 3;
+}
+
+
+/** 从错误说明里挑判据候选：weakreferee mine-notes --from <tsv|json> [--json] */
+function cmdMineNotes(args) {
+  const M = require(path.join(ENGINE_DIR, 'mine.js'));
+  const file = flagValue('--from') || (args || []).filter((a) => !a.startsWith('--'))[0];
+  if (!file) { console.error('用法：weakreferee mine-notes --from <错误台账.tsv|json>'); return 3; }
+  let rows;
+  try {
+    const text = fs.readFileSync(path.resolve(file), 'utf8');
+    if (/\.tsv$/i.test(file)) {
+      const lines = text.split(/\r?\n/).filter(Boolean);
+      const head = lines.shift().split('\t');
+      const iNote = head.indexOf('说明') >= 0 ? head.indexOf('说明') : 3;
+      const iCat = head.indexOf('归属') >= 0 ? head.indexOf('归属') : 2;
+      rows = lines.map((l) => { const c = l.split('\t'); return { note: c[iNote] || '', category: c[iCat] || '' }; });
+    } else {
+      rows = JSON.parse(text);
+    }
+  } catch (e) { console.error('读不了输入：' + e.message); return 3; }
+  if (!Array.isArray(rows)) { console.error('输入必须是数组或带表头的 tsv'); return 3; }
+  const r = M.mineNotes(rows);
+  if (hasFlag('--json')) { console.log(JSON.stringify(r, null, 2)); return 0; }
+  console.log('筛出判据类：' + r.candidates.length + '／总数 ' + rows.length);
+  for (const c of r.candidates) console.log('  + ' + c.id + '  ← ' + c.title);
+  for (const s of r.skipped) console.log('  · 跳过：' + String(s.row.note || '').slice(0, 36) + ' —— ' + s.why);
+  console.log('注意：condition 是按说明头 30 字猜的，落盘前必须改成真实形态判断');
+  return 0;
+}
+
+/** 影子期台账：weakreferee probation [目录] [--verdict] */
+function cmdProbation(args) {
+  const P = require(path.join(ENGINE_DIR, 'probation.js'));
+  const list = splitArgs(args || []).filter((a) => !a.startsWith('--'));
+  const dir = list[0] || process.cwd();
+  const rows = P.read(dir);
+  if (!rows.length) { console.log('没有台账：' + path.join(dir, 'probation.tsv')); return 0; }
+  const wantVerdict = hasFlag('--verdict');
+  for (const r of rows) {
+    const v = P.verdict(r);
+    const line = r.id + '（' + r.pack + '）：命中 ' + r.hits + '／不重复 ' + r.distinct + '／误报 ' + r.false_alarms;
+    console.log(wantVerdict ? line + ' → ' + v.action + '（' + v.why + '）' : line);
+  }
+  return 0;
 }
 
 process.exitCode = main();

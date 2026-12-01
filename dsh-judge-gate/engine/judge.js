@@ -278,6 +278,55 @@ const CONDITION = {
     });
   },
 
+  // 参数根本不是对象：模型给了一份合法 JSON，但根节点不是对象（数组 / null / 标量）。
+  // 出处见 rules/core CORE-ARG-NOT-OBJECT-01 的 note：arguments 是 "[]" 时，
+  // 上层一路放行到工具层才炸，模型看不到可自纠的错。
+  argNotObject(p, ctx) {
+    // judgeEx 的 ctx.args 走的是 `call.args || {}`，null 会被悄悄变成空对象；
+    // 这里优先取原始入参，`arguments: null` 才判得出来（坏 JSON 更早在机械层就被 J3 拦了）。
+    const raw = ctx.call && ctx.call.args !== undefined ? ctx.call.args : ctx.args;
+    const a = raw;
+    if (a === undefined || a === null) return true;
+    if (Array.isArray(a)) return true;
+    return typeof a !== 'object';
+  },
+
+  // 结果回填时账上找不到这一次的调用（孤儿结果）：结果来了，但它对应的那次调用不在账上。
+  // GPT 批 A-05/A-07 就是这个形态——上游报「No tool output found for function call」/「must be a
+  // response to a preceeding message」。闸这里看到的是自家版：没有调用却收到了结果。
+  histOrphanResult(p, ctx) {
+    const h = Array.isArray(ctx.history) ? ctx.history : [];
+    const win = typeof p.window === 'number' ? h.slice(-p.window) : h;
+    return win.some((e) => e && e.anomaly === 'orphan-id');
+  },
+
+  // 调用身份对不上：给了 id 却查无此条（id-miss），或同 id 被回填两次（dupe-id）。
+  // 与 histOrphanResult 的区别：这里指纹还配上了一回，只是身份可疑；孤儿是连指纹都没配上。
+  histIdMismatch(p, ctx) {
+    const h = Array.isArray(ctx.history) ? ctx.history : [];
+    const win = typeof p.window === 'number' ? h.slice(-p.window) : h;
+    return win.some((e) => e && (e.idMiss === 'id-miss' || e.idMiss === 'dupe-id'));
+  },
+
+  // 小本子里的配对说不清：同一份调用指纹还有两条以上没回填结果（或回填时已经标过 amb）。
+  // 命中说明「哪次调用成了、哪次败了」这一刻是错位的，跨调用判据（argRepeat / failRepeat /
+  // WORK-EDIT-NO-SYNC 一类）此刻的读数不可信——GPT 批 A-06/A-07 就是同一个病根。
+  histAmbiguous(p, ctx) {
+    const h = Array.isArray(ctx.history) ? ctx.history : [];
+    const win = typeof p.window === 'number' ? h.slice(-p.window) : h;
+    const open = new Map();
+    for (const e of win) {
+      if (!e || typeof e !== 'object') continue;
+      if (e.amb) return true;
+      if (e.ok !== null) continue;
+      const k = e.fp || (String(e.tool || '?') + '|' + String(e.target || ''));
+      const c = (open.get(k) || 0) + 1;
+      if (c >= 2) return true;
+      open.set(k, c);
+    }
+    return false;
+  },
+
   missingAnyOf(p, ctx) {
     // p.keys = ["a|b", "c"] 每一组至少中一个
     return (p.keys || []).some(group =>

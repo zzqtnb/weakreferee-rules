@@ -406,6 +406,29 @@ export function apply(ctx, config) {
       return String(a || process.env.DSH_SESSION_ID || 'unknown');
     } catch { return 'unknown'; }
   };
+  // 调用身份（2026-11-30）：宿主若在 exec 上带 call id，就一路传到小本子，让「哪次调用 ↔ 哪次结果」
+  // 按 id 配对，而不是按「工具名 + 参数指纹」猜。宿主不给也没关系——history.js 退回指纹匹配，
+  // 并在同指纹有两条以上未回填时标 amb，由 CORE-HIST-AMBIGUOUS-01 报出来。
+  const callIdOf = (exec) => {
+    try {
+      if (!exec || typeof exec !== 'object') return null;
+      const v = exec.id || exec.callId || exec.toolCallId
+        || (exec.call && (exec.call.id || exec.call.callId)) || null;
+      return v === null || v === undefined ? null : String(v);
+    } catch { return null; }
+  };
+  // 键名探针（只记键名，不记值）：宿主给不给 call id，重启后看这一行日志就知道，不必反推。
+  // 一个进程只写一行，DSH_JUDGE_KEYS_PROBE=0 可关。
+  let keysProbed = false;
+  const probeExecKeys = (exec) => {
+    if (keysProbed || (process.env.DSH_JUDGE_KEYS_PROBE || '1') === '0') return;
+    keysProbed = true;
+    try {
+      const keys = exec && typeof exec === 'object' ? Object.keys(exec).sort().join(',') : '(not-object)';
+      mkdirSync(dirname(J15_LOG), { recursive: true });
+      appendFileSync(J15_LOG, [nowStamp(), '探针', 'exec 键名', keys.slice(0, 600), 'callIdOf=' + String(callIdOf(exec))].join('\t') + '\n', 'utf8');
+    } catch { /* 探针失败不影响判定 */ }
+  };
   const J15_MAX = 5 * 1024 * 1024;
   let lastFail = null;   // { tool, at }
   const j15Write = (fields) => {
@@ -441,7 +464,7 @@ export function apply(ctx, config) {
           // 调用前已经由闸记了一条（ok=null），这里只回填成败——再 append 一次会让同一次调用记两遍
           const exn = (exec && exec.name) || '?';
           const exa = (exec && exec.arguments) || {};
-          HS.markResult(HIST_DIR, sessionOf(exec), HS.fingerprint(exn, exa), !failed);
+          HS.markResult(HIST_DIR, sessionOf(exec), HS.fingerprint(exn, exa), !failed, callIdOf(exec));
         } catch { /* 小本子写不进去不影响判定，也不影响调用 */ }
         if (!failed) return;
         let brief = '';
@@ -748,7 +771,8 @@ export function apply(ctx, config) {
       // ok 先写 null（还不知道成没成），结果事件到了由 onResult 回填；回填不到就是 null，
       // 跨调用判据看见 null 就只好按「未知」处理，不假装成功。
       try {
-        HS.append(HIST_DIR, sessionOf(exec), { tool: exec.name || '?', args: badJson ? {} : (args && typeof args === 'object' ? args : {}) }, null);
+        probeExecKeys(exec);
+        HS.append(HIST_DIR, sessionOf(exec), { tool: exec.name || '?', id: callIdOf(exec), args: badJson ? {} : (args && typeof args === 'object' ? args : {}) }, null);
       } catch { /* 记不上不影响判定 */ }
       if (p6Note) {
         // P6 只记账、不改判定：拦不拦由判据说了算，这条提醒附在理由后面

@@ -8,6 +8,127 @@
     "DSH-STALE-JUDGE-01"
   ],
   "cases": {
+    "CORE-HIST-AMBIGUOUS-01": [
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "read",
+            "fp": "deadbeefdeadbeef",
+            "ok": null
+          },
+          {
+            "tool": "read",
+            "fp": "deadbeefdeadbeef",
+            "ok": null
+          }
+        ],
+        "expect": "warn",
+        "note": "两条同指纹都没回填 → 配对说不清（GPT 批 A-06/A-07 的病根）"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "read",
+            "fp": "deadbeefdeadbeef",
+            "ok": true
+          },
+          {
+            "tool": "read",
+            "fp": "feedfacefeedface",
+            "ok": null
+          }
+        ],
+        "expect": "pass",
+        "note": "前一条已回填、后一条不同指纹 → 不报"
+      }
+    ],
+    "CORE-HIST-ID-MISMATCH-01": [
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "read",
+            "idMiss": "id-miss",
+            "ok": true
+          }
+        ],
+        "expect": "warn",
+        "note": "id 查无此条，退回指纹"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "read",
+            "idMiss": "dupe-id",
+            "ok": true
+          }
+        ],
+        "expect": "warn",
+        "note": "同 id 回填两次"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "read",
+            "fp": "aa",
+            "ok": true
+          }
+        ],
+        "expect": "pass",
+        "note": "无异常 → 不报"
+      }
+    ],
+    "CORE-HIST-ORPHAN-RESULT-01": [
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "?",
+            "anomaly": "orphan-id",
+            "ok": null
+          }
+        ],
+        "expect": "warn",
+        "note": "结果没有对应调用"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "a.txt"
+        },
+        "history": [
+          {
+            "tool": "read",
+            "fp": "aa",
+            "ok": true
+          }
+        ],
+        "expect": "pass",
+        "note": "配对正常 → 不报"
+      }
+    ],
     "DSH-ANCHOR-01": [
       {
         "tool": "edit",
@@ -97,9 +218,66 @@
         },
         "expect": "pass"
       }
+    ],
+    "HOST-PKG-REPLACE-01": [
+      {
+        "args": {
+          "command": "pnpm add some-plugin --dir D:\\app\\profiles\\desktop\\node_modules"
+        },
+        "expect": "warn"
+      },
+      {
+        "args": {
+          "command": "pnpm remove dsh-judge-gate"
+        },
+        "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "pnpm install --frozen-lockfile"
+        },
+        "expect": "pass"
+      }
+    ],
+    "HOST-MUTATE-NO-ID-01": [
+      {
+        "tool": "memory_update",
+        "args": {
+          "content": "x",
+          "keywords": [
+            "a"
+          ],
+          "importance": 2
+        },
+        "expect": "warn"
+      },
+      {
+        "tool": "memory_update",
+        "args": {
+          "id": "e-1",
+          "status": "stale"
+        },
+        "expect": "pass"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "echo 1"
+        },
+        "expect": "pass"
+      }
     ]
   },
   "notes": {
+    "CORE-HIST-AMBIGUOUS-01": [
+      "2026-11-30 补：新条件 histAmbiguous 进 engine/judge.js，配 history.js 的 FIFO 回填与 id 配对"
+    ],
+    "CORE-HIST-ID-MISMATCH-01": [
+      "2026-11-30 加：history.markResult 记 idMiss=id-miss|dupe-id"
+    ],
+    "CORE-HIST-ORPHAN-RESULT-01": [
+      "2026-11-30 加：history.markResult 记 anomaly=orphan-id"
+    ],
     "DSH-ANCHOR-01": [
       "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
     ],

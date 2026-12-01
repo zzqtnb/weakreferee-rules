@@ -29,14 +29,17 @@
     "message": "你刚说某个东西没有，但这一轮没列过它。先 glob 一眼再往下走",
     "fix": "跑一次 glob 或 Get-ChildItem 把对象所在目录列出来；确实没有就在下一句里带上你列的是哪个目录",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：说「目录里没有这个文件」，可这一轮没列过目录——拦下"
+    ]
   },
   {
     "id": "ASSERT-STATE-NOCHECK-01",
     "needs": [
       "history"
     ],
-    "title": "说已装 / 已提交 / 已生效，但这一轮没查过它",
+    "title": "说某个东西已经是某个状态，但这一轮没查过",
     "when": "tool:pre",
     "appliesTo": {},
     "condition": {
@@ -60,10 +63,13 @@
     },
     "action": "steer",
     "severity": "B",
-    "message": "你刚说某个东西已经是某个状态了，但这一轮没查过它。先按 id / 路径查一眼",
-    "fix": "read 或 grep 一下那个文件 / 判据 id；git 的活就 git log / git status 看一眼再说",
+    "message": "你说某个东西已经装好、提交或生效，可这一轮没去看它到底是不是",
+    "fix": "查一眼再说：把它打开、列一遍或翻一下记录，带着结果的来历再下结论",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：说「已经提交了」，可这一轮没查过提交记录——拦下"
+    ]
   },
   {
     "id": "ASSERT-RUN-NOEXEC-01",
@@ -95,7 +101,10 @@
     "message": "你说某个东西跑通了，但这一轮没有一次执行调用提到它",
     "fix": "把跑的那条命令贴出来，或者说明引用的是哪一次的结果；引用别人的结果就说清是谁跑的",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：说「测试全过」，可这一轮没有一次执行记录——拦下"
+    ]
   },
   {
     "id": "ASSERT-ARTIFACT-NOSTAT-01",
@@ -126,7 +135,10 @@
     "message": "你说某个文件已经生成 / 导出了，但这一轮没碰过它",
     "fix": "Test-Path 或 Get-Item 看一眼，或者直接把它读回来",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：说「导出完成了」，可这一轮没碰过那个文件——拦下"
+    ]
   },
   {
     "id": "WRITE-NO-READBACK-01",
@@ -149,6 +161,10 @@
     "message": "刚写过文件，后面 8 次调用里没回读过它。回读一次再往下走",
     "fix": "read 回来核长度 / 首行 / 能否解析；写的是脚本就 node --check 或实际跑一次",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：写完文件后连着八步都没回读——提醒读回来核一下长度和首行",
+      "反例：写完立刻回读——放过"
+    ]
   }
 ]

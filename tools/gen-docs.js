@@ -26,6 +26,12 @@ const ROOT = path.resolve(__dirname, '..');
 const DOCS = path.join(ROOT, 'docs', 'index.html');
 const PACKS = path.join(ROOT, 'packs');
 const APPLY = process.argv.includes('--apply');
+// 真命中：账本回填出来的 _tmp/hits-map.json（tools/stats-carry.js --apply 生成）。
+// 有它就覆盖「保留旧 HTML 里那列」，站点展示的是账本里的真实次数，而不是历史遗留的一堆「—」。
+const HITS_ARG = (process.argv.find((a) => a.startsWith('--hits=')) || '').slice(7);
+const HITS_FILE = HITS_ARG || require('path').resolve(__dirname, '..', '_tmp', 'hits-map.json');
+let HITS_MAP = null;
+try { if (require('fs').existsSync(HITS_FILE)) HITS_MAP = JSON.parse(require('fs').readFileSync(HITS_FILE, 'utf8')); } catch { HITS_MAP = null; }
 
 // 包清单不再写死：按 packs/ 下的目录现读，再用 pack.json 的 loadOrder 排
 // （2026-11-27 加了 browser / doc-suite / publish 三包，写死的名单会把新包漏在页面外）
@@ -74,11 +80,14 @@ function rowHtml(r, legacyHits) {
   const [cls, label] = ACTION_LABEL[r.action] || ['warn', '只提示'];
   const hits = legacyHits.has(r.id) ? legacyHits.get(r.id) : '—';
   const idCell = esc(r.id) + (r.legacyJudge ? `<span class="legacy">${esc(r.legacyJudge)}</span>` : '');
+  const exHtml = (Array.isArray(r.examples) ? r.examples : [])
+    .map(s => `<div style="color:#6b7280;font-size:.84em;margin-top:3px">${esc(s)}</div>`)
+    .join('');
   return [
     '<tr>',
     `        <td class="id">${idCell}</td>`,
     `        <td class="t">${esc(r.title)}</td>`,
-    `        <td class="m">${esc(r.message)}</td>`,
+    `        <td class="m">${esc(r.message)}${exHtml}</td>`,
     `        <td class="f">${esc(r.fix || '—')}</td>`,
     `        <td class="a ${cls}">${label}</td>`,
     `        <td class="h">${esc(hits)}</td>`,
@@ -157,6 +166,7 @@ function main() {
     const tb = body.match(tbRe);
     if (tb) {
       const hits = existingHits(tb[2]);
+      if (HITS_MAP) for (const [id, n] of Object.entries(HITS_MAP)) hits.set(id, String(n));
       const rows = p.rules.map((r) => rowHtml(r, hits)).join('\n');
       body = body.replace(tbRe, `$1\n${rows}\n      $3`);
       report.push(`  ${p.name}: ${p.rules.length} 条（拦下 ${blockN} / 只提示 ${warnN}），表格行重排，保留累计命中 ${hits.size} 个`);

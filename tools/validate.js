@@ -23,7 +23,7 @@ const KIND = ['core', 'platform', 'model', 'host', 'scene', 'cross-call'];
 const SEVERITY = ['S', 'A', 'B', 'C'];
 const CONDITION = [
   'claimObjUnbacked', 'overwriteUnbacked', 'toolNameIn', 'editFanout',  'missingKey', 'emptyValue', 'missingAnyOf', 'wrongKey', 'extraKey', 'typeMismatch', 'argSet',
-  'argTypeMismatch', 'argEnumCaseMismatch',
+  'argTypeMismatch', 'argEnumCaseMismatch', 'argNotObject', 'histAmbiguous', 'histIdMismatch', 'histOrphanResult',
   'missingFlag', 'regexHit', 'regexMiss', 'fileLacksBom', 'fileHasBom',
   'fileAnchorMissing', 'fileAnchorMultiple', 'fileNewerThan', 'fileNewerThanProcessStart', 'fileExistsBefore',
   'unknownKey', 'pathOutside', 'cmdAbsPathWritten',

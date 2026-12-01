@@ -36,3 +36,11 @@ packs/pref/
 
 # 本机专用包的用例（mine 20 条不随仓库发布，2026-11-30）
 dsh-judge-gate/tests/mine.json
+
+# 本机调试件与只对改仓库的人有用的工具（2026-12-01 整理，不入库）
+dsh-judge-gate/_scenario*.cjs
+dsh-judge-gate/_scenarios.json
+dsh-judge-gate/_seeds-*.json
+dsh-judge-gate/_tmp-*.txt
+tools/hygiene.cjs
+tools/stats-carry.js

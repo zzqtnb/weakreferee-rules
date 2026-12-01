@@ -409,4 +409,78 @@ function renderReport(r) {
   return L.join('\n');
 }
 
-module.exports = { mine, renderReport, collectCalls, MAP, TITLE, TEMPLATES, featuresOf };
+/* ─────────────────────────────────────────────────────────────
+ * 第二个入口：从「错误说明」里筛判据类
+ *
+ * 扫会话记录找形态（上面那个 mine）解决的是「同一个错犯了 3 次」；
+ * 但错误说明里已经写清楚的那类（缺参、类型错、编码乱、没回读），
+ * 直接读文本就能挑出来，不必等它在调用里重复出现。
+ *
+ * 输出的是候选，不是成品判据：condition 得人工按真实形态写，
+ * 猜出来的正则（按说明头 30 字生成的）一律标 conditionGuessed，不许直接落盘。
+ * ───────────────────────────────────────────────────────────── */
+const NOTE_RULE_SIGNALS = [
+  '必填', '缺参', '没给', '参数', '键名', '类型', '编码', '引号', '路径', '转义',
+  '顺带', '重复', '两遍', '两次', '顺序', '没回读', '没验', '写盘', '落盘', '追加',
+  '命令', '参数形态', '退出码', '空串', 'None', 'null', 'undefined', 'JSON',
+  'BOM', '乱码', '覆盖', '备份', '回滚', '删前', '截断', '半截',
+  '行尾', 'CRLF', 'LF', '漏扫', '只扫', '全量', '替换', '清单', '指纹', '断言', '超时', '重试', '缓存',
+];
+const NOTE_JUDGMENT_SIGNALS = [
+  '口径', '取舍', '偏好', '沟通', '风格', '汇报', '先说', '措辞', '边界', '授权',
+  '该不该', '值不值', '优先级', '判断', '感觉',
+];
+
+const hitsOf = (text, words) => words.filter((w) => String(text || '').indexOf(w) >= 0);
+
+/** 判一条错误说明是不是判据类 */
+function classifyNote(row) {
+  const note = String((row && (row.note || row.message || row.error)) || '');
+  const ruleHits = hitsOf(note, NOTE_RULE_SIGNALS);
+  const judgmentHits = hitsOf(note, NOTE_JUDGMENT_SIGNALS);
+  if (!note.trim()) return { ok: false, why: '没有可读的说明，判不了', ruleHits, judgmentHits };
+  if (judgmentHits.length && judgmentHits.length >= ruleHits.length) {
+    return { ok: false, why: '像口径/取舍（命中 ' + judgmentHits.join('、') + '），该进守则不进判据', ruleHits, judgmentHits };
+  }
+  if (!ruleHits.length) return { ok: false, why: '没命中调用层信号（参数/路径/编码/顺序/回读），写不成条件', ruleHits, judgmentHits };
+  return { ok: true, why: '调用层信号：' + ruleHits.slice(0, 3).join('、'), ruleHits, judgmentHits };
+}
+
+const escapeRe = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/**
+ * 从一批错误说明里挑出判据候选（不写盘）。
+ * @param {Array} rows 每条形如 {note, tool, category}
+ * @returns {{candidates:Array, skipped:Array}}
+ */
+function mineNotes(rows) {
+  const candidates = [];
+  const skipped = [];
+  let seq = 0;
+  for (const r of rows || []) {
+    const c = classifyNote(r);
+    if (!c.ok) { skipped.push({ row: r, why: c.why }); continue; }
+    seq += 1;
+    const note = String(r.note || r.message || '');
+    const ascii = (note.match(/[A-Za-z][A-Za-z0-9_-]{2,}/g) || [])
+      .filter((w) => !/^(the|and|for|with|this|that|null|undefined|None|true|false)$/i.test(w))
+      .slice(0, 2)
+      .map((w) => w.toUpperCase().replace(/[^A-Z0-9]+/g, '-'));
+    candidates.push({
+      id: 'MINE-' + (ascii.length ? ascii.join('-') : 'CAND') + '-' + String(seq).padStart(2, '0'),
+      title: note.slice(0, 40),
+      message: note.slice(0, 200),
+      fix: '按判据提示改正后重发',
+      when: { tool: 'pre' },
+      appliesTo: { tool: r.tool ? [r.tool] : ['*'] },
+      condition: { type: 'regexHit', field: 'command', pattern: escapeRe(note.slice(0, 30)) },
+      conditionGuessed: true,
+      action: 'warn',
+      severity: 'C',
+      source: { note, tool: r.tool || null, category: r.category || null },
+    });
+  }
+  return { candidates, skipped };
+}
+
+module.exports = { mine, renderReport, collectCalls, MAP, TITLE, TEMPLATES, featuresOf, mineNotes, classifyNote, NOTE_RULE_SIGNALS, NOTE_JUDGMENT_SIGNALS };

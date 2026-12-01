@@ -119,19 +119,46 @@ function inspect(packDir) {
   const real = rules.filter(r => !r.generator);
   const env = J.ENV;
 
+  // 账本回填的命中数写在 参赛/数据/判据证据/<包>.json（data 只有一处源头，别往 rules.json 里抄），
+  // 这里读一次并优先用它；rules.json 自带的 evidence 只当兜底。2026-12-01 加。
+  const EVID_DIR = process.env.DSH_JUDGE_EVIDENCE_DIR
+    || path.resolve(__dirname, '..', '..', '..', '参赛', '数据', '判据证据');
+  let evidHits = {};
+  try {
+    const f = path.join(EVID_DIR, path.basename(packDir) + '.json');
+    if (fs.existsSync(f)) {
+      const j = JSON.parse(fs.readFileSync(f, 'utf8').replace(/^\uFEFF/, ''));
+      evidHits = (j && (j.rules || (j.evidence && j.evidence.rules))) || {};
+    }
+  } catch { /* 没有也不影响判定，只是显示 0 */ }
+
+  // 证据文件里每条存成 { evidence: {hits, block, warn}, scene, origin }，命中数在这一层里
+  const evidenceHitsOf = (r) => {
+    const e = evidHits[r.id];
+    const n = (e && ((e.evidence && e.evidence.hits) || e.hits)) || (r.evidence && r.evidence.hits) || 0;
+    return Number(n) || 0;
+  };
+  let testsCases = {};
+  try {
+    const tf = path.resolve(__dirname, '..', 'tests', path.basename(packDir) + '.json');
+    if (fs.existsSync(tf)) {
+      const tj = JSON.parse(fs.readFileSync(tf, 'utf8').replace(/^\uFEFF/, ''));
+      testsCases = (tj && tj.cases) || {};
+    }
+  } catch { /* 没有用例文件就按 0 计 */ }
   const perRule = real.map(r => {
     const a = r.appliesTo || {};
     const plat = Array.isArray(a.platform) ? a.platform : null;
     const shell = Array.isArray(a.shell) ? a.shell : null;
     const st = r.selfTest || {};
-    const cases = Array.isArray(st.cases) ? st.cases : [];
+    const cases = Array.isArray(st.cases) && st.cases.length ? st.cases : (testsCases[r.id] || []);
     return {
       id: r.id,
       legacy: r.legacyJudge || '',
       action: r.action || '',
       appliesHere: (!plat || plat.includes(env.platform)) && (!shell || shell.includes(env.shell)),
-      hasEvidence: !!(r.evidence && r.evidence.hits > 0),
-      hits: (r.evidence && r.evidence.hits) || 0,
+      hasEvidence: !!evidenceHitsOf(r) > 0,
+      hits: evidenceHitsOf(r),
       cases: cases.length,
       needFs: !!st.needFs,
       regexCount: countRegex(r.condition),

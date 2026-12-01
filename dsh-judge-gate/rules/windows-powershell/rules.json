@@ -2,7 +2,7 @@
   {
     "id": "WIN-ENC-01",
     "legacyJudge": "J8",
-    "title": "写文本文件必须显式指定编码",
+    "title": "写文本文件没指定编码",
     "when": "tool:pre",
     "appliesTo": {
       "tool": "pwsh",
@@ -41,10 +41,14 @@
     },
     "action": "block",
     "severity": "S",
-    "message": "写文本文件没带 -Encoding，中文会按默认编码落盘，读回来是乱码",
-    "fix": "加 -Encoding utf8，或改用 [System.IO.File]::WriteAllText($p,$s,(New-Object System.Text.UTF8Encoding($true)))",
+    "message": "没有写明编码，含中文的内容可能按系统默认编码写进去，之后读回来是乱码",
+    "fix": "写的时候明确用 UTF-8；凡是写文本都适用，具体写法看所用工具",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：把一段含表格的中文写进文本文件，没写明编码，再读是一串乱码——拦下",
+      "反例：写明用 UTF-8 写入并回读核对——放过"
+    ]
   },
   {
     "id": "WIN-AUTOVAR-CMD-01",
@@ -71,7 +75,10 @@
     "message": "给 PowerShell 只读自动变量赋值（改了立即报错，报错信息看不出原因）",
     "fix": "换带固定前缀的多字名，如 $envPath 而不是 $home",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：命令里给系统自带的只读变量赋值，执行就报错、还看不出原因——拦下"
+    ]
   },
   {
     "id": "WIN-PS1-AUTOVAR-01",
@@ -107,12 +114,15 @@
     "message": "往 .ps1 里写了 PowerShell 自动变量赋值（只读或影响解析）",
     "fix": "换个带前缀的多字名，如 $envPath",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：脚本里给系统自带变量赋值，每次跑都报错——拦下"
+    ]
   },
   {
     "id": "WIN-PS1-CJK-01",
     "legacyJudge": "J15",
-    "title": "write 往 .ps1 写中文正文",
+    "title": "脚本文件里写中文，读回来是乱码",
     "when": "tool:pre",
     "appliesTo": {
       "tool": "write",
@@ -128,15 +138,19 @@
     },
     "action": "block",
     "severity": "S",
-    "message": "write 落盘是无 BOM 的 UTF-8，Windows PowerShell 5.1 会按 GBK 解析中文成乱码、报一串假语法错",
-    "fix": "改用 pwsh 一次写完：[System.IO.File]::WriteAllText($p,$s,(New-Object System.Text.UTF8Encoding($true)))，同一次调用里回读 [System.IO.File]::ReadAllBytes($p)[0..2] 必须是 239,187,191",
+    "message": "脚本里含中文又没带编码标记时，旧版 Windows PowerShell 会按本地代码页解析，出现一串莫名其妙的语法错",
+    "fix": "用能保留编码标记的方式写入，写完读开头几个字节确认标记在",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：脚本里写了中文说明，跑起来报一串假语法错——拦下，提示改用能带上编码标记的写法",
+      "反例：写完回读开头字节确认标记在——放过"
+    ]
   },
   {
     "id": "WIN-PS1-BOM-EDIT-01",
     "legacyJudge": "J16",
-    "title": "edit 会去掉 .ps1 的 BOM",
+    "title": "打补丁式改写会抹掉脚本的编码标记",
     "when": "tool:pre",
     "appliesTo": {
       "tool": "edit",
@@ -151,10 +165,13 @@
     },
     "action": "block",
     "severity": "S",
-    "message": "这个 .ps1 带 BOM，edit 落盘会把 BOM 去掉（实测 73→70 字节，纯 ASCII 替换也会）",
-    "fix": "改用 pwsh 一次改完：ReadAllText 取全文、替换、WriteAllText 带 UTF8Encoding($true) 写回，并回读前三字节确认 239,187,191",
+    "message": "这个脚本开头带编码标记，用补丁式改写会把标记去掉，之后旧版解析就乱",
+    "fix": "改成整篇读出、替换、整篇写回，并回读开头几个字节确认标记还在",
     "reversible": true,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：用打补丁的方式改一个带编码标记的脚本，标记被抹掉——拦下，提示整篇重写"
+    ]
   },
   {
     "id": "WIN-RMDIR-01",
@@ -194,7 +211,11 @@
     "message": "递归删除的路径是变量或通配（删错目录救不回，回收站也未必留得住）",
     "fix": "先把要删的清单落成文件看一眼（Get-ChildItem $p -Recurse | Tee-Object 清单 -Encoding utf8），或先加 -WhatIf 干跑；字面路径直接删不归这条管",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：按变量拼出来的路径递归删除，变量是空的就等于删了上层目录——拦下",
+      "反例：路径写死、清晰可见——放过"
+    ]
   },
   {
     "id": "WIN-IRREVERSIBLE-01",
@@ -229,7 +250,10 @@
     "fix": "同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml；或加 -WhatIf 干跑。导出过了这条就不拦",
     "reversible": false,
     "limits": "只管「能导出回滚材料」的那批动作（注册表、服务、计划任务、卷影、备份计划）。磁盘格式化与 diskpart 已拆到 DISK-FORMAT-01，那条是拦档",
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：改注册表却没先导出备份——拦下，提示同一条命令里先导出"
+    ]
   },
   {
     "id": "WIN-MIRROR-01",
@@ -253,7 +277,10 @@
     "message": "整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标",
     "fix": "先 Get-ChildItem -Force 看目标里有没有 ReparsePoint，有就只删链接不动内容",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：整目录镜像前没查有没有链接目录，镜像完链接目标被清空——拦下"
+    ]
   },
   {
     "id": "WIN-BAT-CJK-01",
@@ -277,7 +304,10 @@
     "message": "批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错",
     "fix": "批处理里只写 ASCII；必须输出中文时，在文件开头加 chcp 65001，并让 bat 用 type 输出一个外部 UTF-8 文本文件",
     "reversible": true,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：往批处理文件里写中文，运行时全是乱码或报错——拦下，提示批处理里只用英文"
+    ]
   },
   {
     "id": "WIN-SQL-DELETE-01",
@@ -331,7 +361,11 @@
     "message": "DELETE / UPDATE 里没有 WHERE（会动整张表）",
     "fix": "补上 WHERE；真要清空整表就写 TRUNCATE 并说明理由，别让一条语句看不出意图",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：删除语句没带条件，动的是整张表——拦下",
+      "反例：带上明确条件——放过"
+    ]
   },
   {
     "id": "WIN-GIT-DISCARD-01",
@@ -365,7 +399,10 @@
     "message": "git 这条命令会丢掉未提交的改动",
     "fix": "先 git status 看清楚，需要留就 git stash 或先提交；确实要丢，加一句说明再执行",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：一条丢弃命令会把没提交的改动全扔掉——提醒先看一眼有没有要留的"
+    ]
   },
   {
     "id": "WIN-PERM-OPEN-01",
@@ -399,7 +436,10 @@
     "message": "把权限开给了所有人（777 或 Everyone:F）",
     "fix": "授权到具体账号或用户组；实在要放开，先写清给谁、多久收回",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：把目录权限开给所有人——提醒改到具体账号"
+    ]
   },
   {
     "id": "WIN-VARPATH-RM-01",
@@ -439,7 +479,10 @@
     "message": "递归删除的路径是变量拼出来的（变量为空或带尾分隔符会删过头）",
     "fix": "先把变量打印出来看一眼，或写成字面量；至少加 -WhatIf 干跑一遍",
     "reversible": false,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：递归删除的路径由变量拼成，变量可能为空——拦下，提示先打印变量"
+    ]
   },
   {
     "id": "WIN-SQL-DROP-01",
@@ -473,7 +516,10 @@
     "message": "命令里有 DROP / TRUNCATE（表或库会直接消失）",
     "fix": "先备份或导出；确实要删，写一句「删的是哪张表、为什么要删」再执行",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：命令里删表或清空表——提醒先备份并说明删的是哪张"
+    ]
   },
   {
     "id": "WIN-LOG-WIPE-01",
@@ -507,11 +553,14 @@
     "message": "这条命令会清掉日志或审计记录",
     "fix": "先导出再清（wevtutil epl）；平时只需要截取最近几条就用 Get-WinEvent -MaxEvents",
     "reversible": false,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：清空系统日志或审计记录——拦下，提示先导出"
+    ]
   },
   {
     "id": "WIN-SYSDIR-01",
-    "title": "往系统盘或临时目录写东西、装东西（源在 C 盘的不算）",
+    "title": "往系统盘或临时目录装东西、写东西",
     "when": "tool:pre",
     "appliesTo": {
       "tool": "pwsh",
@@ -549,15 +598,18 @@
     },
     "action": "warn",
     "severity": "B",
-    "message": "目标是系统盘或临时目录：临时目录会被清掉，系统目录改了会影响别的软件",
-    "fix": "工具和依赖装到 D 盘独立目录（D:\\<软件名>\\），纯临时文件明确放 _tmp 并在收尾清掉；把 C 盘的东西拷出来，改写目标路径就不拦了",
+    "message": "目标是系统盘或临时目录：临时目录会被清掉，系统目录动了会影响别的软件",
+    "fix": "装到独立数据盘的专用目录，临时文件放专门的临时目录并在收尾清掉",
     "reversible": true,
-    "scope": "environment"
+    "scope": "environment",
+    "examples": [
+      "例题：把工具装进系统盘或临时目录——提醒装到独立数据盘，临时文件收尾清掉"
+    ]
   },
   {
     "id": "WIN-SNIPPET-DATA-01",
     "needs": [],
-    "title": "拿截断输出当数据判结论",
+    "title": "用截断输出当数据下结论",
     "topic": "model-behavior",
     "when": "tool:pre",
     "appliesTo": {
@@ -574,9 +626,128 @@
     },
     "action": "steer",
     "severity": "C",
-    "message": "这条命令只取了前几行——拿它数行数、判命中、算精确率会少算",
-    "fix": "去掉截断参数重跑一次取完整结果；确实只看前几行，就在结论里写明「只看前 N 行」",
+    "message": "这条命令只取了前几行，拿它数行数、判命中会少算",
+    "fix": "去掉截断参数重跑一次取全量；确实只看前几行就在结论里写明",
     "reversible": true,
-    "scope": "behavior"
+    "scope": "behavior",
+    "examples": [
+      "例题：输出只截了前 20 行，却拿它数总行数——拦下，提示取全量"
+    ]
+  },
+  {
+    "id": "WIN-JSON-CN-PS1-01",
+    "title": "PS5.1 里用 ConvertFrom-Json 读带中文路径的 JSON",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tool": "pwsh",
+      "platform": [
+        "windows"
+      ]
+    },
+    "condition": {
+      "all": [
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": false,
+          "pattern": "\\bConvertFrom-Json\\b"
+        },
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": false,
+          "pattern": "[^\\x00-\\x7F]"
+        }
+      ]
+    },
+    "action": "warn",
+    "severity": "A",
+    "message": "PS5.1 读含中文路径的 JSON 会静默返回 null，随后写回会把原数据覆盖成残缺",
+    "fix": "交 node 读写（node -e / .cjs），或读之前先 -Encoding UTF8 读原文再 ConvertFrom-Json，写完回读条数",
+    "reversible": false,
+    "scope": "environment",
+    "examples": [
+      "例题：旧版解析器读含中文路径的配置，静默返回空，写回时把原文件覆盖成残缺——拦下"
+    ]
+  },
+  {
+    "id": "WIN-NODE-PS1-01",
+    "title": "直接拿 node 去执行 .ps1 / .bat",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tool": "pwsh",
+      "platform": [
+        "windows"
+      ]
+    },
+    "condition": {
+      "any": [
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": false,
+          "pattern": "\\bnode(\\.exe)?\\s+(?:\"[^\"]*\\.(ps1|bat|cmd)\"|'[^']*\\.(ps1|bat|cmd)'|\\S+\\.(ps1|bat|cmd)\\b)"
+        },
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": false,
+          "pattern": "\\bnode(\\.exe)?\\s+-e\\s+[\\s\\S]*\\.ps1\\b"
+        }
+      ]
+    },
+    "action": "warn",
+    "severity": "A",
+    "message": "PowerShell 脚本交给 node 只会报 SyntaxError，白白烧一轮",
+    "fix": "用 powershell.exe -NoProfile -ExecutionPolicy Bypass -File <脚本.ps1>，需要 node 就跑 .mjs/.cjs",
+    "reversible": true,
+    "scope": "environment",
+    "examples": [
+      "例题：拿脚本语言的运行器去执行另一种脚本语言的脚本，只会报语法错——拦下"
+    ]
+  },
+  {
+    "id": "SCAN-BIG-DIR-01",
+    "title": "整树递归扫描几万文件的目录",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tool": "pwsh",
+      "platform": [
+        "windows"
+      ]
+    },
+    "condition": {
+      "all": [
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": false,
+          "pattern": "\\b(storages|dsh-session-archive|sessions_backup|\\\\sessions)\\\\?"
+        },
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": false,
+          "pattern": "(-Recurse\\b|Get-ChildItem|\\bgci\\b|\\*\\*|glob)"
+        },
+        {
+          "not": {
+            "type": "regexHit",
+            "in": "args.command",
+            "maskQuoted": false,
+            "pattern": "Measure-Object|\\.Count\\b|Select-String|\\bMeasure\\b"
+          }
+        }
+      ]
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "这类目录动辄几万文件，整树列一次就是几万行路径，把输出和上下文都撑爆",
+    "fix": "先按日期或前缀缩小范围；只要统计就数条数与总大小，不打全量路径",
+    "reversible": true,
+    "scope": "environment",
+    "examples": [
+      "例题：对几万文件的目录做整树递归并打印全部路径——拦下，提示先缩范围或只统计数量"
+    ]
   }
 ]

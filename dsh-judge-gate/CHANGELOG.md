@@ -2,6 +2,13 @@
 
 只写「换到这一版会有什么不同」，不写内部重构过程。
 
+## 0.6.3（2026-12-01 修一个会把整份插件集清空的安装漏项）
+
+`install.ps1` 的拷贝清单漏了 `client.js`。这个文件宿主启动时必查：`dsh-client-modules` 找不到它，就判定「必需插件未激活」，宿主走致命恢复，把 `dsh.profile.bundles` 从四十多个重置成两个（`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app`），其余插件全部停用，而且每次启动都重演——关窗口、托盘退出都一样。
+
+- 症状：装完重启，插件面板只剩基础两个；崩溃日志 `logs/crash-*-host.log` 里能读到 `client bundles not found … package: dsh-judge-gate, path: …\dsh-judge-gate\client.js` 与 `ENOENT: no such file or directory, stat …\client.js`。
+- 修法：`install.ps1` 的 `$Bundled` 列表补上 `client.js`。用安装脚本装的人不再踩；直接用 `weakreferee-cli.js` 或 MCP 形态的本来就不受影响（它们不经过宿主启动检查）。
+- 已经被清空的 profile 怎么办：从 `profiles/<名>/package.json.bak-judge-gate-*` 里把 `dsh.profile.bundles` 拷回来，或者重跑一次 `install.ps1`（它会重新登记，重复装不会插重名键）。
 ## 0.6.2（2026-12-01 外部安装实测后的对齐）
 
 这一版全是「别人照着装，装出来的跟我们应该给的不一样」的修，从一次假装新用户的完整安装里发现：

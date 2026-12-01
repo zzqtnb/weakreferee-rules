@@ -117,7 +117,8 @@ function existingHits(tbody) {
 }
 
 function main() {
-  let html = fs.readFileSync(DOCS, 'utf8');
+  // 行尾统一按 LF 比：CI 在 Windows runner 上检出可能是 CRLF，按原文比会永远判「不一致」
+  let html = fs.readFileSync(DOCS, 'utf8').replace(/\r\n/g, '\n');
   const before = html;
   const report = [];
 
@@ -193,6 +194,7 @@ function main() {
     return;
   }
   if (html === before) { console.log('没有要改的，不落盘'); return; }
+  html = html.replace(/\r\n/g, '\n');
   const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 12);
   // 备份不再落在 docs/ 下：散落 .bak 会被验收 A15 记账，统一放归档备份（守则 33）
   const bakDir = process.env.DSH_BACKUP_DIR || path.join(process.cwd(), '_backup', 'docs');

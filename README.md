@@ -332,7 +332,7 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 ### 一、直接跑（Windows，免安装）
 
-到 [Releases](https://github.com/zzqtnb/weakreferee-rules/releases) 下最新那个 `weakreferee-<版本>-installer.zip`（当前 v0.6.5，约 280 KB），
+到 [Releases](https://github.com/zzqtnb/weakreferee-rules/releases) 下最新那个 `weakreferee-<版本>-installer.zip`（当前 v0.6.7，约 280 KB），
 解压到任意目录——D 盘、E 盘、U 盘都行，路径带空格也行，不写注册表、不要管理员权限。
 
 **这个包仍然要 Node 22 以上**：它只带判据与引擎，不带 node 运行时（zip 里的 `README.md` 第一行就写着这条）。装好 node 之后：

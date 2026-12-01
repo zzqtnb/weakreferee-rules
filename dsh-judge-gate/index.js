@@ -632,24 +632,38 @@ export function apply(ctx, config) {
         const hits = (ex && ex.hits) || [];
         const skipped = (ex && ex.skipped) || [];
         const v = JE.adjudicate(hits);
-        const ids = hits.map((h) => h.ruleId || (h.rule && h.rule.id) || '?');
+        // 2026-12-01 修（用户实测反馈：理由写着 A，真正拦我的是 B）：
+        //   原来 ids/message/fix 一律取 hits[0]，而 hits 按装载顺序排，不是按严重度排。
+        //   一次调用同时踩「提示级」和「拦下级」两条时，屏幕上显示的常是那条只该提示的判据，
+        //   人照着它改，改的地方根本不对，重发还是被拦。
+        //   adjudicate 已经把命中分成两层返回：hits = 最重那档（真正决定拦不拦的），
+        //   notes = 比它轻的其余命中。这里必须以 v.hits 为准，其余收成 others 单独展示。
+        const top = (v && Array.isArray(v.hits) && v.hits.length) ? v.hits : hits;
+        const rest = (v && Array.isArray(v.notes)) ? v.notes : [];
         // 2026-11-27 修：引擎返回的 hit 只带 ruleId，没有 message/rule，
         // 于是账本第 5 列只剩「[J3] EDIT-NO-VERIFY-01：」后面空白——判据说不出为什么拦。
         // 这里按 id 回查本次实际装上的判据（pre 是数组），把写给人看的那句话补回来。
         const byId = new Map();
         for (const r of pre) if (r && r.id) byId.set(r.id, r);
         const ruleOf = (h) => h.rule || byId.get(h.ruleId || (h.rule && h.rule.id)) || null;
-        const msgs = hits.map((h) => {
+        const idOf = (h) => h.ruleId || (h.rule && h.rule.id) || '?';
+        const ids = top.map(idOf);
+        const msgs = top.map((h) => {
           const r = ruleOf(h);
           return h.message || (r && r.message) || '';
         }).filter(Boolean);
-        const fixes = hits.map((h) => {
+        const fixes = top.map((h) => {
           const r = ruleOf(h);
           return h.fix || (r && r.fix) || '';
         }).filter(Boolean);
+        // 轻一档的命中照样要说出来（一次说完，别让人改一轮再撞一次），但标明是「同时命中」
+        const others = rest.map((h) => {
+          const r = ruleOf(h);
+          return { id: idOf(h), message: h.message || (r && r.message) || '' };
+        });
         return {
           action: (v && v.action) || 'pass', ids,
-          message: msgs[0] || '', fix: fixes[0] || '',
+          message: msgs[0] || '', fix: fixes[0] || '', others,
           skipped: skipped.map((x) => x.ruleId + '（' + (x.reason || '没有可用的调用历史') + '）'),
         };
       };
@@ -749,15 +763,23 @@ export function apply(ctx, config) {
             // 和没装一样。状态记「提示」，不动拦不拦。
             if (es && (es.action === 'warn' || es.action === 'steer') && es.ids && es.ids.length) {
               const wids = es.ids.join(',');
-              const wwhy = es.fix ? `${wids}：${es.message || ''}（${es.fix}）` : `${wids}：${es.message || ''}`;
+              // 2026-12-01：把更轻的那几条命中一起说出来，免得改完一条又撞下一条
+              const wExtra = (es.others || []).length
+                ? `；同时命中 ${es.others.map((o) => o.id).join('、')}`
+                : '';
+              const wwhy = (es.fix ? `${wids}：${es.message || ''}（${es.fix}）` : `${wids}：${es.message || ''}`) + wExtra;
               notes = notes ? notes + '；' + wwhy : wwhy;
               if (status === '通过') status = '提示';
             }
             if (es && es.action === 'block') {
               const ids = (es.ids || []).join(',');
-              const why = es.fix ? `${es.message}（${es.fix}）` : (es.message || ids);
+              // 2026-12-01：主文案必须是「真正拦住的那条」，同时命中的轻档另起一句
+              const extra = (es.others || []).length
+                ? `；同时命中 ${es.others.map((o) => o.id).join('、')}（先改这条，改完再看它们）`
+                : '';
+              const why = (es.fix ? `${es.message}（${es.fix}）` : (es.message || ids)) + extra;
               if (status === '拦下') {
-                notes = notes ? `${notes}；引擎另有 ${ids}` : `${ids}：${why}`;
+                notes = notes ? `${notes}；引擎另拦 ${ids}：${why}` : `${ids}：${why}`;
               } else {
                 status = '拦下';
                 judge = ids || judge;

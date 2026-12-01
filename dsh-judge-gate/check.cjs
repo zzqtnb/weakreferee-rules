@@ -233,9 +233,13 @@ function main() {
     } else {
       const hits = e.JE.judge({ when: 'tool:pre', tool, args }, e.pre);
       const v = e.JE.adjudicate(hits);
+      // 2026-12-01：命中按严重度排，决定拦不拦的那条放最前面——原来按装载顺序打，
+      // 屏幕上第一条常是只该提示的判据，人照着改也改不对。
+      const top = (v && Array.isArray(v.hits) && v.hits.length) ? v.hits : hits;
+      const rest = (v && Array.isArray(v.notes)) ? v.notes : [];
       out.engine = {
         action: (v && v.action) || 'pass',
-        rules: hits.map((h) => (h.ruleId || (h.rule && h.rule.id) || '?') + ':' + (h.action || '?')),
+        rules: top.concat(rest).map((h) => (h.ruleId || (h.rule && h.rule.id) || '?') + ':' + (h.action || '?')),
         count: e.expanded,
       };
     }

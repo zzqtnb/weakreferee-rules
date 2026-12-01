@@ -465,15 +465,15 @@
       ],
       "within": 30
     },
-    "action": "warn",
+    "action": "block",
     "severity": "B",
     "message": "要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过",
-    "fix": "先 read 打开看一眼内容，再 present",
+    "fix": "先 read / office_read 打开看一眼内容再 present；脚本刚生成的小文件也读一眼，一次调用的事",
     "reversible": true,
     "scope": "behavior",
     "examples": [
-      "例题：要交付了，但这一轮一次没打开过文件——拦下，提示先看一眼",
-      "反例：打开读过内容再交付——放过"
+      "例题：present 一个本会话从没打开过的文件——拦下，先读一眼",
+      "反例：read 过内容再 present——放过"
     ]
   },
   {
@@ -578,5 +578,33 @@
     "examples": [
       "例题：参数传成数组或空值，工具连一个键都取不到——拦下，提示写成键值对象"
     ]
+  },
+  {
+    "id": "DELIVER-PLACEHOLDER-01",
+    "title": "交付的文件里还留着占位符",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tools": [
+        "present",
+        "dsh_im_return_file"
+      ]
+    },
+    "condition": {
+      "type": "fileTextHit",
+      "pattern": "\\[(待补充|待填|请填写|TODO|TBD|XXX)\\]|【(待补充|待填|请填写)】",
+      "maxBytes": 262144
+    },
+    "action": "block",
+    "severity": "B",
+    "message": "这份要交出去的文件里还留着 [待补充] 这类占位符——别人拿到的是一份没写完的东西",
+    "fix": "把占位符换成实际内容；确实还没定的，写明「此处待定：缺什么、等谁给」，再交",
+    "reversible": true,
+    "scope": "behavior",
+    "examples": [
+      "例题：present 一份正文里带「[待补充]」的文档——拦下",
+      "反例：写明「此处待定：缺验收日期，等甲方给」——放过"
+    ],
+    "limits": "只读交付文件的前 256KB；读不到、超大、不是文本都放行（宁可少拦，不误拦）",
+    "testsExempt": "这条要读交付文件的真实内容，用例写不进 tests/<包>.json 的纯 args 里；覆盖在 tools/rules-upgrade-test.cjs 的 ⑤ 组（临时目录造带占位符 / 写成「此处待定」/ 文件不存在 三种）"
   }
 ]

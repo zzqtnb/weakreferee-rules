@@ -11,7 +11,7 @@
     ]
   },
   "loadOrder": 30,
-  "rules": 7,
+  "rules": 9,
   "ruleIds": [
     "DSH-ANCHOR-01",
     "DSH-STALE-JUDGE-01",

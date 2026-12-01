@@ -26,7 +26,7 @@ const CONDITION = [
   'argTypeMismatch', 'argEnumCaseMismatch', 'argNotObject', 'histAmbiguous', 'histIdMismatch', 'histOrphanResult',
   'missingFlag', 'regexHit', 'regexMiss', 'fileLacksBom', 'fileHasBom',
   'fileAnchorMissing', 'fileAnchorMultiple', 'fileNewerThan', 'fileNewerThanProcessStart', 'fileExistsBefore',
-  'unknownKey', 'pathOutside', 'cmdAbsPathWritten',
+  'unknownKey', 'pathOutside', 'cmdAbsPathWritten', 'fileTextHit',
   'noCallSince', 'callCountSince', 'calledSince', 'argRepeat',
   'failRepeat', 'failCountSince', 'claimUnbacked',
   'claimCmdUnbacked', 'obligationPending',

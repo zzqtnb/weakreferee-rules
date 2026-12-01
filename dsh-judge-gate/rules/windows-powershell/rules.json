@@ -244,15 +244,16 @@
         }
       ]
     },
-    "action": "warn",
+    "action": "block",
     "severity": "A",
     "message": "不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）",
-    "fix": "同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml；或加 -WhatIf 干跑。导出过了这条就不拦",
+    "fix": "同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml、Export-Csv；或加 -WhatIf 干跑。导出过这条就放行",
     "reversible": false,
     "limits": "只管「能导出回滚材料」的那批动作（注册表、服务、计划任务、卷影、备份计划）。磁盘格式化与 diskpart 已拆到 DISK-FORMAT-01，那条是拦档",
     "scope": "behavior",
     "examples": [
-      "例题：改注册表却没先导出备份——拦下，提示同一条命令里先导出"
+      "例题：reg add 改键却没先 reg export——拦下",
+      "反例：reg export 键 文件; reg add ... 或带 -WhatIf——放过"
     ]
   },
   {
@@ -267,20 +268,32 @@
       ]
     },
     "condition": {
-      "type": "regexHit",
-      "in": "args.command",
-      "maskQuoted": true,
-      "pattern": "(?:^|[\\r\\n;|&({])\\s*(?:&|\\.\\s+)?robocopy\\b[^|;\\r\\n]*/(MIR|PURGE)\\b"
+      "all": [
+        {
+          "type": "regexHit",
+          "in": "args.command",
+          "maskQuoted": true,
+          "pattern": "(?:^|[\\r\\n;|&({])\\s*(?:&|\\.\\s+)?robocopy\\b[^|;\\r\\n]*/(MIR|PURGE)\\b"
+        },
+        {
+          "type": "regexMiss",
+          "in": "args.command",
+          "maskQuoted": true,
+          "pattern": "/(XJ|L|LIST|XD)\\b|ReparsePoint|Get-ChildItem[^|;]*-Force"
+        }
+      ]
     },
-    "action": "warn",
+    "action": "block",
     "severity": "A",
     "message": "整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标",
-    "fix": "先 Get-ChildItem -Force 看目标里有没有 ReparsePoint，有就只删链接不动内容",
+    "fix": "先 Get-ChildItem -Force 看目标里有没有 ReparsePoint（或直接在命令里带 /XJ 不跟随联接），确认过这条就放行",
     "reversible": false,
     "scope": "environment",
     "examples": [
-      "例题：整目录镜像前没查有没有链接目录，镜像完链接目标被清空——拦下"
-    ]
+      "例题：robocopy A B /MIR，target 里有 junction——拦下（会清空链接目标）",
+      "反例：robocopy A B /MIR /XJ，或同一条命令里先 Get-ChildItem -Force 查过——放过"
+    ],
+    "limits": "只看 /MIR 与 /PURGE；带 /XJ、/L、/LIST、/XD 或同命令里查过 ReparsePoint 的不拦"
   },
   {
     "id": "WIN-BAT-CJK-01",
@@ -295,14 +308,23 @@
       "fileMatches": "\\.(bat|cmd)$"
     },
     "condition": {
-      "type": "regexHit",
-      "in": "args.content",
-      "pattern": "[^\\x00-\\x7F]"
+      "all": [
+        {
+          "type": "regexHit",
+          "in": "args.content",
+          "pattern": "[^\\x00-\\x7F]"
+        },
+        {
+          "type": "regexMiss",
+          "in": "args.content",
+          "pattern": "chcp\\s+65001|chcp\\s+936"
+        }
+      ]
     },
-    "action": "warn",
+    "action": "block",
     "severity": "S",
     "message": "批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错",
-    "fix": "批处理里只写 ASCII；必须输出中文时，在文件开头加 chcp 65001，并让 bat 用 type 输出一个外部 UTF-8 文本文件",
+    "fix": "批处理里只写 ASCII；必须输出中文时在开头写 chcp 65001（或 chcp 936）并配 type 输出外部文本文件",
     "reversible": true,
     "scope": "environment",
     "examples": [

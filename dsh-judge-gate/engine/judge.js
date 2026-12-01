@@ -254,6 +254,32 @@ function claimSeen(p, said, objs) {
   return true;
 }
 
+/* 从调用参数里收集「这次要交付/写入的文件路径」。
+ * present 是 files:[{path}] 或 files:[..]；发文件是 path / file_path；
+ * 写类是 file_path / path / target。收集不到就返回空数组（交给调用方放行）。 */
+function filePathsOf(args, keys) {
+  const out = [];
+  const seen = Object.create(null);
+  const take = (v) => {
+    if (typeof v !== 'string') return;
+    const s = v.trim();
+    if (!s || seen[s]) return;
+    seen[s] = 1;
+    out.push(s);
+  };
+  const a = args && typeof args === 'object' ? args : {};
+  if (keys && keys.length) keys.forEach((k) => take(a[k]));
+  const arr = Array.isArray(a.files) ? a.files : (Array.isArray(a.paths) ? a.paths : null);
+  if (arr) {
+    for (const el of arr) {
+      if (typeof el === 'string') take(el);
+      else if (el && typeof el === 'object') { take(el.path); take(el.file); take(el.file_path); }
+    }
+  }
+  ['path', 'file_path', 'target'].forEach((k) => take(a[k]));
+  return out.slice(0, 20);
+}
+
 const CONDITION = {
   /* ── 参数形态（core） ── */
   missingKey(p, ctx) {
@@ -513,6 +539,27 @@ const CONDITION = {
     }
     if (typeof args !== 'object') return false;
     return Object.keys(args).some(k => !allowed.includes(k));
+  },
+
+  /* 按路径读文件内容再判（2026-12-01）
+   * 交付类调用（present / 发文件）参数里只有路径，没有正文，光看参数判不出「这份东西写没写完」。
+   * 这里把文件读进来再看图案：只读、有大小上限、读不到就放行（宁可少拦，绝不误拦）。 */
+  fileTextHit(p, ctx) {
+    let re;
+    try { re = new RegExp(p.pattern, p.flags || 'i'); } catch { return false; }
+    const maxBytes = typeof p.maxBytes === 'number' ? p.maxBytes : 262144;
+    const keys = Array.isArray(p.keys) ? p.keys : (p.key ? [p.key] : null);
+    const files = filePathsOf(ctx.args, keys);
+    for (const f of files) {
+      const fp = String(expandEnv(f));
+      if (!fp || fp.startsWith('<')) continue;
+      try {
+        const st = fs.statSync(fp);
+        if (!st.isFile() || st.size > maxBytes) continue;
+        if (re.test(fs.readFileSync(fp).toString('utf8'))) return true;
+      } catch { /* 读不到就当没命中 */ }
+    }
+    return false;
   },
 
   pathOutside(p, ctx) {    const v = pick(ctx, 'args.' + p.key);

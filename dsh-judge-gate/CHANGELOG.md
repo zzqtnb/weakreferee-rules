@@ -2,6 +2,11 @@
 
 只写「换到这一版会有什么不同」，不写内部重构过程。
 
+## 0.6.4（未发布 · 安装器不再用白名单）
+
+`install.ps1` 以前拿一张手写清单决定拷哪些文件，0.6.3 那个坑（漏了 `client.js`）就是清单写漏造成的。这一版反过来：整个插件目录搬过去，只排除 `data`、`node_modules`、`.git`、`.github`、`.gitattributes` 和 `*.bak*`；子目录里的历史备份在拷完后再清一遍。以后往插件里加新文件，安装器自动带上，不用再维护清单。
+
+另加一道装前检查：`index.js`、`check.cjs`、`package.json` 缺一个就当场停；`package.json` 里声明了 `client`，`client.js` 缺了也当场停——不再出现「装完才发现少一个文件」。
 ## 0.6.3（2026-12-01 修一个会把整份插件集清空的安装漏项）
 
 `install.ps1` 的拷贝清单漏了 `client.js`。这个文件宿主启动时必查：`dsh-client-modules` 找不到它，就判定「必需插件未激活」，宿主走致命恢复，把 `dsh.profile.bundles` 从四十多个重置成两个（`@deepseek-ai/dsh-base`、`@deepseek-ai/dsh-web-app`），其余插件全部停用，而且每次启动都重演——关窗口、托盘退出都一样。

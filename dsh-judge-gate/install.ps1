@@ -25,7 +25,18 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $Pkg = 'dsh-judge-gate'
-$Bundled = @('index.js', 'client.js', 'check.cjs', 'mcp-server.cjs', 'package.json', 'cordis.patch.yml', 'README.md', 'CHANGELOG.md', 'LICENSE', 'install.ps1', 'tools', 'lib', 'engine', 'rules')
+# 拷贝范围用「反向排除」：整个插件目录搬过去，只留下不该带的。
+# 以前是白名单（$Bundled），漏写一个文件就装出半个插件——2026-12-01 漏了 client.js，
+# 宿主启动时 client-modules 找不到它，判定必需插件未激活，走致命恢复把 profile 里
+# 四十多个插件全清成两个。白名单天生会漏，改成排除表就不会再有这一类问题。
+$ExcludeDir  = @('data', 'node_modules', '.git', '.github')
+$ExcludeFile = @('.gitattributes')
+function Test-ExcludedPath([string]$n) {
+  if ($ExcludeDir -contains $n) { return $true }
+  if ($ExcludeFile -contains $n) { return $true }
+  if ($n -like '*.bak' -or $n -like '*.bak-*' -or $n -like '*.bak.*') { return $true }
+  return $false
+}
 
 function Write-Step([string]$n, [string]$m) { Write-Host ("STEP {0} {1}" -f $n, $m) }
 
@@ -198,15 +209,19 @@ if ($Uninstall) {
 }
 
 # ── 安装 ────────────────────────────────────────────────────────────────
-foreach ($item in $Bundled) {
-  $fp = Join-Path $Source $item
-  if (-not (Test-Path -LiteralPath $fp)) { throw "安装源不全，缺 $item（在 $Source 下）" }
+$srcItems = @(Get-ChildItem -LiteralPath $Source -Force | Where-Object { -not (Test-ExcludedPath $_.Name) })
+# 装之前先确认宿主会检查的那几样在源里：缺了当场停，别装出半个插件
+$pjSrcText = if (Test-Path -LiteralPath (Join-Path $Source 'package.json')) { [IO.File]::ReadAllText((Join-Path $Source 'package.json'), [Text.Encoding]::UTF8) } else { '' }
+$MustHave = @('index.js', 'check.cjs', 'package.json')
+if ($pjSrcText -match '"client"\s*:') { $MustHave += 'client.js' }
+foreach ($m in $MustHave) {
+  if (-not (Test-Path -LiteralPath (Join-Path $Source $m))) { throw "安装源不全，缺 $m（在 $Source 下）" }
 }
 $fileSpec = (Resolve-Path -LiteralPath $Source).Path -replace '\\', '/'
 Write-Step 2 "源 $Source"
 
 if ($DryRun) {
-  Write-Step 3 "干跑：会复制 $($Bundled.Count) 项到 $target，并在 package.json 里登记依赖与 bundle"
+  Write-Step 3 "干跑：会整目录复制 $($srcItems.Count) 项到 $target（排除 data / node_modules / .git / *.bak）"
   Write-Step 4 '干跑结束，什么都没改'
   return
 }
@@ -223,10 +238,14 @@ if ($oldBaks.Count) { Write-Step 3 "清掉 $($oldBaks.Count) 个更旧的备份�
 New-Item -ItemType Directory -Force -Path $nmDir | Out-Null
 if (Test-Path -LiteralPath $target) { $null = Remove-DirSafe $target }
 New-Item -ItemType Directory -Force -Path $target | Out-Null
-foreach ($item in $Bundled) {
-  Copy-Item -LiteralPath (Join-Path $Source $item) -Destination $target -Recurse -Force
+foreach ($it in $srcItems) {
+  Copy-Item -LiteralPath $it.FullName -Destination $target -Recurse -Force
 }
-Write-Step 4 "已复制到 $target"
+Write-Step 4 ("已复制 {0} 项到 {1}" -f $srcItems.Count, $target)
+# 目录是整块复制的，子目录里的历史备份（engine\*.bak-* 这类）会跟着进来，逐个清掉
+$nestedBak = @(Get-ChildItem -LiteralPath $target -Recurse -File -Force -ErrorAction SilentlyContinue | Where-Object { Test-ExcludedPath $_.Name })
+foreach ($nb in $nestedBak) { Remove-Item -LiteralPath $nb.FullName -Force -ErrorAction SilentlyContinue }
+if ($nestedBak.Count) { Write-Step 4 ("清掉子目录里 {0} 个历史备份文件" -f $nestedBak.Count) }
 
 # ── 判据清单的落点 ──────────────────────────────────────────────────
 # 判据清单必须落在插件目录这一份里才算数：插件读的是自己的 data\judges-installed.json，

@@ -40,8 +40,8 @@
         }
       ]
     },
-    "action": "block",
-    "severity": "S",
+    "action": "warn",
+    "severity": "A",
     "message": "没有写明编码，含中文的内容可能按系统默认编码写进去，之后读回来是乱码",
     "fix": "写的时候明确用 UTF-8；凡是写文本都适用，具体写法看所用工具",
     "reversible": false,
@@ -146,8 +146,8 @@
       "in": "args.content",
       "pattern": "[^\\x00-\\x7F]"
     },
-    "action": "block",
-    "severity": "S",
+    "action": "warn",
+    "severity": "A",
     "message": "脚本里含中文又没带编码标记时，旧版 Windows PowerShell 会按本地代码页解析，出现一串莫名其妙的语法错",
     "fix": "用能保留编码标记的方式写入，写完读开头几个字节确认标记在",
     "reversible": false,
@@ -176,8 +176,8 @@
       "type": "fileHasBom",
       "key": "file_path"
     },
-    "action": "block",
-    "severity": "S",
+    "action": "warn",
+    "severity": "A",
     "message": "这个脚本开头带编码标记，用补丁式改写会把标记去掉，之后旧版解析就乱",
     "fix": "改成整篇读出、替换、整篇写回，并回读开头几个字节确认标记还在",
     "reversible": true,

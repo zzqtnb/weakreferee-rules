@@ -325,6 +325,7 @@ const CONDITION = Object.assign(
   require('./cond/hist.js')(H),
   require('./cond/cmd.js')(H),
   require('./cond/res.js')(H),
+  require('./cond/sync.js')(H),
 );
 
 function expandEnv(s) {
@@ -384,7 +385,7 @@ function evalCond(c, ctx) {
   if (Array.isArray(c.all)) return c.all.every(x => evalCond(x, ctx));
   if (Array.isArray(c.any)) return c.any.some(x => evalCond(x, ctx));
   // not：取反一个子条件。没有它只能表达「全部满足」和「任一满足」，
-  // 表达不了「不含 X」这类最常见的排除项（借自 RuleWright 的 group/NOT）。
+  // 表达不了「不含 X」这类最常见的排除项（所以要一个取反条件）。
   if (c.not) return !evalCond(c.not, ctx);
   const fn = CONDITION[c.type];
   if (!fn) throw new Error('未知条件类型: ' + c.type);   // 内核不认识 → 必须炸，不许默默放行
@@ -565,6 +566,9 @@ function judge(call, ruleSet) {
 
 function applies(a, ctx) {
   if (!a) return true;
+  // 数组形态（2026-12-02）：早期写规则时把 appliesTo 直接写成 ["pwsh"]，这里只认 a.tools / a.tool，
+  // 数组落进来 tools 是 null，等于不限工具——CORE-IEX-01 因此对 node -e 的纯文本也生效了。
+  if (Array.isArray(a)) return a.includes('*') || a.includes(ctx.tool);
   // tool 单值；tools 数组（一条规矩管多个工具，如 J10 同时管 write 与 edit）
   const tools = a.tools || (a.tool ? [a.tool] : null);
   if (tools && !tools.includes('*') && !tools.includes(ctx.tool)) return false;
@@ -611,7 +615,7 @@ const ENV = {
  * 别人的包永远要当「你没写过的东西」对待：
  *   · 正则编译不过 → 拒装（否则在判定时才炸，且每次调用都炸）
  *   · 正则过长／疑似灾难性回溯 → 拒装（一个 (a+)+ 能把判定器卡死）
- * 来源：RuleWright 的「Accept rules you didn't write」与「MatchesRegex 装载时校验」。
+ * 装载时就把这两类挡在门外，不留到判定时才发现。
  * ───────────────────────────────────────────── */
 const RE_FIELD = { regexHit: 'pattern', regexMiss: 'pattern', missingFlag: 'flag', cmdAbsPathWritten: 'pattern' };
 

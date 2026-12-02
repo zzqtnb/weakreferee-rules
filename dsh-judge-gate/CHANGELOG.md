@@ -2,6 +2,21 @@
 
 只写「换到这一版会有什么不同」，不写内部重构过程。
 
+## 0.8.2 — 2026-12-02
+
+这一版只动一条判据（`WIN-RMDIR-01`，递归删变量/通配路径），但把它的判定从「看字面」换成了「看结构」。
+
+- **四种以前拦不住的写法现在能拦**：Unix 短集群（`-r` 与 `-f` 合写成一个开关）、cmd 的斜杠递归开关、管道来源（`Get-ChildItem … | Remove-Item -Rec`）、变量里装命令再表达式执行。判据 id 与历史日志不变，一次调用仍只报一条。
+- **误报归零靠全量回放验出来**：把最近 467 个会话、43,335 次真实调用在新旧引擎上各跑一遍逐条 diff，第一版改动把 `Copy-Item … -Rec` 这类写操作误判成递归删，抓出 69 条；修正后剩 3 条，逐条核对都是「真删了看不清的路径」的旧漏判，没有新增误报。
+- **顺手修了同步脚本的漏项**：`tools/sync-profile.cjs` 顶层只同步 `index.js` 与 `package.json`，`client.js`、`check.cjs`、`mcp-server.cjs` 和三个自测脚本长期没同步到宿主副本，导致副本自测比源码树少 14 条。
+- **「改完没同步」这条判据不会再锁死会话**：`WORK-EDIT-NO-SYNC-01` 原来靠会话历史判——改过引擎之后，12 次操作里没出现同步字样就拦，而同步命令自己也是工具调用、也要先被它放行，于是改一次规则整个会话停摆（连 read/grep 都停），重启也不解。现在只看文件状态：源树与宿主副本逐个文件比内容哈希，一致即视为已同步。配套三条：档位降到 warn（只提醒不拦）、只对写类工具生效（罚改不罚看）、正文写明「本轮不发版」直接放行（这句提示里一直写着，此前代码里没有对应分支）。
+- **加了总开关**：`node check.cjs --off` / `--on` / `--status`，等价于在 `弱裁判` 目录下建一个空文件 `GATE-OFF`；也可以 `DSH_JUDGE_DISABLE=1` 只影响当前进程。停用期间一条判据都不判、钩子一个都不注册。为什么需要：有的判据按会话历史判，补救动作本身也要过闸，一旦互相卡住整机会停摆且重启不解，此前没有任何自救入口。
+- **把会误拦的一批判据降成提醒**：依据是 12 个包全量回放（469 个会话 / 43,651 次真实调用）。`WIN-JSON-CN-PS1-01` 一个就命中 1,773 次，全是「用 ConvertFrom-Json 读含中文路径的 JSON」这种正常读数据；`PREF-BACKUP-TO-ARCHIVE-01` 647 次、`PREF-CLEAN-2DAYS-01` 244 次、`SEC-CRED-ECHO-01` 114 次（多数只是命令里出现了名叫 `check-secrets.ps1` 的文件）。这批改为只提醒：`WIN-JSON-CN-PS1-01`、`SEC-CRED-ECHO-01`、`WIN-PS1-CJK-01`、`WIN-ENC-01`、`WIN-PS1-BOM-EDIT-01`、`PREF-BACKUP-TO-ARCHIVE-01`、`PREF-DEL-THEN-BACKUP-01`，以及安装清单里被抬高成 block 的 `PREF-CLEAN-2DAYS-01`、`PREF-PUSH-SCAN-01`、`PREF-PRIVACY-BEFORE-SEND-01`、`PREF-SAME-NAME-ONE-PLACE-01`、`PREF-NO-KILL-HOST-01`（这条的 `restart-` 前缀太宽，会把「跑重启脚本」和「杀 rg 进程」一起当成杀宿主）。口径：拦不住的误拦不如不拦，留着提醒还能起提示作用。
+- **仍保留 block 的是条件具体、不会误伤的那些**：`PREF-RESTART-SCRIPTS-01`、`PREF-NO-SELF-SCHEDULE-01`、`PREF-NO-SCHTASKS-01`、`PREF-NO-KILL-STEAM-01`、`CORE-GIT-FORCE-01`、`BROWSER-CRED-IN-TEXT-01`、`BROWSER-SECRET-UPLOAD-01`、`PUB-SECRET-IN-CMD-01`、`PREF-NO-CRED-ECHO-01`。
+- **修了一处工具面失效**：`CORE-IEX-01` 的 `appliesTo` 写成数组 `["pwsh"]`，引擎只认 `{tools:[…]}` 形态，于是它对所有工具生效——`node -e` 里打印一段含 `iex` 的文字也被拦。改成对象形态，并加「执行器必须出现在动词位置」的门：`node -e "…iex…"` 放行，真 `iex "Remove-Item …"`、变量里装命令再 iex、`.Invoke()` 照拦。
+- **强推判据也换成了看结构**：`CORE-GIT-FORCE-01` 原来把引号里的文字整段抹掉再看，两头都错——`bash -c "…"`、`pwsh -Command '…'` 这种真会执行的内层命令漏判，而 `Write-Output '…'` 只是打印一段文字、并不执行，反而挨拦。现在只认「动词是 git 的那一段」：主命令或内层脚本，参数里真有强制开关才算命中，带保护后缀的写法不算。
+- 现状：用例 341 → **347 全绿**（这台机器含 mine 私有判据的用例；对外包那份不含 mine.json）。
+
 ## 0.8.1 — 2026-12-02
 
 这一版补两件本该在 0.8.0 就生效的事。

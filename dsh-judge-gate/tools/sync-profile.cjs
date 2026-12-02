@@ -84,10 +84,15 @@ for (const sub of SUBDIRS) {
   const full = path.join(SRC, sub);
   if (fs.existsSync(full)) walk(full, files);
 }
-// 顶层单个文件（index.js / package.json 之类）如果有也一并带上
-for (const name of ['index.js', 'package.json']) {
-  const p = path.join(SRC, name);
-  if (fs.existsSync(p)) files.push(p);
+// 顶层脚本（index.js / client.js / check.cjs / mcp-server.cjs / _selftest-*.cjs）全带：
+// 原来只带 index.js + package.json，副本里的 client.js 与自测脚本一直停在旧版——
+// 2026-12-02 实测两边自测跑出 327 vs 341，用例明明一致、差的是脚本本身。
+for (const e of fs.readdirSync(SRC, { withFileTypes: true })) {
+  if (!e.isFile()) continue;
+  const ext = path.extname(e.name).toLowerCase();
+  if (!EXT.has(ext)) continue;
+  if (/\.bak/i.test(e.name)) continue;
+  files.push(path.join(SRC, e.name));
 }
 
 let same = 0;
@@ -98,6 +103,18 @@ for (const srcFile of files) {
   if (fs.existsSync(dstFile) && sha(srcFile) === sha(dstFile)) { same += 1; continue; }
   diff.push({ rel, srcFile, dstFile });
 }
+
+// 把源树位置写进两侧 data/gate-source.json：判据 syncState 靠它找源树，
+// 这样判据代码里不必写死绝对路径（路径一搬家判据就瞎了）。
+// data 目录不参与同步，坐标只落本地（2026-12-02 加）。
+try {
+  const pointer = JSON.stringify({ source: SRC, updatedAt: new Date().toISOString() }, null, 1);
+  for (const base of [SRC, dest]) {
+    const ddir = path.join(base, 'data');
+    fs.mkdirSync(ddir, { recursive: true });
+    fs.writeFileSync(path.join(ddir, 'gate-source.json'), pointer, 'utf8');
+  }
+} catch (e) { /* 写不了坐标不影响同步本身 */ }
 
 const head = `源 ${SRC}\n目标 ${dest}\n文件 ${files.length}｜一致 ${same}｜${dry ? '待复制' : '差异'} ${diff.length}`;
 console.log(head);

@@ -73,11 +73,19 @@ for (const r of pre) {
     }
     if (typeof c.at === 'number') call.at = c.at;
     if (c.replyText !== undefined) call.replyText = c.replyText;
+    // syncState 类判据读的是盘面，用例要能分别验「一致 / 不一致」：
+    // 用例里给 syncState: "same"|"diverged" 就在本条用例期间覆盖
+    const prevSync = process.env.WEAKJUDGE_SYNC_STATE;
+    if (c.syncState) process.env.WEAKJUDGE_SYNC_STATE = String(c.syncState);
     // tool:post 用例外：结果正文与结果对象（isError 等），缺这两个字段的 post 判据恒不命中
     if (c.resultText !== undefined) call.resultText = c.resultText;
     if (c.result !== undefined) call.result = c.result;
     const hits = JE.judgeEx(call, [r]).hits;
     JE.resetHistory();   // 每条用例独立判，别让上一条用例的调用污染本条的历史窗口
+    if (c.syncState) {
+      if (prevSync === undefined) delete process.env.WEAKJUDGE_SYNC_STATE;
+      else process.env.WEAKJUDGE_SYNC_STATE = prevSync;
+    }
     // expect 只断言拦不拦，不绑档位（action 调档不该让用例变红）
     const got = hits.length ? 'hit' : 'pass';
     const want = (c.expect || 'pass') === 'pass' ? 'pass' : 'hit';

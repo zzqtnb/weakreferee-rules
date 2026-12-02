@@ -43,6 +43,39 @@ function preArg(name) {
   const i = process.argv.indexOf(name);
   return i >= 0 ? process.argv[i + 1] : undefined;
 }
+
+/* ── 总开关（2026-12-02）：闸自己死锁时的逃生口。
+ * 为什么会死锁：有的判据按「会话历史」判（改过引擎后十几个调用里没出现同步就拦），
+ * 而执行同步命令本身也要先过闸，于是整个会话停摆，连 read/grep 都停，重启不解。
+ * 用法：
+ *   node check.cjs --off     停用（建开关文件；等价于在资源管理器里新建一个空文件）
+ *   node check.cjs --on      恢复（删开关文件）
+ *   node check.cjs --status  看现在开没开
+ * 真闸（index.js）与 paramcheck.js 读的是同一个文件，改完不用重启就生效（下一轮读文件时判断）。
+ */
+const OFF_FILE = process.env.DSH_JUDGE_OFF_FILE
+  || path.join(SELF_DIR, '..', '..', 'GATE-OFF');
+{
+  const f = process.argv[2];
+  if (f === '--off' || f === '--on' || f === '--status') {
+    if (f === '--off') {
+      fs.writeFileSync(OFF_FILE, '判据闸已停用（' + new Date().toISOString() + '）\n删掉本文件即恢复，或 node check.cjs --on\n');
+      console.log('已停用：' + OFF_FILE + '\n恢复：node check.cjs --on');
+    } else if (f === '--on') {
+      if (fs.existsSync(OFF_FILE)) { fs.unlinkSync(OFF_FILE); console.log('已恢复：删掉了 ' + OFF_FILE); }
+      else console.log('本来就是开的（没有 ' + OFF_FILE + '）');
+    } else {
+      console.log((fs.existsSync(OFF_FILE) ? '已停用' : '在跑') + '：' + OFF_FILE);
+    }
+    process.exit(0);
+  }
+}
+
+// 与真闸同口径：开着开关时这条命令也不该判出「会拦」，否则拿它做安装验收会自相矛盾。
+if (fs.existsSync(OFF_FILE)) {
+  console.log('[已停用] ' + OFF_FILE + '\n真闸此刻不判任何调用；恢复：node check.cjs --on');
+  process.exit(0);
+}
 const onlyArg = preArg('--only');
 const skipArg = preArg('--skip');
 if (onlyArg) process.env.DSH_JUDGE_ONLY = onlyArg;

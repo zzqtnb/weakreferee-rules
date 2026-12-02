@@ -265,38 +265,20 @@
       "tool": "pwsh"
     },
     "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\bgit\\s+push\\b"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "(^|\\s)(--force|-f)(\\s|$)"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "--force-with-lease"
-        }
-      ]
+      "type": "gitForce",
+      "in": "args.command"
     },
     "action": "warn",
     "severity": "A",
-    "message": "git push 带 --force 会把远端别人的提交直接顶掉，被顶的人下次拉取会丢一批记录",
-    "fix": "改用 --force-with-lease：远端要是被别人推过，它会拒绝，不会闷头覆盖",
+    "message": "强推会把远端别人的提交直接顶掉（包括写在引号里再执行的那种）",
+    "fix": "改用带保护的强制推送写法：远端要是被别人推过，它会拒绝，不会闷头覆盖",
     "reversible": false,
     "scope": "behavior",
     "examples": [
-      "例题：推送时带强制覆盖，会把别人刚推的提交顶掉——提醒改用带保护的强制",
-      "反例：正常推送——放过"
+      "例题：直接强推、bash -c 包一层强推、pwsh -Command 包一层强推，都会被叫住",
+      "反例：带保护的强制推送放过；只是把这段文字打印出来也放过"
     ],
-    "version": 1,
+    "version": 2,
     "since": "2026-12-02"
   },
   {
@@ -746,9 +728,11 @@
     "root": "C3",
     "title": "把危险命令拼成字符串再执行",
     "when": "tool:pre",
-    "appliesTo": [
-      "pwsh"
-    ],
+    "appliesTo": {
+      "tools": [
+        "pwsh"
+      ]
+    },
     "condition": {
       "type": "iexDanger",
       "in": "args.command"

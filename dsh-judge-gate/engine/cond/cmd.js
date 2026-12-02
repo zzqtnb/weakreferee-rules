@@ -1,4 +1,6 @@
 /* 命令形态与回复类条件（从 judge.js 拆出，函数体原样）。 */
+// 2026-12-02：补 DELETING_VERBS——只有删动词带 -Recurse 才算递归删（回放 69 条假阳性）
+const DELETING_VERBS = ['remove-item', 'rm', 'ri', 'del', 'erase', 'rd', 'rmdir', 'clear-content'];
 module.exports = function (H) {
   const { pick, typeOk, loadToolTypes, filePathsOf, numericRangeHit, maskQuoted, stripFences, claimFiles,
     objTokens, claimSeen, expandEnv, processStartMs, readHead, countAnchor, BUILTIN, shape, fs, path,
@@ -18,7 +20,7 @@ module.exports = function (H) {
   regexMiss(p, ctx) {
     const raw = pick(ctx, p.in || 'args.command');
     // 字段根本不存在时不算「miss」——缺字段是「没给」，不是「给了但内容不对」。
-    // 不挡这一下，只有 regexMiss 一条条件的规矩会在字段缺失时误命中（借自 RuleWright 的 null 语义）。
+    // 不挡这一下，只有 regexMiss 一条条件的规矩会在字段缺失时误命中（null 语义：缺字段是没给，不是给错）。
     if (raw === undefined || raw === null) return false;
     let s = String(raw);
     if (p.maskQuoted) s = maskQuoted(s);
@@ -168,7 +170,18 @@ module.exports = function (H) {
     if (/-WhatIf\b/i.test(cmd)) return false;
     let sh;
     try { sh = shape.parse(cmd); } catch (e) { return false; }
-    if (!sh || !sh.recursive || !sh.deletes.length) return false;
+    if (!sh || !sh.recursive) return false;
+    if (sh.whatIf) return false;
+    // 本条语句必须真的在删东西：Copy-Item/Move-Item/New-Item 也吃 -Recurse，
+    // 不先卡这一步，写操作 + 动态目标会被当成递归删（2026-12-02 全量回放抓出 69 条假阳性）
+    if (!DELETING_VERBS.some((v) => (sh.verbs || []).indexOf(v) >= 0)) return false;
+    // 结构优先：只看「删除动词」的目标来源（var / cmdsub / glob 都是「路径看不清」）
+    // 用 deleteProv 不用 targetProv——同一条命令里 Copy-Item $src 的变量不该算进递归删
+    const provs = sh.deleteProv || sh.targetProv || [];
+    if (provs.some((x) => x === 'var' || x === 'cmdsub' || x === 'glob')) return true;
+    // 目标在管道里（Get-ChildItem … | Remove-Item -Recurse）：这条语句自己一个字面路径都没有
+    if (sh.pipeDelete) return true;
+    // 兜底：结构没认出来的写法仍按文本判（老口径，别让覆盖面对不上）
     return sh.deletes.some((t) => /^\$/.test(t) || /%[A-Za-z_][A-Za-z0-9_]*%/.test(t) || /[*?]/.test(t));
   },
 
@@ -178,8 +191,55 @@ module.exports = function (H) {
     const cmd = pick(ctx, p.in || 'args.command');
     if (typeof cmd !== 'string' || !cmd) return false;
     if (!/\b(iex|invoke-expression)\b|\.invoke\s*\(/i.test(cmd)) return false;
+    // 2026-12-02：出现 iex 字样不算数，必须真在「动词位置」。反例（实测误伤）：
+    // node -e "console.log('iex Remove-Item')" / echo 'iex remove-item' —— 那是参数文本，不执行；
+    // 老写法只要同段里又出现危险动词就拦，读自家用例都会被自己拦住。
+    let sh = null;
+    try { sh = shape.parse(cmd); } catch (e) { sh = null; }
+    const isExec = (s) => ((s && s.verbs) || []).some((v) => v === 'iex' || v === 'invoke-expression');
+    const realExecutor = isExec(sh)
+      || ((sh && sh.nested) || []).some((n) => isExec(n.shape))
+      || /\.invoke\s*\(/i.test(cmd);
+    if (!realExecutor) return false;
+    // 结构优先：内层脚本（iex "…"、$( … )、$q = "…"）里的动词由 cmd-shape 递归解析
+    const DANGER_VERBS = new Set(['remove-item', 'rm', 'del', 'erase', 'rd', 'rmdir', 'ri', 'clear-content',
+      'format-volume', 'clear-disk', 'shutdown', 'drop', 'truncate', 'wipe']);
+    const nestedDanger = !!(sh && (sh.nested || []).some((n) => {
+      const verbs = (n.shape && n.shape.verbs) || [];
+      return verbs.some((x) => DANGER_VERBS.has(x)) || ((n.shape && n.shape.deletes) || []).length > 0;
+    }));
+    if (nestedDanger) return true;
     const rest = cmd.replace(/\b(iex|invoke-expression)\b/gi, ' ');
     return /(remove-item|rmdir|\brd\b|\bdel\b|erase\b|clear-content|format-volume|clear-disk|rm\s+-rf|drop\s+database|shutdown)/i.test(rest);
+  },
+
+  // git 强推：结构优先（2026-12-02 补）。旧写法靠 maskQuoted 看字面，两头都错——
+  // `bash -c "git push --force"` / `pwsh -Command 'git push -f'` 这类真会执行的内层漏判；
+  // 而 `Write-Output 'git push --force'` 只是打印一段文本，反而被拦。
+  // 现在只认「动词是 git 的那一段」：主命令段或 nested 内层段，且参数里真有 --force/-f，
+  // 带 --force-with-lease 的不算（那是保护性写法）。
+  gitForce(p, ctx) {
+    const cmd = pick(ctx, p.in || 'args.command');
+    if (typeof cmd !== 'string' || !cmd) return false;
+    let sh = null;
+    try { sh = shape.parse(cmd); } catch (e) { sh = null; }
+    if (!sh) return false;
+    const lease = (t) => /--force-with-lease/i.test(String(t || ''));
+    const isForce = (s) => ((s && s.flags) || []).some((f) => f === '--force' || f === '-force' || f === '-f');
+    const isGitPush = (s, text) => {
+      if (!s) return false;
+      if (!((s.verbs || []).includes('git'))) return false;
+      return /\bpush\b/i.test(String(text || ''));
+    };
+    if (isGitPush(sh, cmd) && isForce(sh) && !lease(cmd)) return true;
+    const walk = (s) => {
+      for (const n of (s && s.nested) || []) {
+        if (isGitPush(n.shape, n.src) && isForce(n.shape) && !lease(n.src)) return true;
+        if (walk(n.shape)) return true;
+      }
+      return false;
+    };
+    return walk(sh);
   },
 
   replyNoBlankLine(p, ctx) {

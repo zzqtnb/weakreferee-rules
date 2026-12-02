@@ -201,6 +201,87 @@
         },
         "expect": "pass",
         "note": "O6 防误报：递归在 Get-ChildItem 上，这条规矩只管删除动作用了递归"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "rm -rf $p",
+          "description": "Unix 短选项集群"
+        },
+        "expect": "block",
+        "note": "2026-12-02 补：-rf 不是 PowerShell 参数，旧正则认不出递归，得靠短集群展开"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "rm -rf 'D:\\tmp\\old'",
+          "description": "短集群但路径写死"
+        },
+        "expect": "pass",
+        "note": "补了识别面不代表放宽：字面路径递归删仍不归这条管"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "del /s /q D:\\tmp\\*",
+          "description": "cmd 斜杠开关 + 通配"
+        },
+        "expect": "block",
+        "note": "2026-12-02 补：/s 是 cmd 的递归开关，结构解析要认"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "del /s /q D:\\tmp\\old",
+          "description": "cmd 斜杠开关 + 字面路径"
+        },
+        "expect": "pass",
+        "note": "同上：路径写死就放过"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-ChildItem -Path D:\\tmp\\old | Remove-Item -Rec",
+          "description": "管道来源 + 参数缩写"
+        },
+        "expect": "block",
+        "note": "2026-12-02 补：-Rec 旧正则认不出递归（\\b 挡在 e 前），结构档是唯一判据"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Remove-Item $p -Rec",
+          "description": "参数缩写 + 变量路径"
+        },
+        "expect": "block",
+        "note": "同上：只靠 PARAM_ALIASES 映射才有判定"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Copy-Item $src $dst -Recurse -Force",
+          "description": "写操作也吃 -Recurse"
+        },
+        "expect": "pass",
+        "note": "2026-12-02 全量回放抓出的假阳性：Copy/Move/New-Item 也带 -Recurse，不是删动作就不归这条管"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Copy-Item 'D:\\a\\*' $dst -Recurse -Force; Remove-Item 'D:\\a\\tmp' -Force",
+          "description": "同一条命令里写操作带变量、删操作是字面路径"
+        },
+        "expect": "pass",
+        "note": "deleteProv 只看删动词的目标来源：别把 Copy-Item 的 $dst 算成递归删看不清"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Remove-Item -LiteralPath 'D:\\tmp\\old' -Recurse -Force",
+          "description": "LiteralPath + 写死路径"
+        },
+        "expect": "pass",
+        "note": "路径写死就放过，与 rm -rf 'D:\\tmp\\old' 同口径"
       }
     ],
     "WIN-IRREVERSIBLE-01": [

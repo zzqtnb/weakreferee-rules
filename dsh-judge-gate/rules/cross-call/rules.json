@@ -88,30 +88,35 @@
   {
     "id": "WORK-EDIT-NO-SYNC-01",
     "root": "B4",
-    "needs": [
-      "history"
-    ],
-    "title": "改过规则或引擎，之后没做同步与核对",
+    "needs": [],
+    "title": "改过规则或引擎，源树与运行副本不一致",
     "when": "tool:pre",
-    "appliesTo": {},
-    "condition": {
-      "type": "obligationPending",
-      "within": 12,
-      "includeSelf": true,
-      "after": "rules\\\\(core|windows-powershell|dsh-host|cross-call)\\\\rules\\.json|engine\\\\[a-z-]+\\.js|contract\\\\tool-types\\.json",
-      "then": "sync-profile|judge-sync|-Apply|Get-CimInstance Win32_Process|Get-Process|validate\\.js|gen-manifest|\\bnode --check\\b|--check|selftest",
-      "afterTool": "^(write|edit|multi_edit|apply_patch)$"
+    "appliesTo": {
+      "tools": [
+        "write",
+        "edit",
+        "multi_edit",
+        "apply_patch",
+        "pwsh"
+      ]
     },
-    "action": "steer",
+    "condition": {
+      "type": "syncState",
+      "afterTool": "^(write|edit|multi_edit|apply_patch)$",
+      "claim": "本轮不发版|这次不发版|不发版|no-?publish|not[-_ ]?publishing"
+    },
+    "action": "warn",
     "severity": "C",
-    "message": "改过规则、引擎或配置表，之后十几次操作里没出现同步、重载或重启核对",
-    "fix": "做一次同步与重载并回读结果；只改不发布就说明这次不发",
+    "message": "源树的规则/引擎跟宿主加载的副本对不上，现在跑的是旧判定",
+    "fix": "跑一次 node tools/sync-profile.cjs 再核对；本轮只改不发就明说「本轮不发版」，这条不再提醒",
     "reversible": true,
-    "scope": "behavior",
+    "scope": "state",
+    "limits": "只看文件状态（源树与副本逐个文件比大小与修改时间），不看会话历史；只对写入类工具生效，read/grep/glob 一律放行；源树位置未知时不判（宁可漏报也不误拦）",
     "examples": [
-      "例题：改完规则文件，之后十几次操作没同步也没重载——拦下"
+      "例题：改完 engine 里的判据没同步，接着写下一个文件——只在写完时提醒一次",
+      "反例：跑过 sync-profile、或本轮声明不发版——放过"
     ],
-    "version": 1,
+    "version": 2,
     "since": "2026-12-02"
   },
   {

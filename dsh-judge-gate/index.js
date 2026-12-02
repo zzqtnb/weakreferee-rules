@@ -400,6 +400,20 @@ function resolveLogPath(preferred) {
 }
 
 export function apply(ctx, config) {
+  // 总开关（2026-12-02）：锁死时的一键停用入口。三通道任一为真即整体不装——
+  // 环境变量 DSH_JUDGE_DISABLE=1 / 开关文件（默认包根往上两级的 GATE-OFF，即 <弱裁判根>/GATE-OFF）/ check.cjs --off。
+  // 停用时连钩子都不注册：事前判定、事后判定、回复检查全部不跑，宿主开销归零。
+  {
+    const offFile = process.env.DSH_JUDGE_OFF_FILE
+      || join(dirname(SELF_PATH), '..', '..', 'GATE-OFF');
+    const v = String(process.env.DSH_JUDGE_DISABLE || '').trim().toLowerCase();
+    let off = v === '1' || v === 'true' || v === 'on' || v === 'yes';
+    if (!off) { try { off = existsSync(offFile); } catch { off = false; } }
+    if (off) {
+      try { ctx.logger?.warn?.('[judge-gate] 已停用（GATE-OFF / DSH_JUDGE_DISABLE）：本次不装任何判据，删掉开关文件或 unset 变量后重启恢复'); } catch { }
+      return;
+    }
+  }
   const opts = { ...DEFAULTS, ...(config || {}) };
   const skip = new Set(Array.isArray(opts.skip) ? opts.skip : []);
   // 判据名单（2026-11-23）：插件主判定也按名单走 —— 名单写进 env，paramcheck 加载时读。

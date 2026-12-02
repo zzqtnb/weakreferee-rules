@@ -290,6 +290,34 @@
           "command": "git push origin main"
         },
         "expect": "pass"
+      },
+      {
+        "args": {
+          "command": "bash -c \"git push --force origin main\""
+        },
+        "expect": "block",
+        "note": "引号里是会被执行的真命令"
+      },
+      {
+        "args": {
+          "command": "pwsh -Command 'git push -f origin main'"
+        },
+        "expect": "block",
+        "note": "内层 shell 真执行"
+      },
+      {
+        "args": {
+          "command": "Write-Output 'git push --force origin main'"
+        },
+        "expect": "pass",
+        "note": "只是打印这段文字，不执行"
+      },
+      {
+        "args": {
+          "command": "echo \"git push --force\""
+        },
+        "expect": "pass",
+        "note": "同上，回显文本"
       }
     ],
     "CORE-HTTPS-01": [

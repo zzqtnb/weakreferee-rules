@@ -125,11 +125,7 @@
     "title": "同一件事原样做了两遍（参数指纹一模一样）",
     "when": "tool:pre",
     "appliesTo": {
-      "tools": [
-        "memory_remember",
-        "memory_update",
-        "pwsh"
-      ]
+      "tool": "pwsh"
     },
     "condition": {
       "type": "fpRepeat",
@@ -156,8 +152,6 @@
     "when": "tool:pre",
     "appliesTo": {
       "tools": [
-        "read",
-        "grep",
         "write",
         "edit"
       ]

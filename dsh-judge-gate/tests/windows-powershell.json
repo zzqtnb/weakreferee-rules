@@ -566,17 +566,45 @@
     "WIN-SNIPPET-DATA-01": [
       {
         "args": {
-          "command": "Get-Content a.tsv | Select-Object -First 50"
+          "command": "Get-Content a.tsv | Select-Object -First 50 | Measure-Object -Line"
         },
-        "expect": "block",
-        "note": "取前 50 行"
+        "expect": "hit",
+        "note": "2026-12-03 收窄后：截断后又计数，才算「拿截断当下结论」"
       },
       {
         "args": {
-          "command": "node -e \"const a=read().split('\\n').slice(0,20)\""
+          "command": "node -e \"const a=read().split('\\n').slice(0,20);console.log(a.length>0)\""
         },
-        "expect": "block",
-        "note": "代码里切前 20 条"
+        "expect": "hit",
+        "note": "代码里切前 20 条后判长度"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.tsv | Select-Object -First 50  # 统计有多少行"
+        },
+        "expect": "hit",
+        "note": "截断 + 意图词「统计」"
+      },
+      {
+        "args": {
+          "command": "Get-ChildItem | Select-Object -First 20 | Out-File _tmp\\a.txt"
+        },
+        "expect": "hit",
+        "note": "截断后落盘，后续会拿文件当数据"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.tsv | Select-Object -First 50"
+        },
+        "expect": "pass",
+        "note": "纯预览：2026-12-03 收窄后不再提示（原为 block）"
+      },
+      {
+        "args": {
+          "command": "Get-Content a.tsv -TotalCount 3"
+        },
+        "expect": "pass",
+        "note": "取前 3 行是看头"
       },
       {
         "args": {
@@ -587,10 +615,10 @@
       },
       {
         "args": {
-          "command": "Get-ChildItem | Measure-Object -Line"
+          "command": "Get-Content a.tsv | Measure-Object -Line"
         },
         "expect": "pass",
-        "note": "不截断"
+        "note": "不截断，数全量"
       },
       {
         "tool": "pwsh",
@@ -756,8 +784,8 @@
             }
           }
         ],
-        "expect": "hit",
-        "note": "账本/历史里真出现过（自动生成）"
+        "expect": "pass",
+        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
       },
       {
         "tool": "read",
@@ -924,7 +952,7 @@
           }
         ],
         "expect": "pass",
-        "note": "换个工具就不该管（自动生成）"
+        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
       },
       {
         "tool": "pwsh",
@@ -1090,8 +1118,8 @@
             }
           }
         ],
-        "expect": "hit",
-        "note": "账本/历史里真出现过（自动生成）"
+        "expect": "pass",
+        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
       },
       {
         "tool": "read",
@@ -1258,7 +1286,7 @@
           }
         ],
         "expect": "pass",
-        "note": "换个工具就不该管（自动生成）"
+        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
       }
     ],
     "WIN-JSON-CN-PS1-01": [

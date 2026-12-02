@@ -19,17 +19,19 @@
     "PUB-HOSTPATH-IN-CONTENT-01": [
       {
         "args": {
-          "file_path": "D:/demo/a.md",
+          "file_path": "D:\\deepseek\\部门\\弱裁判\\参赛\\材料\\a.md",
           "content": "配置在 D:\\\\Users\\\\me\\\\app\\\\config"
         },
-        "expect": "block"
+        "expect": "block",
+        "note": "对外目录（参赛\\材料）里写含本机路径的正文 → 拦（2026-12-03 误报治理：判据收窄后同步改用例）"
       },
       {
         "args": {
-          "file_path": "D:/demo/a.md",
+          "file_path": "D:\\deepseek\\部门\\弱裁判\\参赛\\材料\\a.md",
           "content": "配置在 <DSH_HOME>"
         },
-        "expect": "pass"
+        "expect": "pass",
+        "note": "同样在对外目录，正文不含本机路径 → 放（2026-12-03 误报治理：判据收窄后同步改用例）"
       }
     ]
   },

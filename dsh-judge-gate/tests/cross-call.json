@@ -265,8 +265,8 @@
             "at": 400000
           }
         ],
-        "expect": "hit",
-        "note": "同一条记忆原样再存"
+        "expect": "pass",
+        "note": "记忆重复写入无副作用、属刻意重写，不算（2026-12-03 误报治理：判据收窄后同步改用例）"
       },
       {
         "tool": "pwsh",
@@ -320,9 +320,10 @@
     ],
     "CROSS-SWITCH-AFTER-FAIL-01": [
       {
-        "tool": "read",
+        "tool": "write",
         "args": {
-          "file_path": "D:/tmp/locked.log"
+          "file_path": "D:/tmp/locked.log",
+          "content": "x"
         },
         "at": 1795000000000,
         "history": [
@@ -334,29 +335,31 @@
           }
         ],
         "expect": "hit",
-        "note": "五分钟前用 pwsh 读同一个文件失败，现在换 read 再来"
+        "note": "五分钟前用 pwsh 写同一个文件失败，现在换 write 再来（2026-12-03 误报治理：判据收窄后同步改用例）"
       },
       {
-        "tool": "read",
+        "tool": "write",
         "args": {
-          "file_path": "D:/tmp/locked.log"
+          "file_path": "D:/tmp/locked.log",
+          "content": "x"
         },
         "at": 1795000000000,
         "history": [
           {
-            "tool": "read",
+            "tool": "write",
             "target": "D:/tmp/locked.log",
             "ok": false,
             "at": 1794999700000
           }
         ],
         "expect": "pass",
-        "note": "同一工具重试，归 CROSS-RETRY-01，不重复报"
+        "note": "同一工具（write）重试，归 CROSS-RETRY-01，不重复报（2026-12-03 同步改用例）"
       },
       {
-        "tool": "read",
+        "tool": "write",
         "args": {
-          "file_path": "D:/tmp/other.log"
+          "file_path": "D:/tmp/other.log",
+          "content": "x"
         },
         "at": 1795000000000,
         "history": [
@@ -371,9 +374,10 @@
         "note": "换了目标文件，与上一次失败无关"
       },
       {
-        "tool": "read",
+        "tool": "write",
         "args": {
-          "file_path": "D:/tmp/locked.log"
+          "file_path": "D:/tmp/locked.log",
+          "content": "x"
         },
         "at": 1795000000000,
         "history": [
@@ -388,9 +392,10 @@
         "note": "失败发生在 60 分钟前，超出十分钟窗口"
       },
       {
-        "tool": "read",
+        "tool": "write",
         "args": {
-          "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+          "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+          "content": "x"
         },
         "at": 1796194246502,
         "history": [

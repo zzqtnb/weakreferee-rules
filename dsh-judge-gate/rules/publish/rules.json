@@ -39,7 +39,8 @@
       "tools": [
         "write",
         "edit"
-      ]
+      ],
+      "fileMatches": "(宣传|推广|参赛|交付)"
     },
     "condition": {
       "any": [

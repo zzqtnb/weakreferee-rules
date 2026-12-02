@@ -700,25 +700,40 @@
       "tool": "pwsh"
     },
     "condition": {
-      "any": [
+      "all": [
         {
           "type": "regexHit",
           "in": "args.command",
-          "pattern": "-TotalCount\\s+\\d+|Select-Object\\s+-First|\\|\\s*head\\s+-n?\\s*\\d+|::Take\\(\\d+\\)|\\.slice\\(\\s*0\\s*,\\s*\\d+\\s*\\)"
+          "pattern": "-TotalCount\\s*(?:[4-9]|\\d{2,})\\b|Select-Object\\s+-First\\s*(?:[4-9]|\\d{2,})\\b|\\|\\s*head\\s+-n?\\s*(?:[4-9]|\\d{2,})\\b|::Take\\((?:[4-9]|\\d{2,})\\)|\\.slice\\(\\s*0\\s*,\\s*(?:[4-9]|\\d{2,})\\s*\\)"
+        },
+        {
+          "any": [
+            {
+              "type": "regexHit",
+              "in": "args.command",
+              "pattern": "Measure-Object|\\.Count\\b|\\.Length\\b|wc\\s+-l|\\s-gt\\s+\\d|\\s-ge\\s+\\d|\\s-lt\\s+\\d|\\s-le\\s+\\d|Group-Object|\\|\\s*(?:Out-File|Set-Content|Add-Content|Export-Csv)"
+            },
+            {
+              "type": "regexHit",
+              "in": "args.command",
+              "pattern": "统计|多少|几条|几行|总数|全量|是否|有没有|一共"
+            }
+          ]
         }
       ]
     },
     "action": "steer",
     "severity": "C",
-    "message": "这条命令只取了前几行，拿它数行数、判命中会少算",
-    "fix": "去掉截断参数重跑一次取全量；确实只看前几行就在结论里写明",
+    "message": "这条命令截了输出，又拿它数数量：截断后数出来的不是全量",
+    "fix": "要数量就去掉截断参数重跑（Measure-Object / .Count 放在全量上）；只预览就在结论里写明「只看前几行」",
     "reversible": true,
     "scope": "behavior",
     "examples": [
       "例题：输出只截了前 20 行，却拿它数总行数——拦下，提示取全量"
     ],
-    "version": 1,
-    "since": "2026-12-02"
+    "version": 2,
+    "since": "2026-12-02",
+    "note": "2026-12-03 误报治理：552 条提示全为预览类，收窄为「截断 + 计数/落盘/比较/意图词」才提示；单纯截断不开口"
   },
   {
     "id": "WIN-JSON-CN-PS1-01",

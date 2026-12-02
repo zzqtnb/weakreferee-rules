@@ -374,9 +374,9 @@
         "note": "includeSelf：这一条自己就是回读同一文件，不该被自己拦（2026-12-02 加）"
       },
       {
-        "tool": "read",
+        "tool": "pwsh",
         "args": {
-          "file_path": "D:\\演示\\工作区\\别处.md"
+          "command": "Get-Content \"D:\\演示\\工作区\\别的.md\""
         },
         "history": [
           {
@@ -388,7 +388,7 @@
         ],
         "at": 1795000000000,
         "expect": "block",
-        "note": "对照组：回读的是另一个文件，仍拦（sameFile 仍生效）"
+        "note": "对照组：当前调用是 pwsh 读别的文件，仍拦（sameFile 仍生效）（2026-12-03 误报治理：判据收窄后同步改用例）"
       },
       {
         "tool": "pwsh",

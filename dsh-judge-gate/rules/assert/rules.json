@@ -160,7 +160,15 @@
     ],
     "title": "写了文件之后没回读，就接着干别的",
     "when": "tool:pre",
-    "appliesTo": {},
+    "appliesTo": {
+      "tools": [
+        "write",
+        "edit",
+        "multi_edit",
+        "apply_patch",
+        "pwsh"
+      ]
+    },
     "condition": {
       "type": "obligationPending",
       "within": 8,

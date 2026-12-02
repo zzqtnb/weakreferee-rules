@@ -9,12 +9,14 @@
 
                   },
     "loadOrder":  30,
-    "rules":  4,
+    "rules":  6,
     "ruleIds":  [
                     "CROSS-RETRY-01",
                     "CROSS-BLIND-01",
                     "WORK-CLAIM-VERIFIED-01",
-                    "WORK-EDIT-NO-SYNC-01"
+                    "WORK-EDIT-NO-SYNC-01",
+                    "CROSS-IDEMPOTENT-01",
+                    "CROSS-SWITCH-AFTER-FAIL-01"
                 ],
     "requires":  {
                      "history":  true

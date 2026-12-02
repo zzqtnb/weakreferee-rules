@@ -273,7 +273,7 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 十项：`id` `title` `when` `appliesTo` `condition` `action` `severity` `scope` `message` `fix`（`reversible` 等按需）。
 用例不写在判据里，放 `dsh-judge-gate/tests/<包>.json`；出处在 `参赛/数据/判据证据/<包>.json`。
-`scope` 四档：`contract` 契约与参数形态、`behavior` 模型行为、`environment` 环境与路径、`preference` 个人习惯（只在自建包里用）。
+`scope` 八档：前四档按「换了还成不成立」分——`contract` 契约与参数形态、`behavior` 模型行为、`environment` 环境与路径、`preference` 个人习惯（只在自建包里用）；后四档按「在哪一层看」分——`state` 跨状态（源树与运行副本是否一致）、`history` 跨调用历史、`call` 单次回复、`result` 工具返回。它只是分类标签，判定只按 `appliesTo` 过滤。
 
 四个动作，含义写死：
 
@@ -325,7 +325,7 @@ docs/                     怎么写一条判据、跟同类项目差在哪
 
 ### 一、直接跑（Windows，免安装）
 
-到 [Releases](https://github.com/zzqtnb/weakreferee-rules/releases) 下最新那个 `weakreferee-<版本>-installer.zip`（当前 v0.8.2，约 360 KB），
+到 [Releases](https://github.com/zzqtnb/weakreferee-rules/releases) 下最新那个 `weakreferee-<版本>-installer.zip`（当前 v0.8.3，约 400 KB），
 解压到任意目录——D 盘、E 盘、U 盘都行，路径带空格也行，不写注册表、不要管理员权限。
 
 **这个包仍然要 Node 22 以上**：它只带判据与引擎，不带 node 运行时（zip 里的 `README.md` 第一行就写着这条）。装好 node 之后：

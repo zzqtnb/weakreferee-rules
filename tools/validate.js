@@ -17,7 +17,8 @@ const path = require('path');
 
 const ROOT = path.resolve(__dirname, '..');
 
-const WHEN = ['session:start', 'turn:start', 'completion:pre', 'tool:pre', 'tool:post', 'file:post', 'turn:end', 'session:end'];
+// 2026-12-02 补 reply：回复级判据在 index.js:757 按 (r.when||'')==='reply' 取用，引擎已支持
+const WHEN = ['session:start', 'turn:start', 'completion:pre', 'tool:pre', 'tool:post', 'file:post', 'turn:end', 'session:end', 'reply'];
 const ACTION = ['block', 'warn', 'steer', 'default'];
 const KIND = ['core', 'platform', 'model', 'host', 'scene', 'cross-call'];
 const SEVERITY = ['S', 'A', 'B', 'C'];
@@ -30,13 +31,17 @@ const CONDITION = [
   'noCallSince', 'callCountSince', 'calledSince', 'argRepeat',
   'failRepeat', 'failCountSince', 'claimUnbacked',
   'claimCmdUnbacked', 'obligationPending',
+  // 2026-12-02 补：引擎当天新增的判定基础（结果面 res.js / 同步态 sync.js / 命令结构 cmd.js / 集合与区间）
+  'resultIsError', 'resultHeadHit', 'resultLen', 'syncState', 'syncStatus',
+  'fpRepeat', 'switchAfterFail', 'rmRecursiveVar', 'gitForce', 'iexDanger', 'inSet', 'numericRange',
 ];
 
 const problems = [];
 const notices = [];
 
 // 2026-11-30 判据组成定稿：本体九字段（when/appliesTo 可省）+ 用例外挂 tests/<包>.json
-const SCOPE = ['contract', 'behavior', 'environment', 'preference'];
+// 2026-12-02：四种基础 scope 之外，回复级/事后/跨调用判据各带一个专属 scope（引擎不按 scope 过滤，它是分类标签）
+const SCOPE = ['contract', 'behavior', 'environment', 'preference', 'state', 'history', 'call', 'result'];
 // 禁语：这类话把判据绑在某个模型/某次实测上，等于自我否定适用范围
 const BANNED = ['仅供参考', '未经实测', '仅适用于', '我们的模型', '可能不适用', '结合自身实际', '如有误报请反馈'];
 

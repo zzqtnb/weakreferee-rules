@@ -2,6 +2,17 @@
 
 只写「换到这一版会有什么不同」，不写内部重构过程。
 
+## 0.8.3 — 2026-12-03
+
+这一版只修校验器，判定行为一条没动。装上用的人不受影响；照着 README 自己跑 `node tools/validate.js` 自查的人，不再撞一片红。
+
+- **校验器白名单落后引擎一整天**：`tools/validate.js` 的 `when` 不认 `reply`、条件类型缺 12 个（结果面 `resultIsError`/`resultHeadHit`/`resultLen`、同步态 `syncState`/`syncStatus`、命令结构 `rmRecursiveVar`/`gitForce`/`iexDanger`、集合与区间 `inSet`/`numericRange`、跨调用 `fpRepeat`/`switchAfterFail`）、`scope` 只认四档。0.8.0 到 0.8.2 新增的 reply、tool-post、跨调用判据全在里面，所以自查报 30 行错、退出码 1。现在按引擎实际导出的条件名对齐，`scope` 扩到八档。
+- **两个包的元数据条数对不上**：`core/pack.json` 写 20 实际 23、`cross-call/pack.json` 写 4 实际 6，校验器照实报错。已对齐。
+- **一条用例不再依赖当前目录**：`CAT-OVERWRITE-01` 判「目标文件比进程启动还旧」，用例原来拿相对路径 `README.md`，在有的目录命中、有的目录放行。改成需要真实文件：`tests/core.json` 的 `needFs` 里登记，由 `_selftest-anchor.cjs` 建临时文件、把 mtime 拨到一小时前再验。
+- **自测补三例**：真文件 mtime 拨旧验 `fileExistsBefore`；给 `needs:["history"]` 的判据喂一条历史（空历史会被判「跳过」而不是「放行」，看着是 PASS 其实是假通过）；helper 按判据自己的 `appliesTo` 选工具，否则 `appliesTo:{tool:"write"}` 的判据永远不命中。
+- README 的 `scope` 说明同步改成八档（前四档按「换了还成不成立」，后四档按「在哪一层看」）。
+- 现状：12 个包、手写 93 条、本地用例 345 条全绿（含 20 条 mine 私有判据；对外包不含 `tests/mine.json`）。
+
 ## 0.8.2 — 2026-12-02
 
 这一版只动一条判据（`WIN-RMDIR-01`，递归删变量/通配路径），但把它的判定从「看字面」换成了「看结构」。

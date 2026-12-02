@@ -1,6 +1,6 @@
 {
   "pack": "core",
-  "needFs": [],
+  "needFs": ["CAT-OVERWRITE-01"],
   "cases": {
     "AGENT-NO-ACCEPTANCE-01": [
       {

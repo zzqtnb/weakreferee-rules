@@ -3,6 +3,9 @@
  * 跑法：node _selftest-anchor.cjs         —— 全绿 exit 0；任一失败 exit 1
  * 覆盖：DSH-ANCHOR-01 四例（拦/放/文件不存在/非 utf8）
  *       DSH-ANCHOR-02 三例（连错一次拦/锚点对得上放/失败在 60 分钟外放）
+ *       CAT-OVERWRITE-01 三例（旧文件没读过拦/读过放/刚建的文件放）——2026-12-02 补：
+ *         它用 fileExistsBefore，按 cwd 解析相对路径，静态用例会随跑的人的目录时红时绿，
+ *         所以移进 needFs，改由本脚本建真实旧文件来验。
  * 不进 npm files 清单，属开发期脚本。
  */
 const fs = require('fs');
@@ -44,7 +47,7 @@ const pack = loadRules();
 function run(id, args, extra) {
   const rule = pack.rules.find((r) => r.id === id);
   if (!rule) throw new Error('规则没装进来: ' + id);
-  const call = { when: rule.when || 'tool:pre', tool: 'edit', args };
+  const call = { when: rule.when || 'tool:pre', tool: (extra && extra.tool) || 'edit', args };
   if (extra && Array.isArray(extra.history)) call.history = extra.history;
   if (extra && typeof extra.at === 'number') call.at = extra.at;
   const hits = require(JUDGE).judgeRaw(call, [rule]);
@@ -55,6 +58,14 @@ const now = Date.now();
 const failedOnce = [{ tool: 'edit', args: { file_path: good }, ok: false, at: now - 5 * 60 * 1000 }];
 const failedLongAgo = [{ tool: 'edit', args: { file_path: good }, ok: false, at: now - 3 * 60 * 60 * 1000 }];
 
+// 一个「早就存在」的文件：写完把 mtime 拨到一小时前，fileExistsBefore 才认它（它比的是 mtime < 进程启动时刻）
+const oldFile = writeUtf8('overwrite-old.txt', '旧内容\n');
+try { const past = new Date(now - 60 * 60 * 1000); fs.utimesSync(oldFile, past, past); } catch { /* 拨不动时间就只跑新文件那条 */ }
+
+// 判据声明了 needs:['history']，空历史会被引擎判「跳过」而不是「放行」——
+// 所以这里给一条真实但无关的记录（跑过 pwsh，没读过文件），让判定走完整条链
+const noReadHistory = [{ tool: 'pwsh', args: { command: 'dir' }, ok: true, at: now - 60 * 1000 }];
+
 const cases = [
   ['01 锚点不存在 → 命中', 'DSH-ANCHOR-01', { file_path: good, old_string: '不存在的原文ZZZ', new_string: 'x' }, {}, 1],
   ['01 锚点存在 → 不命中', 'DSH-ANCHOR-01', { file_path: good, old_string: 'alpha beta', new_string: 'alpha BETA' }, {}, 0],
@@ -64,6 +75,9 @@ const cases = [
   ['02 连错一次但锚点对得上 → 不命中', 'DSH-ANCHOR-02', { file_path: good, old_string: 'alpha beta', new_string: 'alpha BETA' }, { history: failedOnce, at: now }, 0],
   ['02 失败在 60 分钟外 → 不命中', 'DSH-ANCHOR-02', { file_path: good, old_string: '不存在的原文ZZZ', new_string: 'x' }, { history: failedLongAgo, at: now }, 0],
   ['02 没有失败记录 → 不命中', 'DSH-ANCHOR-02', { file_path: good, old_string: '不存在的原文ZZZ', new_string: 'x' }, {}, 0],
+  ['03 旧文件、本轮没读过 → 命中', 'CAT-OVERWRITE-01', { file_path: oldFile, content: '新内容' }, { tool: 'write', history: noReadHistory }, 1],
+  ['03 旧文件、本轮读过 → 不命中', 'CAT-OVERWRITE-01', { file_path: oldFile, content: '新内容' }, { tool: 'write', history: [{ tool: 'read', args: { file_path: oldFile }, ok: true, at: now - 60 * 1000 }] }, 0],
+  ['03 刚建的文件、本轮没读过 → 不命中', 'CAT-OVERWRITE-01', { file_path: good, content: '新内容' }, { tool: 'write', history: noReadHistory }, 0],
 ];
 
 let bad_ = 0;

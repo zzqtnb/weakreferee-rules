@@ -7,7 +7,7 @@
   "license": "AGPL-3.0-only",
   "appliesTo": {},
   "loadOrder": 10,
-  "rules": 20,
+  "rules": 23,
   "ruleIds": [
     "CORE-HTTPS-01",
     "CORE-PARAMS-GEN",
@@ -18,7 +18,20 @@
     "CORE-PATH-LEAK-01",
     "CORE-OVERCLAIM-01",
     "AGENT-NO-ACCEPTANCE-01",
-    "DELIVER-PLACEHOLDER-01"
+    "DELIVER-PLACEHOLDER-01",
+    "CAT-CITE-01",
+    "CAT-CITE-02",
+    "CAT-NAMING-01",
+    "CAT-OVERWRITE-01",
+    "CORE-ARG-ENUM-01",
+    "CORE-ARG-NOT-OBJECT-01",
+    "CORE-ARG-ENUM-SET-01",
+    "CORE-TIMEOUT-RANGE-01",
+    "CORE-IEX-01",
+    "COUNT-TABLE-01",
+    "DELIVER-NO-READ-01",
+    "EDIT-NO-VERIFY-01",
+    "SEC-CRED-ECHO-01"
   ],
   "testedOn": {
     "host": "DSH 桌面版（Windows）",

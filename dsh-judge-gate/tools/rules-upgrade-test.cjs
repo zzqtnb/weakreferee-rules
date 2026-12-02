@@ -78,7 +78,7 @@ ok(!hitIds('pwsh', { command: 'reg export HKCU\\Software\\T D:\\x.reg; reg add H
 
 const delCmd = 'Remove-Item ' + 'D:\\olddir -Recurse -Force';
 ok(hitIds('pwsh', { command: delCmd }).includes('PREF-DEL-THEN-BACKUP-01'), '③④ 删目录没搬移 → 命中');
-const tmpCmd = 'Remove-Item ' + 'D:\\deepseek\\工作区\\ai_train\\_tmp\\x -Recurse -Force';
+const tmpCmd = 'Remove-Item ' + 'C:\\tmp\\_tmp\\x -Recurse -Force';
 ok(!hitIds('pwsh', { command: tmpCmd }).includes('PREF-DEL-THEN-BACKUP-01'), '③④ 删 _tmp 下内容 → 不命中（豁免生效）');
 
 // ── 交付占位符：present 那一刻真的去读文件 ──────────────────

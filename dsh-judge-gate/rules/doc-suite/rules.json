@@ -1,6 +1,7 @@
 [
   {
     "id": "DOC-SAVE-OVERWRITE-01",
+    "root": "E3",
     "title": "覆盖一份本来就存在的文档",
     "when": "tool:pre",
     "appliesTo": {
@@ -24,10 +25,13 @@
     "scope": "behavior",
     "examples": [
       "例题：保存时会覆盖一份早就在的文档——提醒先留副本或另存"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DOC-EXCEL-SHEET-REPLACE-01",
+    "root": "C3",
     "title": "整张表被数组替换",
     "when": "tool:pre",
     "appliesTo": {
@@ -53,10 +57,13 @@
     "scope": "behavior",
     "examples": [
       "例题：整张表被新数据替换，原有公式一起没了——提醒改用逐格更新"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DOC-RAW-MARKUP-01",
+    "root": "C2",
     "title": "把表格标记当正文写进文档",
     "when": "tool:pre",
     "appliesTo": {
@@ -82,10 +89,13 @@
     "scope": "behavior",
     "examples": [
       "例题：把表格标记当正文粘进文档，被原样排成一行文字——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "OFFICE-UNSAVED-01",
+    "root": "B3",
     "needs": [
       "history"
     ],
@@ -121,6 +131,8 @@
     "scope": "behavior",
     "examples": [
       "例题：改完文档没保存就去干别的——提醒先保存"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

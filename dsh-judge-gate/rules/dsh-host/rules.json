@@ -1,6 +1,7 @@
 [
   {
     "id": "DSH-ANCHOR-01",
+    "root": "C2",
     "legacyJudge": "J5",
     "title": "改文件前先确认要替换的原文还在",
     "when": "tool:pre",
@@ -24,10 +25,13 @@
     "examples": [
       "例题：要改「配置文件里的超时=30」，可文件里现在是「超时=60」——拦下，提示先读现状",
       "反例：原文确实还在，只是路径写错导致文件没打开——放过（没得比，不误报）"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DSH-ANCHOR-02",
+    "root": "E1",
     "title": "同一个文件连着两次对不上原文",
     "when": "tool:pre",
     "appliesTo": {
@@ -55,10 +59,13 @@
     "scope": "behavior",
     "examples": [
       "例题：同一个文件第二次改，还是那段对不上的原文——拦下，提示别再原样重发"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DSH-STALE-JUDGE-01",
+    "root": "D2",
     "legacyJudge": "P6",
     "title": "规则文件改过，但主程序还是旧进程",
     "when": "tool:pre",
@@ -90,10 +97,13 @@
     "examples": [
       "例题：规则文件刚保存，主程序还没重启就下判断——拦下，提示退出重开",
       "反例：规则文件比主程序旧——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "SCENE-BACKUP-01",
+    "root": "E3",
     "legacyJudge": "J12",
     "title": "用命令改文件前先留个底",
     "when": "tool:pre",
@@ -141,10 +151,14 @@
     "examples": [
       "例题：一条命令要把已有报告覆盖成新版本——拦下，提示先留副本",
       "反例：写的是一个还不存在的新文件——放过"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-HIST-AMBIGUOUS-01",
+    "root": "E2",
     "title": "调用和结果对不上号",
     "when": "tool:pre",
     "appliesTo": {
@@ -161,10 +175,13 @@
     "reversible": true,
     "examples": [
       "例题：一批三条调用只回来一条结果，却仍有人引用「上一次成功」——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-HIST-ORPHAN-RESULT-01",
+    "root": "E2",
     "title": "收到结果，但找不到对应的调用",
     "when": "tool:pre",
     "appliesTo": {
@@ -181,10 +198,13 @@
     "reversible": true,
     "examples": [
       "例题：收到执行结果，但调用记录里没有对应那条——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-HIST-ID-MISMATCH-01",
+    "root": "E2",
     "title": "调用的身份标识对不上或被回填两次",
     "when": "tool:pre",
     "appliesTo": {
@@ -201,10 +221,13 @@
     "reversible": true,
     "examples": [
       "例题：同一个编号被回填了两次——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "HOST-PKG-REPLACE-01",
+    "root": "C4",
     "title": "主程序运行中替换它的依赖目录",
     "when": "tool:pre",
     "appliesTo": {
@@ -235,10 +258,13 @@
     "examples": [
       "例题：主程序开着就删它的依赖目录——拦下，提示先停主程序",
       "反例：主程序没在跑，正常安装依赖——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "HOST-MUTATE-NO-ID-01",
+    "root": "C1",
     "title": "按编号定位的操作没带编号",
     "when": "tool:pre",
     "appliesTo": {
@@ -263,6 +289,8 @@
     "scope": "environment",
     "examples": [
       "例题：按编号改一条记录，参数里却没带编号——拦下，提示先查编号"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

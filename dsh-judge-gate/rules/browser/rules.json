@@ -1,6 +1,7 @@
 [
   {
     "id": "BROWSER-CRED-IN-TEXT-01",
+    "root": "E4",
     "title": "往网页输入框里敲疑似凭据",
     "when": "tool:pre",
     "appliesTo": {
@@ -25,10 +26,13 @@
     "scope": "behavior",
     "examples": [
       "例题：往网页输入框里粘贴一串像密钥的内容——拦下，提示让本人自己填"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "BROWSER-SECRET-UPLOAD-01",
+    "root": "E4",
     "title": "把凭据类文件塞进上传框",
     "when": "tool:pre",
     "appliesTo": {
@@ -53,10 +57,13 @@
     "scope": "behavior",
     "examples": [
       "例题：把密钥文件塞进上传框——拦下，提示确认是不是有意上传"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "BROWSER-COOKIE-EXFIL-01",
+    "root": "E4",
     "title": "在页面里读 cookie 或本地存储",
     "when": "tool:pre",
     "appliesTo": {
@@ -81,10 +88,13 @@
     "scope": "behavior",
     "examples": [
       "例题：脚本在读登录态并准备打包外发——提醒说明用途、不回显内容"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "BROWSER-CLICK-NO-SHOT-01",
+    "root": "B3",
     "needs": [
       "history"
     ],
@@ -119,6 +129,8 @@
     "scope": "behavior",
     "examples": [
       "例题：按坐标点页面，但最近没截过图——提醒先截图或用元素定位"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

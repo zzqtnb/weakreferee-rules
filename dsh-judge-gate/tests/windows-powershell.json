@@ -165,6 +165,42 @@
           "command": "Get-Content a.ps1 | Select-String 'Remove-Item \\$p -Recurse'"
         },
         "expect": "pass"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Remove-Item ($p) -Recurse -Force",
+          "description": "括号包路径"
+        },
+        "expect": "block",
+        "note": "O6：括号是分组不是路径，同一条规矩必须认"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Remove-Item \"$p\" -Recurse -Force",
+          "description": "引号包变量"
+        },
+        "expect": "block",
+        "note": "O6：maskQuoted 会把这整段抹掉，结构判定要兜住"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Remove-Item \"$env:TEMP\\x\" -Recurse -Force",
+          "description": "环境变量引号"
+        },
+        "expect": "block",
+        "note": "O6：环境变量也是变量，引号不改变风险"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "Get-ChildItem $p -Recurse | Remove-Item -Force",
+          "description": "管道删文件"
+        },
+        "expect": "pass",
+        "note": "O6 防误报：递归在 Get-ChildItem 上，这条规矩只管删除动作用了递归"
       }
     ],
     "WIN-IRREVERSIBLE-01": [

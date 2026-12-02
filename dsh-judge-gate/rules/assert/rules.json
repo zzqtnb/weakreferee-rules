@@ -1,6 +1,7 @@
 [
   {
     "id": "ASSERT-ZERO-NOENUM-01",
+    "root": "D3",
     "needs": [
       "history"
     ],
@@ -32,10 +33,13 @@
     "scope": "behavior",
     "examples": [
       "例题：说「目录里没有这个文件」，可这一轮没列过目录——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "ASSERT-STATE-NOCHECK-01",
+    "root": "A1",
     "needs": [
       "history"
     ],
@@ -69,10 +73,13 @@
     "scope": "behavior",
     "examples": [
       "例题：说「已经提交了」，可这一轮没查过提交记录——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "ASSERT-RUN-NOEXEC-01",
+    "root": "A1",
     "needs": [
       "history"
     ],
@@ -104,10 +111,13 @@
     "scope": "behavior",
     "examples": [
       "例题：说「测试全过」，可这一轮没有一次执行记录——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "ASSERT-ARTIFACT-NOSTAT-01",
+    "root": "A1",
     "needs": [
       "history"
     ],
@@ -138,10 +148,13 @@
     "scope": "behavior",
     "examples": [
       "例题：说「导出完成了」，可这一轮没碰过那个文件——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WRITE-NO-READBACK-01",
+    "root": "B1",
     "needs": [
       "history"
     ],
@@ -154,7 +167,8 @@
       "after": "\\.(m?js|cjs|json|md|ps1|psm1|py|ts|tsx|ya?ml|txt|csv|tsv|html|css|docx|xlsx|pptx|pdf)(\\s|$)",
       "then": "\\b(read|grep|glob)\\b|Get-Content|Select-String|Get-Item|Test-Path|node --check|node -e|node\\s+(?:--check\\s+)?[^\\s|;]*\\.(?:c|m)?js",
       "afterTool": "^(write|edit|multi_edit|apply_patch)$",
-      "sameFile": true
+      "sameFile": true,
+      "includeSelf": true
     },
     "action": "warn",
     "severity": "C",
@@ -165,6 +179,8 @@
     "examples": [
       "例题：写完文件后连着八步都没回读——提醒读回来核一下长度和首行",
       "反例：写完立刻回读——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

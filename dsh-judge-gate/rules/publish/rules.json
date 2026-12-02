@@ -1,6 +1,7 @@
 [
   {
     "id": "PUB-SECRET-IN-CMD-01",
+    "root": "E4",
     "title": "命令行里出现明文令牌",
     "when": "tool:pre",
     "appliesTo": {
@@ -25,10 +26,13 @@
     "scope": "behavior",
     "examples": [
       "例题：命令里直接写明文令牌——拦下，提示改成从环境变量取"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "PUB-HOSTPATH-IN-CONTENT-01",
+    "root": "E4",
     "title": "写出去的文件里带本机绝对路径",
     "when": "tool:pre",
     "appliesTo": {
@@ -59,6 +63,8 @@
     "scope": "environment",
     "examples": [
       "例题：要发布的正文里带着本机绝对路径——拦下，提示换占位符"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

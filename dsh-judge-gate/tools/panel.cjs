@@ -409,6 +409,10 @@ function tryJudge(tool, args) {
         action: h.action || 'warn',
         severity: h.severity || '',
         message: h.message || '',
+        // O10 结构化修法：命中时引擎会算出「哪个字段、应该是什么、实际是什么」，
+        // 原来这些只藏在 fix 散文里，面板照抄显示，人不用回头翻判据原文
+        fix: h.fix || '',
+        hint: h.hint || null,
       };
     }),
   };
@@ -1035,7 +1039,17 @@ function render(){
   secT.appendChild(secTh);
   const tbox = el('div','try');
   const trow = el('div','tryrow');
+  // 试跑不只服务 pwsh：写文件、改文件、搜索这些也常被拦，能换工具才看得出是哪条规矩在管事
+  const tsel = document.createElement('select');
+  tsel.id = 'tryTool';
+  [['pwsh','pwsh 命令'],['edit','edit 参数'],['write','write 参数'],['read','read 参数'],['grep','grep 参数'],['automation_create','automation_create 参数']].forEach((p) => {
+    const o = document.createElement('option');
+    o.value = p[0]; o.textContent = p[1];
+    tsel.appendChild(o);
+  });
   const tin = el('input');
+  tsel.onchange = () => { tin.placeholder = tsel.value === 'pwsh' ? '比如 Remove-Item $dir -Recurse -Force' : 'JSON 参数，比如 {"file_path":"D:/proj/README.md"}'; };
+  trow.appendChild(tsel);
   tin.id = 'tryIn';
   tin.placeholder = '比如 Remove-Item $dir -Recurse -Force';
   tin.onkeydown = (e) => { if(e.key === 'Enter') doTry(tin.value); };
@@ -1281,10 +1295,19 @@ async function doTry(text){
   if(!out) return;
   out.textContent = '';
   if(!String(text||'').trim()){ out.appendChild(el('div','verdict','先写一条命令，或者点上面那几个例子')); return; }
+  const sel = document.getElementById('tryTool');
+  const tool = (sel && sel.value) || 'pwsh';
+  let args;
+  if(tool === 'pwsh'){ args = {command:String(text)}; }
+  else {
+    try{ args = JSON.parse(String(text)); }
+    catch(e){ out.appendChild(el('div','verdict stop','换成别的工具时，内容要写成 JSON 参数，比如 {"file_path":"D:/x.txt"}。现在这段不是合法 JSON：' + e.message)); return; }
+    if(!args || typeof args !== 'object' || Array.isArray(args)){ out.appendChild(el('div','verdict stop','JSON 最外层要是一个对象，形如 {"键":值}')); return; }
+  }
   const wait = el('div','verdict','判着呢…');
   out.appendChild(wait);
   try{
-    const r = await fetch('/api/try', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({tool:'pwsh', args:{command:String(text)}})});
+    const r = await fetch('/api/try', {method:'POST', headers:{'content-type':'application/json'}, body: JSON.stringify({tool:tool, args:args})});
     const d = await r.json();
     out.textContent = '';
     if(!d.ok){ out.appendChild(el('div','verdict stop','判失败：' + (d.error||''))); return; }
@@ -1303,6 +1326,15 @@ async function doTry(text){
       if(h.title) v.appendChild(document.createTextNode('　' + h.title + '　'));
       v.appendChild(el('span','rid', h.id));
       if(h.message) v.appendChild(el('span','why', h.message));
+      // 哪个字段、应该是什么、你给的是什么——这三段是引擎当场算的，不是抄判据说明
+      if(h.hint && (h.hint.field || h.hint.expected)){
+        const parts = [];
+        if(h.hint.field) parts.push('字段 ' + h.hint.field);
+        if(h.hint.expected) parts.push('应该是 ' + h.hint.expected);
+        if(h.hint.actual !== undefined && h.hint.actual !== null && String(h.hint.actual) !== '') parts.push('你给的是 ' + String(h.hint.actual));
+        v.appendChild(el('span','why', '　' + parts.join('　')));
+      }
+      if(h.fix) v.appendChild(el('span','why', '　怎么改：' + h.fix));
       out.appendChild(v);
     }
   }catch(e){ out.textContent = ''; out.appendChild(el('div','verdict stop','请求失败：' + e.message)); }

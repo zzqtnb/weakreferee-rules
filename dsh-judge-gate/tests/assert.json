@@ -355,6 +355,40 @@
         "at": 1795000000000,
         "expect": "pass",
         "note": "跑刚写的脚本本身就算回读（2026-11-28 加；历史里有这次运行，不是当前调用）"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "D:\\演示\\工作区\\报告.md"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999760000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "pass",
+        "note": "includeSelf：这一条自己就是回读同一文件，不该被自己拦（2026-12-02 加）"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "D:\\演示\\工作区\\别处.md"
+        },
+        "history": [
+          {
+            "tool": "write",
+            "target": "D:\\演示\\工作区\\报告.md",
+            "ok": true,
+            "at": 1794999760000
+          }
+        ],
+        "at": 1795000000000,
+        "expect": "block",
+        "note": "对照组：回读的是另一个文件，仍拦（sameFile 仍生效）"
       }
     ]
   },

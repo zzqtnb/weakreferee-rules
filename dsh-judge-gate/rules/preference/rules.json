@@ -1,6 +1,7 @@
 [
   {
     "id": "PREF-BRIEF-01",
+    "root": "T1",
     "title": "示例：默认短，只给结论与操作",
     "when": "tool:pre",
     "appliesTo": {},
@@ -21,10 +22,14 @@
     "scope": "preference",
     "examples": [
       "例题：交付说明写成三大段铺垫——提醒改成结论在前、操作在后"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02",
+    "disabled": true
   },
   {
     "id": "PREF-PATH-LINK-01",
+    "root": "T1",
     "title": "示例：提到文件必须给可点链接",
     "when": "tool:pre",
     "appliesTo": {},
@@ -45,10 +50,14 @@
     "scope": "preference",
     "examples": [
       "例题：正文提到文件却只写名字——提醒补上能点开的路径"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02",
+    "disabled": true
   },
   {
     "id": "PREF-NO-ENCOURAGE-01",
+    "root": "D4",
     "title": "示例：不要捧场话",
     "when": "tool:pre",
     "appliesTo": {},
@@ -69,6 +78,9 @@
     "scope": "preference",
     "examples": [
       "例题：开头写「好问题！」——提醒直接给答案"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02",
+    "disabled": true
   }
 ]

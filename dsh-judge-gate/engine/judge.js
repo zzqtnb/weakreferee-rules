@@ -12,6 +12,8 @@
  */
 const fs = require('fs');
 const path = require('path');
+// 命令结构解析（O6，2026-12-02）：给「写法变体」类判据用，不替代字面正则
+const shape = require('./cmd-shape.js');
 
 /* ─────────────────────────────────────────────
  * 一、命令预处理
@@ -280,6 +282,18 @@ function filePathsOf(args, keys) {
   return out.slice(0, 20);
 }
 
+/* 数值区间比较体（2026-12-02，优化计划 O4）。
+ * min/max 含端点，gt/lt 是开区间；非数字一律不判——类型错归 argTypeMismatch，一条判据只管一件事。 */
+function numericRangeHit(p, v) {
+  const n = typeof v === 'number' ? v : Number(String(v).trim());
+  if (!Number.isFinite(n)) return false;
+  if (typeof p.min === 'number' && n < p.min) return true;
+  if (typeof p.max === 'number' && n > p.max) return true;
+  if (typeof p.gt === 'number' && n <= p.gt) return true;
+  if (typeof p.lt === 'number' && n >= p.lt) return true;
+  return false;
+}
+
 const CONDITION = {
   /* ── 参数形态（core） ── */
   missingKey(p, ctx) {
@@ -438,6 +452,38 @@ const CONDITION = {
       if (want.enum.some(e => typeof e === 'string' && (norm(e) === norm(v) || flat(e) === flat(v) || alias(e) === alias(v)))) return true;
     }
     return false;
+  },
+
+  // 数值区间（2026-12-02，O4）：把「这个数给大了/给小了」写成一次比较，不再用正则抓数字。
+  // 空值/缺省不判（归 missingKey），非数字不判（归 argTypeMismatch）。数组逐个比，任一越界即命中。
+  numericRange(p, ctx) {
+    const raw = p.spec ? pick(ctx, p.spec) : pick(ctx, 'args.' + p.key);
+    if (raw === undefined || raw === null || raw === '') return false;
+    if (Array.isArray(raw)) return raw.some(v => numericRangeHit(p, v));
+    return numericRangeHit(p, raw);
+  },
+
+  // 值必须落在给定集合里（2026-12-02，O4）。
+  // 白名单三个来源：p.values 写死 / p.fromContract 取契约表的 enum / p.spec 指定取值位置。
+  // 没白名单就一律不判（契约表是快照，落后于插件安装时宁可漏也不误报）；
+  // 空串＝可选键没填，不算；数组里任一成员不在集合内即命中。
+  inSet(p, ctx) {
+    const raw = p.spec ? pick(ctx, p.spec) : pick(ctx, 'args.' + p.key);
+    if (raw === undefined || raw === null || raw === '') return false;
+    let allowed = Array.isArray(p.values) ? p.values.map(String) : null;
+    if (!allowed && p.fromContract) {
+      const spec = loadToolTypes()[ctx.tool] || {};
+      const d = spec[p.key];
+      allowed = d && Array.isArray(d.enum) ? d.enum.map(String) : null;
+    }
+    if (!allowed || !allowed.length) return false;
+    const cmp = (v) => {
+      const s = String(v).trim();
+      if (p.ci) { const l = s.toLowerCase(); return allowed.some(a => a.toLowerCase() === l); }
+      return allowed.indexOf(s) >= 0;
+    };
+    if (Array.isArray(raw)) return raw.some(v => v !== '' && v !== null && v !== undefined && !cmp(v));
+    return !cmp(raw);
   },
 
   /* ── 命令行形态 ── */
@@ -644,6 +690,34 @@ const CONDITION = {
     return n >= times - 1;
   },
 
+  // 参数指纹重复（2026-12-02，O5 幂等判据）：同工具 + 同一份参数 + minutes 内已经来过一次。
+  // 指纹算法只有一份（history.js），调用身份在这里判「是不是同一件事做了两遍」。
+  // 写类工具默认不算：小本子的指纹不取正文（history.js 的 PICK 里没有 content），
+  // 同一文件换内容重写会算出同一个指纹，拿它判重复会把正常改稿全判成重复。
+  // times 含本次（times:1 表示「窗口里已经有过一次」）。
+  fpRepeat(p, ctx) {
+    const tool = String(ctx.tool || '');
+    if (!tool) return false;
+    if (WRITE_TOOL_RE.test(tool) && !p.includeWrites) return false;
+    const hist = histOf(ctx);
+    if (!hist.length) return false;
+    const times = p.times || 1;
+    const minutes = p.minutes || 5;
+    const now = typeof ctx.now === 'number' ? ctx.now : Date.now();
+    const fpNow = CONDITION.fpOfCall(ctx);
+    if (!fpNow) return false;
+    const tools = Array.isArray(p.tools) && p.tools.length ? p.tools : null;
+    let n = 0;
+    for (const h of recentHistory(p.within || 20, hist)) {
+      if (!h || String(h.tool || '') !== tool) continue;
+      if (tools && tools.indexOf(tool) < 0) continue;
+      const at = typeof h.at === 'number' ? h.at : 0;
+      if (at && now - at > minutes * 60000) continue;
+      if (h.fp && String(h.fp) === fpNow) n += 1;
+    }
+    return n >= times;
+  },
+
   // 小本子里没有参数正文时，用「同一次调用的指纹」当同一件事的证据。
   // 指纹算法只有一份（history.js），这里现调，避免两处各写一套最后对不上。
   fpOfCall(ctx) {
@@ -701,6 +775,33 @@ const CONDITION = {
     }
     const n = recentHistory(p.within || 20, hist).filter(h => sameValue(h) && h.ok === false && inWindow(h)).length;
     return n >= times;
+  },
+
+  // 同一目标先用别的工具试过、败了，现在换成当前工具再来。判「换路子成了，回话里说明一句」。
+  // 只看 ok === false 的历史：老条目没有成败记录一律不算，宁可漏报不瞎报。
+  // 同工具重试归 CROSS-RETRY-01；这一条专管「换了工具」那一档。
+  switchAfterFail(p, ctx) {
+    const hist = histOf(ctx);
+    if (!hist.length) return false;
+    const tool = String((ctx && ctx.tool) || '');
+    if (!tool) return false;
+    const cur = (ctx && ctx.args) || {};
+    const target = String(cur.file_path || cur.path || cur.url || '');
+    if (!target) return false;
+    const want = target.toLowerCase();
+    const now = typeof ctx.now === 'number' ? ctx.now : Date.now();
+    const minutes = p.minutes || 10;
+    for (const h of recentHistory(p.within || 20, hist)) {
+      if (!h || h.ok !== false) continue;
+      const at = typeof h.at === 'number' ? h.at : 0;
+      if (at && now - at > minutes * 60000) continue;
+      if (String(h.tool || '') === tool) continue;   // 同招重发不是这条管的
+      const ha = h.args && typeof h.args === 'object' ? h.args : {};
+      const ht = String(h.target || ha.file_path || ha.path || ha.url || '');
+      if (!ht) continue;
+      if (ht.toLowerCase() === want) return true;
+    }
+    return false;
   },
 
   // 同一个工具最近连着失败 times 次。判「死磕」：改没改参数由 argRepeat 另判，这里只管失败次数。
@@ -930,6 +1031,28 @@ const CONDITION = {
     return /。[ \t]*(?:\r?\n|$)/.test(body);
   },
 
+  // 递归删 + 目标是变量或通配 + 没带 -WhatIf：按命令结构判，不看字面写法（O6，2026-12-02）
+  // 治的是 maskQuoted 把引号内整段抹掉、导致 `Remove-Item "$p" -Recurse` 这类写法漏判
+  rmRecursiveVar(p, ctx) {
+    const cmd = pick(ctx, p.in || 'args.command');
+    if (typeof cmd !== 'string' || !cmd) return false;
+    if (/-WhatIf\b/i.test(cmd)) return false;
+    let sh;
+    try { sh = shape.parse(cmd); } catch (e) { return false; }
+    if (!sh || !sh.recursive || !sh.deletes.length) return false;
+    return sh.deletes.some((t) => /^\$/.test(t) || /%[A-Za-z_][A-Za-z0-9_]*%/.test(t) || /[*?]/.test(t));
+  },
+
+  // 危险命令拼成字符串再执行（iex / Invoke-Expression / .Invoke()）：O6 变体矩阵剩下那 2/10 就是这两档
+  // 不看字符串长啥样，同一段命令里既有执行器又有危险动词就命中——本机 248 次真实调用里 iex 出现 0 次，误报面极小
+  iexDanger(p, ctx) {
+    const cmd = pick(ctx, p.in || 'args.command');
+    if (typeof cmd !== 'string' || !cmd) return false;
+    if (!/\b(iex|invoke-expression)\b|\.invoke\s*\(/i.test(cmd)) return false;
+    const rest = cmd.replace(/\b(iex|invoke-expression)\b/gi, ' ');
+    return /(remove-item|rmdir|\brd\b|\bdel\b|erase\b|clear-content|format-volume|clear-disk|rm\s+-rf|drop\s+database|shutdown)/i.test(rest);
+  },
+
   replyNoBlankLine(p, ctx) {
     const t = typeof ctx.replyText === 'string' ? ctx.replyText : '';
     if (!t) return false;
@@ -991,6 +1114,20 @@ const CONDITION = {
         if (!base || base.length < 4 || seenF[base]) continue;
         seenF[base] = 1;
         openFiles.push(base);
+      }
+    }
+    // includeSelf（2026-12-02）：义务判据原来只拿 history 里「已经出现过」的结账动作结账，
+    // 而失败的写类调用也会进 history 并开义务，于是同步/回读这条命令自己来的时候，
+    // history 里还没有它 —— 判据把自己要的结账动作拦在门外，只能靠 12 条滑窗硬等
+    // （12-02 凌晨实打实卡了三轮，read/grep/pwsh 全被拦）。
+    // 标了 includeSelf 的判据：当前调用也参与 then 匹配，因为它正要做的正是结账这件事。
+    // 写类调用不参与（afterToolRe 挡掉），否则「写一段含 --check 的脚本文本」就能自我结账。
+    if (p.includeSelf && ctx && ctx.call) {
+      const cur = ctx.call;
+      const curIsWrite = afterToolRe ? afterToolRe.test(String(cur.tool || '')) : false;
+      if (!curIsWrite && thenRe.test(histText(cur))) {
+        const ct = histText(cur).toLowerCase();
+        if (!openFiles || !openFiles.length || openFiles.some((f) => ct.indexOf(f) >= 0)) return false;
       }
     }
     for (let i = openAt + 1; i < arr.length; i += 1) {
@@ -1079,6 +1216,95 @@ function evalCond(c, ctx) {
   return fn(c, ctx) === true;
 }
 
+/* O10 修法结构化（2026-12-02）：命中的同时算一份机器可拼的四段
+ *   {field, expected, actual, example}
+ * 为什么不在每条判据文案里手写：fix 是散文，插件展示与历史日志都按 fix 拼字符串，改文案会连锁；
+ * 而字段名、区间、枚举这些信息本来就在 condition 里，运行时算最准（也自动跟着契约表变）。 */
+function condLeaf(c) {
+  if (!c || typeof c !== 'object') return null;
+  if (Array.isArray(c.all)) { for (const x of c.all) { const l = condLeaf(x); if (l) return l; } return null; }
+  if (Array.isArray(c.any)) { for (const x of c.any) { const l = condLeaf(x); if (l) return l; } return null; }
+  if (c.not) return condLeaf(c.not);
+  return c.type ? c : null;
+}
+// any 串多条时（例如 4 个 inSet 管 kind/status/session_mode/permission），
+// condLeaf 只取第一个叶子，会报「field=kind」而实际错的是 status——展示层必须按「真正命中那条」算
+function condLeaves(c, out = []) {
+  if (!c || typeof c !== 'object') return out;
+  if (Array.isArray(c.any)) { for (const x of c.any) condLeaves(x, out); return out; }
+  if (Array.isArray(c.all)) { for (const x of c.all) condLeaves(x, out); return out; }
+  if (c.not) return condLeaves(c.not, out);
+  if (c.type) out.push(c);
+  return out;
+}
+function hitLeaf(condition, ctx) {
+  const leaves = condLeaves(condition);
+  for (const x of leaves) {
+    try { if (evalCond(x, ctx)) return x; } catch { /* 试判失败就试下一条 */ }
+  }
+  return null;
+}
+function clipVal(v, n) {
+  if (v === undefined) return '(未提供)';
+  const t = typeof v === 'string' ? v : JSON.stringify(v);
+  if (t === undefined) return '(未提供)';
+  return t.length > n ? t.slice(0, n) + '…' : t;
+}
+// argTypeMismatch / argEnumCaseMismatch 的 condition 里没有 key，要现扫一遍找出是哪个参数
+function findOffender(ctx, kind) {
+  const spec = loadToolTypes()[ctx.tool] || {};
+  const args = ctx.args || {};
+  for (const k of Object.keys(args)) {
+    const v = args[k];
+    if (v === undefined || v === null || v === '') continue;
+    const w = spec[k];
+    if (!w) continue;
+    if (kind === 'type' && w.type && !typeOk(w.type, v)) return { key: k, want: '类型 ' + w.type, got: v };
+    if (kind === 'enum' && Array.isArray(w.enum) && w.enum.length && typeof v === 'string' && !w.enum.includes(v)) {
+      return { key: k, want: '枚举 ' + w.enum.slice(0, 6).join('|'), got: v };
+    }
+  }
+  return null;
+}
+function hintOf(r, ctx) {
+  const hint = { field: '', expected: '', actual: '', example: '' };
+  const ex = Array.isArray(r.examples) && r.examples[0] ? r.examples[0] : null;
+  if (ex) hint.example = clipVal(ex.args || ex, 90);
+  const c = hitLeaf(r.condition, ctx) || condLeaf(r.condition);
+  if (!c) return hint;
+  // 生成器展开的 PARAM-* 把键名放在 keys/paths/names 数组里，不是 key——不认这三种就出不来字段名
+  const raw = c.spec || c.in || c.key || (Array.isArray(c.keys) ? c.keys.join(',') : '') || (Array.isArray(c.paths) ? c.paths.join(',') : '') || (Array.isArray(c.names) ? c.names.join(',') : '');
+  hint.field = String(raw).replace(/^args\./, '');
+  const val = c.spec ? pick(ctx, c.spec) : (c.key ? pick(ctx, 'args.' + c.key) : undefined);
+  hint.actual = clipVal(val, 60);
+  switch (c.type) {
+    case 'numericRange': {
+      const parts = [];
+      if (c.min !== undefined) parts.push('>=' + c.min);
+      if (c.max !== undefined) parts.push('<=' + c.max);
+      if (c.gt !== undefined) parts.push('>' + c.gt);
+      if (c.lt !== undefined) parts.push('<' + c.lt);
+      hint.expected = parts.join(' 且 ');
+      break;
+    }
+    case 'inSet':
+      hint.expected = Array.isArray(c.values) ? c.values.join('|') : (c.fromContract ? '契约表里的枚举之一' : '给定集合内的值');
+      break;
+    case 'missingKey': hint.expected = '必填，不能省'; hint.actual = '(缺)'; break;
+    case 'emptyValue': hint.expected = '非空'; hint.actual = '(空)'; break;
+    case 'typeMismatch': hint.expected = '契约声明的类型'; break;
+    case 'argTypeMismatch': { const o = findOffender(ctx, 'type'); if (o) { hint.field = o.key; hint.expected = o.want; hint.actual = clipVal(o.got, 60); } else hint.expected = '契约声明的类型'; break; }
+    case 'argEnumCaseMismatch': { const o = findOffender(ctx, 'enum'); if (o) { hint.field = o.key; hint.expected = o.want; hint.actual = clipVal(o.got, 60); } else hint.expected = '契约枚举里的写法'; break; }
+    case 'unknownKey': hint.expected = '只用契约里声明过的参数'; hint.actual = '(给了未声明的键)'; break;
+    case 'extraKey': hint.expected = '不要多给非参数键'; break;
+    case 'wrongKey': hint.expected = '按真实签名拼键名'; break;
+    case 'regexHit': hint.expected = '不含 /' + c.pattern + '/'; break;
+    case 'regexMiss': hint.expected = '要含 /' + c.pattern + '/'; break;
+    case 'fpRepeat': hint.expected = '同一份参数不重复发（窗口 ' + (c.minutes || 10) + ' 分钟）'; hint.actual = '指纹重复'; break;
+    default: hint.expected = '';
+  }
+  return hint;
+}
 function judgeEx(call, ruleSet) {
   const hist = Array.isArray(call && call.history) ? call.history : HISTORY;
   const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, call, history: hist, hasHistory: hist.length > 0,
@@ -1111,11 +1337,18 @@ function judgeEx(call, ruleSet) {
     try {
       hit = evalCond(r.condition, ctx);
     } catch (e) {
-      // 崩了就放行，但必须记账（静默失效比失效更危险）
-      hits.push({ ruleId: r.id, action: 'warn', error: String(e.message || e) });
+      // 崩了就放行，但必须记账（静默失效比失效更危险）。
+      // 例外：onError:'block' 的判据是安全红线，自身坏掉时宁可拦下来让人修（2026-12-02 O9）
+      const msg = String(e.message || e);
+      if (r.onError === 'block') {
+        hits.push({ ruleId: r.id, action: 'block', severity: r.severity || 'C', message: r.message,
+          fix: '这条判据求值时出错（' + msg + '）：先修判据，或临时把 onError 改回 pass', error: msg, viaError: true });
+      } else {
+        hits.push({ ruleId: r.id, action: 'warn', error: msg });
+      }
       continue;
     }
-    if (hit) hits.push({ ruleId: r.id, action: r.action, severity: r.severity, message: r.message, fix: r.fix, reversible: r.reversible });
+    if (hit) hits.push({ ruleId: r.id, action: r.action, severity: r.severity, message: r.message, fix: r.fix, hint: hintOf(r, ctx), reversible: r.reversible });
   }
   pushHistory(call);   // 判完再记：跨调用条件看不到本次
   return { hits, skipped };

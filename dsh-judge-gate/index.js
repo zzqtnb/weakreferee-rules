@@ -38,6 +38,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
+import { appendHits } from './engine/hitlog.js';
 
 export const name = 'judge-gate';
 
@@ -49,6 +50,51 @@ export const inject = ['tools'];
 // ── 包内零件位置：一切相对本文件，不认任何本机绝对路径 ─────────────────
 const SELF_PATH = fileURLToPath(import.meta.url);
 const SELF_DIR = dirname(SELF_PATH);
+
+// O15b（2026-12-02）：常驻判据「同一会话只提一次」。
+// 依据是再犯率实测：四条常驻判据占全部命中的六成以上、97.7% 是同一会话里反复提同一句，
+// 人早知道的事再说一遍只是占屏幕。名单在 data/once-rules.json（文件不存在＝功能关闭），
+// 拦下档永不折叠；折叠只是不再重复说，账本照记、统计照样数得到。
+let onceCache = { mtime: 0, ids: new Set() };
+function foldOnce(top, idOf, call) {
+  const file = join(SELF_DIR, 'data', 'once-rules.json');
+  let st;
+  try { st = statSync(file); } catch { return []; }
+  if (st.mtimeMs !== onceCache.mtime) {
+    try {
+      const cfg = JSON.parse(readFileSync(file, 'utf8'));
+      onceCache = { mtime: st.mtimeMs, ids: new Set(cfg.rules || []) };
+    } catch { return []; }
+  }
+  if (!onceCache.ids.size) return [];
+  // 会话键自己算，不借 apply 里的 sessionOf/sidOf——那俩是 apply 内部的局部函数，
+  // 模块级的 foldOnce 引用它们就直接 ReferenceError（2026-12-02 实测：折叠整段静默失效、
+  // warn-seen.json 一直不生成，就是这一句在抛）。825 行传进来的 session 已经是字符串。
+  const rawSession = call && call.session;
+  const key = (typeof rawSession === 'string' && rawSession)
+    || (rawSession && (rawSession.id || rawSession.sessionId || rawSession.sid))
+    || ('d' + new Date().toISOString().slice(0, 10));
+  const seenFile = join(SELF_DIR, 'data', 'warn-seen.json');
+  let seen = {};
+  try { seen = JSON.parse(readFileSync(seenFile, 'utf8')) || {}; } catch { seen = {}; }
+  const folded = [];
+  let dirty = false;
+  for (const h of top) {
+    const id = idOf(h);
+    if (h.action === 'block' || !onceCache.ids.has(id)) continue;
+    const k = key + '|' + id;
+    if (seen[k]) { folded.push(id); continue; }
+    seen[k] = 1;
+    dirty = true;
+  }
+  if (dirty) {
+    try {
+      mkdirSync(dirname(seenFile), { recursive: true });
+      writeFileSync(seenFile, JSON.stringify(seen), 'utf8');
+    } catch { /* 记不住就退化成每条都提示，不算错 */ }
+  }
+  return folded;
+}
 const LIB_DIR = join(SELF_DIR, 'lib');          // paramcheck.js + 三份契约表
 const ENGINE_DIR = join(SELF_DIR, 'engine');    // 规则包版引擎（旁路用）
 const RULE_DIRS = [                             // 三包规则：core / windows-powershell / dsh-host
@@ -661,9 +707,37 @@ export function apply(ctx, config) {
           const r = ruleOf(h);
           return { id: idOf(h), message: h.message || (r && r.message) || '' };
         });
+        // O17（2026-12-02）：命中落一行带版本的日志，用来回答「这一版判据拦的」。
+        // 不动账本六列——那六列有五处解析者按列位取字段，加列会集体错位。
+        try {
+          const at = new Date().toISOString();
+          appendHits(join(SELF_DIR, 'data', 'rule-hit-log.jsonl'), top.map((h) => {
+            const r = ruleOf(h);
+            return { at, tool: String((call && call.tool) || ''), ruleId: idOf(h), version: (r && r.version) || 0, since: (r && r.since) || '', action: h.action || '' };
+          }));
+        } catch { /* 记不进就算了：记账坏了不能让判定跟着坏 */ }
+        // O15b：常驻判据同会话重复提示折叠（名单见 data/once-rules.json，文件不在＝不折叠）
+        let act = (v && v.action) || 'pass';
+        let msg = msgs[0] || '';
+        let fx = fixes[0] || '';
+        let oth = others;
+        try {
+          const foldedIds = foldOnce(top, idOf, call);
+          if (foldedIds.length) {
+            const kept = top.map((h, i) => (foldedIds.includes(idOf(h)) ? -1 : i)).filter((i) => i >= 0);
+            if (!kept.length) {
+              act = 'pass';
+              msg = '[J3] 已折叠 ' + foldedIds.length + ' 条重复提示：' + foldedIds.join('、') + '（本会话已提过，账本照记）';
+              fx = '';
+            } else {
+              msg = msgs[kept[0]] || msg;
+              fx = fixes[kept[0]] || fx;
+              oth = others.concat(foldedIds.map((id) => ({ id, message: '（本会话已提过，折叠）' })));
+            }
+          }
+        } catch { /* 折叠坏了就当没折叠，判定不受影响 */ }
         return {
-          action: (v && v.action) || 'pass', ids,
-          message: msgs[0] || '', fix: fixes[0] || '', others,
+          action: act, ids, message: msg, fix: fx, others: oth,
           skipped: skipped.map((x) => x.ruleId + '（' + (x.reason || '没有可用的调用历史') + '）'),
         };
       };

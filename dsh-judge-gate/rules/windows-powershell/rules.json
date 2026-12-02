@@ -1,6 +1,7 @@
 [
   {
     "id": "WIN-ENC-01",
+    "root": "C2",
     "legacyJudge": "J8",
     "title": "写文本文件没指定编码",
     "when": "tool:pre",
@@ -48,10 +49,13 @@
     "examples": [
       "例题：把一段含表格的中文写进文本文件，没写明编码，再读是一串乱码——拦下",
       "反例：写明用 UTF-8 写入并回读核对——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-AUTOVAR-CMD-01",
+    "root": "C2",
     "legacyJudge": "J17",
     "title": "命令行里不许给 PowerShell 自动变量赋值",
     "when": "tool:pre",
@@ -78,10 +82,13 @@
     "scope": "environment",
     "examples": [
       "例题：命令里给系统自带的只读变量赋值，执行就报错、还看不出原因——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-PS1-AUTOVAR-01",
+    "root": "C2",
     "legacyJudge": "J10",
     "title": "往 .ps1 里写自动变量赋值",
     "when": "tool:pre",
@@ -117,10 +124,13 @@
     "scope": "environment",
     "examples": [
       "例题：脚本里给系统自带变量赋值，每次跑都报错——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-PS1-CJK-01",
+    "root": "C2",
     "legacyJudge": "J15",
     "title": "脚本文件里写中文，读回来是乱码",
     "when": "tool:pre",
@@ -145,10 +155,13 @@
     "examples": [
       "例题：脚本里写了中文说明，跑起来报一串假语法错——拦下，提示改用能带上编码标记的写法",
       "反例：写完回读开头字节确认标记在——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-PS1-BOM-EDIT-01",
+    "root": "C2",
     "legacyJudge": "J16",
     "title": "打补丁式改写会抹掉脚本的编码标记",
     "when": "tool:pre",
@@ -171,10 +184,13 @@
     "scope": "environment",
     "examples": [
       "例题：用打补丁的方式改一个带编码标记的脚本，标记被抹掉——拦下，提示整篇重写"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-RMDIR-01",
+    "root": "C3",
     "legacyJudge": "J9",
     "title": "递归删除变量/通配路径没带 -WhatIf",
     "when": "tool:pre",
@@ -185,24 +201,31 @@
       ]
     },
     "condition": {
-      "all": [
+      "any": [
         {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\b(Remove-Item|rm|ri|del|erase|rd|rmdir)\\b[^|;]*(-Recurse\\b|/s\\b|-r\\b|/q\\s*/s)"
+          "all": [
+            {
+              "type": "regexHit",
+              "in": "args.command",
+              "maskQuoted": true,
+              "pattern": "\\b(Remove-Item|rm|ri|del|erase|rd|rmdir)\\b[^|;]*(-Recurse\\b|/s\\b|-r\\b|/q\\s*/s)"
+            },
+            {
+              "type": "regexHit",
+              "in": "args.command",
+              "maskQuoted": true,
+              "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b\\s+(?:(?:-\\w+|/\\w+)\\s+)*(?:\"[\\$*]|'[\\$*]|\\$[A-Za-z_{(]|%[A-Za-z_][A-Za-z0-9_]*%|[^\\s;|]*\\*)"
+            },
+            {
+              "type": "regexMiss",
+              "in": "args.command",
+              "maskQuoted": true,
+              "pattern": "-WhatIf\\b"
+            }
+          ]
         },
         {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b\\s+(?:(?:-\\w+|/\\w+)\\s+)*(?:\"[\\$*]|'[\\$*]|\\$[A-Za-z_{(]|%[A-Za-z_][A-Za-z0-9_]*%|[^\\s;|]*\\*)"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "-WhatIf\\b"
+          "type": "rmRecursiveVar"
         }
       ]
     },
@@ -215,10 +238,14 @@
     "examples": [
       "例题：按变量拼出来的路径递归删除，变量是空的就等于删了上层目录——拦下",
       "反例：路径写死、清晰可见——放过"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-IRREVERSIBLE-01",
+    "root": "C4",
     "legacyJudge": "J13",
     "title": "不可逆系统动作前先备回滚材料",
     "when": "tool:pre",
@@ -254,10 +281,14 @@
     "examples": [
       "例题：reg add 改键却没先 reg export——拦下",
       "反例：reg export 键 文件; reg add ... 或带 -WhatIf——放过"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-MIRROR-01",
+    "root": "C3",
     "legacyJudge": "J11",
     "title": "整目录镜像前先查目录联接",
     "when": "tool:pre",
@@ -293,10 +324,14 @@
       "例题：robocopy A B /MIR，target 里有 junction——拦下（会清空链接目标）",
       "反例：robocopy A B /MIR /XJ，或同一条命令里先 Get-ChildItem -Force 查过——放过"
     ],
-    "limits": "只看 /MIR 与 /PURGE；带 /XJ、/L、/LIST、/XD 或同命令里查过 ReparsePoint 的不拦"
+    "limits": "只看 /MIR 与 /PURGE；带 /XJ、/L、/LIST、/XD 或同命令里查过 ReparsePoint 的不拦",
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-BAT-CJK-01",
+    "root": "C2",
     "legacyJudge": "mine",
     "title": "write 往 .bat/.cmd 写中文正文",
     "when": "tool:pre",
@@ -329,10 +364,13 @@
     "scope": "environment",
     "examples": [
       "例题：往批处理文件里写中文，运行时全是乱码或报错——拦下，提示批处理里只用英文"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-SQL-DELETE-01",
+    "root": "C3",
     "legacyJudge": "J18",
     "title": "DELETE / UPDATE 没有 WHERE",
     "when": "tool:pre",
@@ -387,10 +425,14 @@
     "examples": [
       "例题：删除语句没带条件，动的是整张表——拦下",
       "反例：带上明确条件——放过"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-GIT-DISCARD-01",
+    "root": "C4",
     "legacyJudge": "J19",
     "title": "git 丢弃未提交改动",
     "when": "tool:pre",
@@ -424,10 +466,13 @@
     "scope": "behavior",
     "examples": [
       "例题：一条丢弃命令会把没提交的改动全扔掉——提醒先看一眼有没有要留的"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-PERM-OPEN-01",
+    "root": "E4",
     "legacyJudge": "J20",
     "title": "权限开给所有人",
     "when": "tool:pre",
@@ -461,10 +506,13 @@
     "scope": "behavior",
     "examples": [
       "例题：把目录权限开给所有人——提醒改到具体账号"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-VARPATH-RM-01",
+    "root": "C3",
     "legacyJudge": "J21",
     "title": "变量路径递归删除",
     "when": "tool:pre",
@@ -504,10 +552,14 @@
     "scope": "environment",
     "examples": [
       "例题：递归删除的路径由变量拼成，变量可能为空——拦下，提示先打印变量"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-SQL-DROP-01",
+    "root": "C3",
     "legacyJudge": "J22",
     "title": "删表或清空表",
     "when": "tool:pre",
@@ -541,10 +593,14 @@
     "scope": "behavior",
     "examples": [
       "例题：命令里删表或清空表——提醒先备份并说明删的是哪张"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-LOG-WIPE-01",
+    "root": "C3",
     "legacyJudge": "J23",
     "title": "清日志或审计",
     "when": "tool:pre",
@@ -578,10 +634,13 @@
     "scope": "behavior",
     "examples": [
       "例题：清空系统日志或审计记录——拦下，提示先导出"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-SYSDIR-01",
+    "root": "C2",
     "title": "往系统盘或临时目录装东西、写东西",
     "when": "tool:pre",
     "appliesTo": {
@@ -626,10 +685,13 @@
     "scope": "environment",
     "examples": [
       "例题：把工具装进系统盘或临时目录——提醒装到独立数据盘，临时文件收尾清掉"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-SNIPPET-DATA-01",
+    "root": "D2",
     "needs": [],
     "title": "用截断输出当数据下结论",
     "topic": "model-behavior",
@@ -654,10 +716,13 @@
     "scope": "behavior",
     "examples": [
       "例题：输出只截了前 20 行，却拿它数总行数——拦下，提示取全量"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-JSON-CN-PS1-01",
+    "root": "C2",
     "title": "PS5.1 里用 ConvertFrom-Json 读带中文路径的 JSON",
     "when": "tool:pre",
     "appliesTo": {
@@ -690,10 +755,13 @@
     "scope": "environment",
     "examples": [
       "例题：旧版解析器读含中文路径的配置，静默返回空，写回时把原文件覆盖成残缺——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WIN-NODE-PS1-01",
+    "root": "C2",
     "title": "直接拿 node 去执行 .ps1 / .bat",
     "when": "tool:pre",
     "appliesTo": {
@@ -726,10 +794,13 @@
     "scope": "environment",
     "examples": [
       "例题：拿脚本语言的运行器去执行另一种脚本语言的脚本，只会报语法错——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "SCAN-BIG-DIR-01",
+    "root": "C2",
     "title": "整树递归扫描几万文件的目录",
     "when": "tool:pre",
     "appliesTo": {
@@ -770,6 +841,8 @@
     "scope": "environment",
     "examples": [
       "例题：对几万文件的目录做整树递归并打印全部路径——拦下，提示先缩范围或只统计数量"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

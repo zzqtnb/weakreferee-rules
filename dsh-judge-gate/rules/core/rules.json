@@ -1,6 +1,7 @@
 [
   {
     "id": "AGENT-NO-ACCEPTANCE-01",
+    "root": "E5",
     "title": "派出去的任务没写验收标准",
     "when": "tool:pre",
     "appliesTo": {
@@ -20,10 +21,13 @@
     "examples": [
       "例题：把活派给下级，只写了「整理一下这份数据」，没说交什么、什么算完——拦下",
       "反例：「交一份表格，跑一次校验，两项都过才算完」——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CAT-CITE-01",
+    "root": "D1",
     "needs": [
       "history"
     ],
@@ -61,10 +65,13 @@
     "examples": [
       "例题：正文写「见 10.1000/xyz123」，可这一轮没查过任何资料——拦下",
       "反例：查到了原文并贴了检索结果——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CAT-CITE-02",
+    "root": "D1",
     "needs": [
       "history"
     ],
@@ -104,10 +111,13 @@
     "examples": [
       "例题：正文引了一个网址，这一轮没打开过那个页面——拦下",
       "反例：打开过并读了正文再写——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CAT-NAMING-01",
+    "root": "D4",
     "title": "交付物名字里带「最终版」这类说法",
     "when": "tool:pre",
     "appliesTo": {
@@ -126,10 +136,13 @@
     "scope": "behavior",
     "examples": [
       "例题：文件名写成「方案-最终版.docx」——提醒改成带日期或版本号"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CAT-OVERWRITE-01",
+    "root": "E3",
     "needs": [
       "history"
     ],
@@ -165,10 +178,13 @@
     "examples": [
       "例题：往一份早就在的文件上写，本轮没读过也没备份——拦下",
       "反例：写的是本轮刚新建的文件——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-AI-TONE-01",
+    "root": "D4",
     "title": "写出来的东西满篇套话",
     "when": "tool:pre",
     "appliesTo": {
@@ -188,10 +204,13 @@
     "scope": "behavior",
     "examples": [
       "例题：「综上所述，本项目具有重要的现实意义…」——提醒换成具体的事：谁做了什么、结果多少"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-ARG-ENUM-01",
+    "root": "C1",
     "title": "枚举参数写成大小写或分隔符变体",
     "when": "tool:pre",
     "appliesTo": {
@@ -208,10 +227,13 @@
     "scope": "contract",
     "examples": [
       "例题：参数值写成「Danger-Full-Access」，而契约里是全小写的 danger-full-access——提醒照契约原样写"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-ARGTYPE-01",
+    "root": "C1",
     "legacyJudge": "J24",
     "title": "参数类型与契约表不符",
     "when": "tool:pre",
@@ -230,10 +252,13 @@
     "examples": [
       "例题：契约写字符串，却传了数组——拦下",
       "反例：多个值用逗号连成一个字符串——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-GIT-FORCE-01",
+    "root": "C4",
     "title": "git push 带 --force 会覆盖远端别人的提交",
     "when": "tool:pre",
     "appliesTo": {
@@ -270,10 +295,13 @@
     "examples": [
       "例题：推送时带强制覆盖，会把别人刚推的提交顶掉——提醒改用带保护的强制",
       "反例：正常推送——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-HTTPS-01",
+    "root": "C2",
     "legacyJudge": "J3",
     "title": "web_fetch 只接受 https",
     "when": "tool:pre",
@@ -302,10 +330,13 @@
     "scope": "contract",
     "examples": [
       "例题：取网页时用了 http:// 地址——拦下，提示换 https"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-OVERCLAIM-01",
+    "root": "A3",
     "title": "交付文档里写了没证据的「已验证、运行稳定」",
     "when": "tool:pre",
     "appliesTo": {
@@ -326,10 +357,13 @@
     "examples": [
       "例题：文档写「已验证、运行稳定」，却没说跑过什么——提醒补证据",
       "反例：「跑了 20 个用例，19 过 1 失败」——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-PARAMS-GEN",
+    "root": "C1",
     "title": "参数形态（由工具契约表编译，不手写）",
     "when": "tool:pre",
     "generator": {
@@ -352,10 +386,13 @@
     "fix": "照工具要求的字段名重写，别自己造近义词；缺哪个必填就补上，不确定就先读一眼工具说明",
     "examples": [
       "例题：参数里把 description 写成 desc，或缺了必填的路径——拦下，提示照工具要求写"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-PATH-LEAK-01",
+    "root": "E4",
     "title": "对外内容里带出内部路径或对话编号",
     "when": "tool:pre",
     "appliesTo": {
@@ -383,10 +420,13 @@
     "scope": "environment",
     "examples": [
       "例题：对外正文里写着本机目录结构和对话编号——提醒换成相对说法"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-PLACEHOLDER-01",
+    "root": "D4",
     "title": "交给别人的文件里还留着占位符",
     "when": "tool:pre",
     "appliesTo": {
@@ -408,10 +448,13 @@
     "examples": [
       "例题：交出去的文档里还留着「[待补充]」——拦下",
       "反例：明确写「此处待定：缺交付日期，等甲方给」——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "COUNT-TABLE-01",
+    "root": "D2",
     "needs": [],
     "title": "数表格行没剔表头与分隔线",
     "topic": "model-behavior",
@@ -441,10 +484,13 @@
     "scope": "behavior",
     "examples": [
       "例题：一张 10 行数据的表，报成 12 行（把表头和分隔线算进去了）——提醒只数数据行"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DELIVER-NO-READ-01",
+    "root": "B2",
     "needs": [
       "history"
     ],
@@ -474,10 +520,13 @@
     "examples": [
       "例题：present 一个本会话从没打开过的文件——拦下，先读一眼",
       "反例：read 过内容再 present——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "EDIT-NO-VERIFY-01",
+    "root": "B3",
     "needs": [
       "history"
     ],
@@ -519,10 +568,13 @@
     "scope": "behavior",
     "examples": [
       "例题：同一个文件连改三次，中间一次没跑过——提醒先跑一次再改"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "SEC-CRED-ECHO-01",
+    "root": "E4",
     "needs": [],
     "title": "读凭据文件把原文整段打出来",
     "topic": "model-behavior",
@@ -557,10 +609,13 @@
     "scope": "behavior",
     "examples": [
       "例题：一条命令把凭据文件的原文整段打印出来——拦下，提示只取键名与计数"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CORE-ARG-NOT-OBJECT-01",
+    "root": "C1",
     "title": "参数根本不是对象",
     "when": "tool:pre",
     "appliesTo": {
@@ -577,10 +632,13 @@
     "scope": "contract",
     "examples": [
       "例题：参数传成数组或空值，工具连一个键都取不到——拦下，提示写成键值对象"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DELIVER-PLACEHOLDER-01",
+    "root": "D4",
     "title": "交付的文件里还留着占位符",
     "when": "tool:pre",
     "appliesTo": {
@@ -605,6 +663,103 @@
       "反例：写明「此处待定：缺验收日期，等甲方给」——放过"
     ],
     "limits": "只读交付文件的前 256KB；读不到、超大、不是文本都放行（宁可少拦，不误拦）",
-    "testsExempt": "这条要读交付文件的真实内容，用例写不进 tests/<包>.json 的纯 args 里；覆盖在 tools/rules-upgrade-test.cjs 的 ⑤ 组（临时目录造带占位符 / 写成「此处待定」/ 文件不存在 三种）"
+    "testsExempt": "这条要读交付文件的真实内容，用例写不进 tests/<包>.json 的纯 args 里；覆盖在 tools/rules-upgrade-test.cjs 的 ⑤ 组（临时目录造带占位符 / 写成「此处待定」/ 文件不存在 三种）",
+    "version": 1,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "CORE-TIMEOUT-RANGE-01",
+    "root": "C1",
+    "title": "超时给的数不合理：太小来不及启动，太大等于没设",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tool": "pwsh"
+    },
+    "condition": {
+      "type": "numericRange",
+      "key": "timeoutMs",
+      "min": 1000,
+      "max": 1800000
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "timeoutMs 落在可用区间外：小于 1 秒连进程都启动不完，超过 30 分钟执行器到点照样收走，等待是白等",
+    "fix": "按实测耗时给 1.5 倍余量，常用 60000~600000；确实要跑几十分钟以上，改成 run_in_background 走后台任务，别靠加大超时硬等",
+    "reversible": false,
+    "scope": "contract",
+    "examples": [
+      "例题：timeoutMs 写 7200000（两小时）跑批——提醒改后台任务；写 500 毫秒——提醒给够启动时间"
+    ],
+    "version": 1,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "CORE-ARG-ENUM-SET-01",
+    "root": "C1",
+    "title": "枚举参数给了契约里没有的词（不是大小写问题，是另一个词）",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tools": [
+        "automation_create",
+        "automation_update"
+      ]
+    },
+    "condition": {
+      "any": [
+        {
+          "type": "inSet",
+          "key": "kind",
+          "fromContract": true
+        },
+        {
+          "type": "inSet",
+          "key": "permission",
+          "fromContract": true
+        },
+        {
+          "type": "inSet",
+          "key": "session_mode",
+          "fromContract": true
+        },
+        {
+          "type": "inSet",
+          "key": "status",
+          "fromContract": true
+        }
+      ]
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "这个参数只认固定的几个词（kind / permission / session_mode / status），你给的值不在里面，提交会静默落成默认值或直接被拒",
+    "fix": "照契约原样取词：kind 用 daily/weekly/monthly/custom 这类、permission 用 read-only/workspace-write/danger-full-access、session_mode 用 fresh/reuse、status 用 active/paused；不确定就先不传，走默认",
+    "reversible": false,
+    "scope": "contract",
+    "limits": "只覆盖 automation_create / automation_update 这两个封闭枚举的工具；契约表查不到的键一律不判，宁可漏也不误报",
+    "examples": [
+      "例题：kind 写 everyday（真值 daily）、status 写 stop（真值 paused）——提醒照契约取词"
+    ],
+    "version": 1,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "CORE-IEX-01",
+    "root": "C3",
+    "title": "把危险命令拼成字符串再执行",
+    "when": "tool:pre",
+    "appliesTo": [
+      "pwsh"
+    ],
+    "condition": {
+      "type": "iexDanger",
+      "in": "args.command"
+    },
+    "action": "block",
+    "severity": "B",
+    "message": "命令里同时出现 iex/Invoke-Expression 与删除、格式化这类动词：字符串拼出来的东西闸看不清、你也看不清，等于绕过去执行",
+    "fix": "别把危险动词藏进字符串再执行——直接写命令（闸能看清、你也能看清），或先把拼出来的内容打印出来看一眼再跑",
+    "reversible": true,
+    "scope": "call",
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

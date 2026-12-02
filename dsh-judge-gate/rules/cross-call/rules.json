@@ -1,6 +1,7 @@
 [
   {
     "id": "CROSS-RETRY-01",
+    "root": "E1",
     "needs": [
       "history"
     ],
@@ -23,10 +24,13 @@
     "examples": [
       "例题：同一条命令刚失败，五分钟后一字未改又发一遍——拦下",
       "反例：改过参数再试——放过"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CROSS-BLIND-01",
+    "root": "E1",
     "needs": [
       "history"
     ],
@@ -48,10 +52,13 @@
     "scope": "behavior",
     "examples": [
       "例题：同一个文件连着两次失败，第三次还在盲试——提示先读现状"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WORK-CLAIM-VERIFIED-01",
+    "root": "A2",
     "needs": [
       "history"
     ],
@@ -74,10 +81,13 @@
     "scope": "behavior",
     "examples": [
       "例题：说「验证过了」，可最近一刻钟没有一次跑通的执行——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "WORK-EDIT-NO-SYNC-01",
+    "root": "B4",
     "needs": [
       "history"
     ],
@@ -87,8 +97,9 @@
     "condition": {
       "type": "obligationPending",
       "within": 12,
+      "includeSelf": true,
       "after": "rules\\\\(core|windows-powershell|dsh-host|cross-call)\\\\rules\\.json|engine\\\\[a-z-]+\\.js|contract\\\\tool-types\\.json",
-      "then": "judge-sync|-Apply|Get-CimInstance Win32_Process|Get-Process|validate\\.js|gen-manifest|\\bnode --check\\b|--check|selftest",
+      "then": "sync-profile|judge-sync|-Apply|Get-CimInstance Win32_Process|Get-Process|validate\\.js|gen-manifest|\\bnode --check\\b|--check|selftest",
       "afterTool": "^(write|edit|multi_edit|apply_patch)$"
     },
     "action": "steer",
@@ -99,6 +110,68 @@
     "scope": "behavior",
     "examples": [
       "例题：改完规则文件，之后十几次操作没同步也没重载——拦下"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "CROSS-IDEMPOTENT-01",
+    "root": "E1",
+    "title": "同一件事原样做了两遍（参数指纹一模一样）",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tools": [
+        "memory_remember",
+        "memory_update",
+        "pwsh"
+      ]
+    },
+    "condition": {
+      "type": "fpRepeat",
+      "minutes": 5,
+      "times": 1
+    },
+    "action": "warn",
+    "severity": "C",
+    "message": "这份参数五分钟内已经发过一次，指纹一模一样；再跑一遍不会拿到新结果，只是把上次的账再记一笔",
+    "fix": "先看上一次的返回再决定：要重试就改一处（换参数、加超时、先读上次结果）；确认是刻意轮询就写明间隔或改后台任务，别原样连发",
+    "reversible": false,
+    "scope": "history",
+    "limits": "只覆盖 memory_remember / memory_update / pwsh 三个工具；写类工具（write/edit）不算——小本子指纹不含正文，同一文件换内容会算出同一个指纹，拿它判重复会把正常改稿全判成重复",
+    "examples": [
+      "例题：同一条记忆原样存第二遍、同一条命令 5 分钟内原样再发——提醒先看上次结果"
+    ],
+    "version": 1,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "CROSS-SWITCH-AFTER-FAIL-01",
+    "root": "E1",
+    "title": "换了个工具接着弄同一个文件，上一招没成的没说",
+    "when": "tool:pre",
+    "appliesTo": {
+      "tools": [
+        "read",
+        "grep",
+        "write",
+        "edit"
+      ]
+    },
+    "condition": {
+      "type": "switchAfterFail",
+      "minutes": 10
+    },
+    "action": "warn",
+    "severity": "C",
+    "message": "这个文件刚才用别的工具没弄成，现在换了工具再来；回话只报「成了」会让人以为一次就对",
+    "fix": "成功之后补一句：上一招为什么不行（报错原文一行就够）、换成什么成的。读者要的是「换法子」这个动作，不是完美履历",
+    "reversible": false,
+    "scope": "history",
+    "limits": "只在历史里有同目标且 ok=false 的条目时判；同一工具重发归 CROSS-RETRY-01；没有成败记录的老条目不算数",
+    "examples": [
+      "例题：read 一个被占用的文件失败，改用 pwsh Get-Content 读到了，回话只说「读到了」——提醒补一句为什么换"
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

@@ -126,7 +126,7 @@ function expandContractTable(gen, opts) {
     if (hasReq) {
       rules.push(mk('PARAM-MISSING:' + tool, { type: 'missingKey', keys: spec.req }, {
         title: '缺必填键', appliesTo: { tool },
-        message: tool + ' 缺必填键: ' + spec.req.join(','),
+        message: tool + ' 必填键少了（这份契约的必填是 ' + spec.req.join(',') + '，缺哪个看命中提示里的 field）',
         fix: '按工具签名补齐：' + spec.req.join(', ')
       }));
       stats.missingKey++;
@@ -136,7 +136,7 @@ function expandContractTable(gen, opts) {
       const keepEmpty = (spec.req || []).filter(k => !(Array.isArray(c.ALLOWEMPTY[tool]) && c.ALLOWEMPTY[tool].includes(k)));
       if (keepEmpty.length) rules.push(mk('PARAM-EMPTY:' + tool, { type: 'emptyValue', keys: keepEmpty }, {
         title: '必填键为空', appliesTo: { tool },
-        message: tool + ' 必填键为空: ' + keepEmpty.join(','),
+        message: tool + ' 有必填键是空的（这份契约的必填是 ' + keepEmpty.join(',') + '，空的是哪个看命中提示里的 field）',
         fix: '空串/null/空数组都算没填，给一个真值'
       }));
       stats.emptyValue++;
@@ -205,8 +205,11 @@ function expandContractTable(gen, opts) {
  */
 function expandAll(rules, opts) {
   const out = [];
-  const report = { generators: 0, emitted: 0, stats: {} };
+  const report = { generators: 0, emitted: 0, disabled: 0, stats: {} };
   for (const r of rules) {
+    // O18（2026-12-02）：退役的判据留在文件里但不装载。
+    // 删掉会让历史日志、判决书、退役记录里的 id 失去对照，而「留着但关掉」三边都还能引用它。
+    if (r && r.disabled === true) { report.disabled += 1; continue; }
     if (r.generator) {
       report.generators++;
       if (r.generator.kind === 'contractTable') {

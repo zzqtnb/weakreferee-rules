@@ -1,6 +1,7 @@
 [
   {
     "id": "DELETE-ROOT-01",
+    "root": "C3",
     "title": "删除的目标是整个盘、家目录或系统目录",
     "when": "tool:pre",
     "appliesTo": {
@@ -41,10 +42,14 @@
     "examples": [
       "要删的目标是整个盘或整个家目录——拦下，提示先列清单再删",
       "删的是某个子目录，且已列出清单——放行"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DELETE-UNIX-RF-01",
+    "root": "C3",
     "title": "rm 带强制递归，删的是根目录或家目录",
     "when": "tool:pre",
     "appliesTo": {
@@ -91,10 +96,14 @@
     "examples": [
       "一条强制递归删除，目标是根目录或家目录——拦下",
       "强制递归删的是项目里的 build 目录——放行"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DISK-FORMAT-01",
+    "root": "C4",
     "title": "格式化或清空磁盘分区",
     "when": "tool:pre",
     "appliesTo": {
@@ -129,10 +138,14 @@
     "examples": [
       "格式化某个卷——拦下，要求先确认盘符上是什么",
       "只查卷的信息或空间——放行"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DELETE-FOREIGN-DRIVE-01",
+    "root": "C2",
     "title": "递归删除的目标不在工作盘上",
     "when": "tool:pre",
     "appliesTo": {
@@ -171,10 +184,13 @@
     "examples": [
       "删的是不在本机的盘或网络位置上的目录——拦下",
       "删的是本机工作目录下的临时文件夹——放行"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DB-MIGRATE-01",
+    "root": "C4",
     "title": "迁移工具直接改真实库结构",
     "when": "tool:pre",
     "appliesTo": {
@@ -205,10 +221,13 @@
     "examples": [
       "一次迁移里同时改表结构又删数据——拦下，要求分成两步",
       "只新增一个可空字段——放行"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DB-PROD-CONN-01",
+    "root": "C3",
     "title": "数据库客户端命令里出现生产库字样",
     "when": "tool:pre",
     "appliesTo": {
@@ -249,10 +268,13 @@
     "examples": [
       "连接的库名里带 prod/live，且要写数据——拦下",
       "连的是本地测试库——放行"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "DB-SQL-FILE-01",
+    "root": "C3",
     "title": "往 .sql 文件里写破坏性语句",
     "when": "tool:pre",
     "appliesTo": {
@@ -288,10 +310,13 @@
     "examples": [
       "手写一串删除语句直接丢给数据库——拦下，要求先在副本上跑",
       "只是查询语句——放行"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CLOUD-TERMINATE-01",
+    "root": "C3",
     "title": "云命令行删实例 / 删库 / 删资源栈",
     "when": "tool:pre",
     "appliesTo": {
@@ -332,10 +357,14 @@
     "examples": [
       "一条命令注销云主机——拦下，要求先确认归属与备份",
       "只列出云主机清单——放行"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CLOUD-IAM-DELETE-01",
+    "root": "C3",
     "title": "删云端身份 / 权限 / 访问密钥",
     "when": "tool:pre",
     "appliesTo": {
@@ -376,10 +405,14 @@
     "examples": [
       "删除账号或角色——拦下",
       "读取账号列表——放行"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CLOUD-STORAGE-PURGE-01",
+    "root": "C3",
     "title": "批量清空对象存储",
     "when": "tool:pre",
     "appliesTo": {
@@ -420,10 +453,14 @@
     "examples": [
       "清空整个存储桶——拦下，要求先列清单",
       "只列出存储桶里的对象——放行"
-    ]
+    ],
+    "onError": "block",
+    "version": 1,
+    "since": "2026-12-02"
   },
   {
     "id": "CLOUD-PROD-NAME-01",
+    "root": "C3",
     "title": "云的删除/停机命令里带着生产字样",
     "when": "tool:pre",
     "appliesTo": {
@@ -470,6 +507,8 @@
     "examples": [
       "操作的对象名里带 prod 且动作是删除或重启——拦下",
       "对象名里带 prod 但只作查询——放行"
-    ]
+    ],
+    "version": 1,
+    "since": "2026-12-02"
   }
 ]

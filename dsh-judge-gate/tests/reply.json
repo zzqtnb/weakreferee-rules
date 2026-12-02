@@ -1,0 +1,54 @@
+{
+  "pack": "reply",
+  "needFs": [],
+  "cases": {
+    "REPLY-TABLE-MOBILE-01": [
+      {
+        "tool": "*",
+        "args": {},
+        "replyText": "结果如下\n| 项 | 数 | 结论 |\n| --- | --- | --- |\n| A | 3 | 好 |",
+        "expect": "hit",
+        "note": "标准 markdown 表格"
+      },
+      {
+        "tool": "*",
+        "args": {},
+        "replyText": "三条结论：\n- 覆盖 100%\n- 漏判 0.1%\n- 用例 315 全过",
+        "expect": "pass",
+        "note": "列表写法不命中"
+      }
+    ],
+    "REPLY-CLAIM-NO-EVIDENCE-01": [
+      {
+        "tool": "*",
+        "args": {},
+        "replyText": "都改好了，你放心。",
+        "expect": "hit",
+        "note": "只说做完、无证据"
+      },
+      {
+        "tool": "*",
+        "args": {},
+        "replyText": "改完了：engine/judge.js 加 26 行，用例 315 条全过，账本第 2557 行可见。",
+        "expect": "pass",
+        "note": "有文件与数字"
+      }
+    ],
+    "REPLY-NEXT-STEP-MISSING-01": [
+      {
+        "tool": "*",
+        "args": {},
+        "replyText": "这件事已经完成了。",
+        "expect": "hit",
+        "note": "收口但不交下一步"
+      },
+      {
+        "tool": "*",
+        "args": {},
+        "replyText": "这件事完成了，下一步是 S6 拆文件，要我做就说行。",
+        "expect": "pass",
+        "note": "交代了下一步"
+      }
+    ]
+  }
+}

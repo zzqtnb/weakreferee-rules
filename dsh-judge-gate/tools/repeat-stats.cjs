@@ -64,13 +64,35 @@ const pct = (a, b) => (b ? (a / b * 100).toFixed(1) : '0.0');
 
 console.log('账本 ' + files.length + ' 个文件｜行 ' + rows.length + '｜非通过 ' + hits.length + '｜动作 ' + JSON.stringify(hits.reduce((m, r) => (m[r.action] = (m[r.action] || 0) + 1, m), {})));
 console.log('判据数 ' + per.size + '｜未标判据号 ' + (per.get('(未标)') ? per.get('(未标)').hits : 0) + ' 次');
+// 判据来源分两列（2026-12-02 S2）：榜上哪些是手写的、哪些是契约展开出来的，要能一眼分清
+let genIds = new Set();
+try {
+  const { expandAll } = require(path.join(__dirname, '..', 'engine', 'expand.js'));
+  const instFile = path.join(__dirname, '..', 'data', 'judges-installed.json');
+  const packs2 = fs.existsSync(instFile) ? (JSON.parse(fs.readFileSync(instFile, 'utf8')).packs || []) : [];
+  let manual2 = [];
+  for (const pack of packs2) {
+    const f2 = path.join(__dirname, '..', 'rules', pack, 'rules.json');
+    if (!fs.existsSync(f2)) continue;
+    const j2 = JSON.parse(fs.readFileSync(f2, 'utf8'));
+    manual2 = manual2.concat(Array.isArray(j2) ? j2 : j2.rules || []);
+  }
+  const fileIds2 = new Set(manual2.map((x) => x.id));
+  const { rules } = expandAll(manual2, { dir: path.join(__dirname, '..', 'lib') });
+  genIds = new Set(rules.map((r) => String(r.id)).filter((id) => !fileIds2.has(id)));
+} catch (e) { /* 装不上就不标，不拖累统计 */ }
+if (genIds.size) {
+  const onBoard = [...per.keys()].filter((id) => genIds.has(id));
+  const genHits = onBoard.reduce((n, id) => n + (per.get(id) ? per.get(id).hits : 0), 0);
+  console.log('来源分列：手写 ' + (per.size - onBoard.length) + ' 条上榜｜生成器产出 ' + onBoard.length + ' 条上榜（命中 ' + genHits + ' 次）｜生成器另有 ' + (genIds.size - onBoard.length) + ' 条从没上过榜');
+}
 for (const t of ['常驻', '间歇', '偶发']) {
   const arr = tiers[t];
   console.log('');
   console.log('【' + t + '】' + arr.length + ' 条判据｜命中 ' + sum(arr, 'hits') + ' 次｜连撞 ' + sum(arr, 'repeat') + ' 次 → 再犯率 ' + pct(sum(arr, 'repeat'), sum(arr, 'hits')) + '%');
   for (const e of arr.sort((a, b) => b.hits - a.hits)) {
     const tool = Object.keys(e.tools).sort((a, b) => e.tools[b] - e.tools[a])[0];
-    console.log('  ' + e.id.padEnd(30) + ' 命中 ' + String(e.hits).padStart(3) + '｜命中率 ' + (e.rate * 100).toFixed(1).padStart(5) + '%｜最长连撞 ' + String(e.maxChain).padStart(3) + '｜' + tool + '｜' + JSON.stringify(e.actions));
+    console.log('  ' + (genIds.has(e.id) ? '[G] ' : '    ') + e.id.padEnd(26) + ' 命中 ' + String(e.hits).padStart(3) + '｜命中率 ' + (e.rate * 100).toFixed(1).padStart(5) + '%｜最长连撞 ' + String(e.maxChain).padStart(3) + '｜' + tool + '｜' + JSON.stringify(e.actions));
   }
 }
 

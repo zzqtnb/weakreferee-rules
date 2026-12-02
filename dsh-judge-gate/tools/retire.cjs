@@ -9,10 +9,15 @@
  * 用法：
  *   node tools/retire.cjs              出清单（只读）
  *   node tools/retire.cjs --md         出报告到 设计\自动退役-<日期>.md
- *   node tools/retire.cjs --apply      只给「模板类」打 disabled:true，其余照清单不动
+ *   node tools/retire.cjs --apply --no-replacement        只给「模板类」打 disabled:true，明确写「这摊事不接」
+ *   node tools/retire.cjs --apply --replaced-by <id>      同上，但写明谁接手
  *   node tools/retire.cjs --window 7   只看最近 N 天的账本（默认全部）
  *
- * 退出码：0 正常；1 有失败；2 装载不上
+ * 退休必须交代接班人（2026-12-02 S3）：--apply 时 --replaced-by 与 --no-replacement
+ * 二选一，两个都没给就拒绝执行（exit 2）。理由是退掉的判据原来管的那摊事不能凭空消失，
+ * CROSS-CLAIM-01 退役后账本里 546 次命中没人接管，就是这一栏空着的后果。
+ *
+ * 退出码：0 正常；1 有失败；2 装载不上或 --apply 参数不全
  */
 'use strict';
 
@@ -33,6 +38,9 @@ const arg = (name, hasValue) => {
 const APPLY = Boolean(arg('--apply'));
 const MD = Boolean(arg('--md'));
 const WINDOW_DAYS = Number(arg('--window', true) || 0);
+// 退休必须写接班人：谁接手，或者明确写「不接」。空着不许退（2026-12-02 S3）
+const REPLACED_BY = arg('--replaced-by', true);
+const NO_REPLACEMENT = Boolean(arg('--no-replacement'));
 
 const { expandAll } = require(path.join(PKG, 'engine', 'expand.js'));
 
@@ -117,7 +125,7 @@ function classify(rule, hits) {
 }
 
 // ── 4. 打标
-function applyRetire(rows) {
+function applyRetire(rows, meta) {
   const retired = fs.existsSync(RETIRED) ? JSON.parse(fs.readFileSync(RETIRED, 'utf8')) : [];
   const byFile = new Map();
   for (const row of rows) byFile.set(row.file, (byFile.get(row.file) || []).concat(row));
@@ -128,8 +136,19 @@ function applyRetire(rows) {
       const r = arr.find((x) => x && x.id === row.id);
       if (!r || r.disabled === true) continue;
       r.disabled = true;
+      if (meta.replacedBy) r.replacedBy = meta.replacedBy;
+      if (meta.noReplacement) r.noReplacement = true;
       changed += 1;
-      retired.push({ id: row.id, pack: row.pack, at: new Date().toISOString().slice(0, 10), reason: row.why, version: row.version || 1, lastHit: 0 });
+      retired.push({
+        id: row.id,
+        pack: row.pack,
+        at: new Date().toISOString().slice(0, 10),
+        reason: row.why,
+        version: row.version || 1,
+        lastHit: 0,
+        replacedBy: meta.replacedBy || null,
+        noReplacement: Boolean(meta.noReplacement),
+      });
     }
     fs.writeFileSync(file, JSON.stringify(arr, null, 2) + '\n', 'utf8');
     const back = JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -172,8 +191,24 @@ if (tRows.length) {
 let changed = 0;
 if (APPLY) {
   const todo = tRows.filter((r) => !r.disabled);
-  console.log('\n--apply：待退役 ' + todo.length + ' 条');
-  changed = applyRetire(todo);
+  // 退休必须交代接班人：--replaced-by <id> 与 --no-replacement 二选一，缺一个就不许退
+  if (!REPLACED_BY && !NO_REPLACEMENT) {
+    console.error('\n--apply 被拒：退役必须交代接班人。');
+    console.error('  两种写法二选一：');
+    console.error('    node tools/retire.cjs --apply --replaced-by <接手判据id>');
+    console.error('    node tools/retire.cjs --apply --no-replacement   （明确写「这摊事不接」）');
+    process.exit(2);
+  }
+  if (REPLACED_BY && NO_REPLACEMENT) {
+    console.error('\n--apply 被拒：--replaced-by 与 --no-replacement 不能同时给。');
+    process.exit(2);
+  }
+  if (REPLACED_BY && !/^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+$/.test(REPLACED_BY)) {
+    console.error('\n--apply 被拒：--replaced-by 的值不像判据 id（要写成 CORE-XXX-01 这种）。');
+    process.exit(2);
+  }
+  console.log('\n--apply：待退役 ' + todo.length + ' 条｜接班人 ' + (REPLACED_BY || '不接'));
+  changed = applyRetire(todo, { replacedBy: REPLACED_BY, noReplacement: NO_REPLACEMENT });
   console.log('  实际打标 ' + changed + ' 条｜退役记录 ' + path.relative(PKG, RETIRED));
 }
 
@@ -201,6 +236,7 @@ if (MD) {
   L.push('- 自动退役只打 `disabled: true`，不删判据——历史日志、判决书、退役记录还要靠 id 对照');
   L.push('- 装载侧在 `engine\\expand.js` 的 `expandAll` 里跳过，`report.disabled` 会报条数');
   L.push('- 退役台账 `data\\retired.json`，要复活就删 `disabled` 字段（台账里留一行历史）');
+  L.push('- 退休必须交代接班人（2026-12-02 S3）：`--apply` 要带 `--replaced-by <id>` 或 `--no-replacement`，两个都没给直接拒（exit 2）——退掉的判据原来管的那摊事不能凭空消失');
   fs.writeFileSync(out, L.join('\n') + '\n', 'utf8');
   console.log('\n报告：' + out + '（' + Buffer.byteLength(fs.readFileSync(out)) + ' B）');
 }

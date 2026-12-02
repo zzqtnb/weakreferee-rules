@@ -35,7 +35,8 @@ if (fs.existsSync(TESTS)) {
 const rs = JE.load(dirs, JE.ENV);
 const declared = new Set(rs.rules.map((r) => r.id));   // 手写判据；generator 展开出来的派生规则不在其内
 const pre = EX.expandAll(rs.rules, { dir: path.join(BASE, 'lib') }).rules
-  .filter((r) => (r.when || 'tool:pre') === 'tool:pre');
+  // 2026-12-02 批次六：reply 阶段判据（when:"reply"）也要跑用例，不能只跑 tool:pre
+  .filter((r) => ['tool:pre', 'reply'].includes(r.when || 'tool:pre'));
 
 let total = 0, pass = 0, fail = 0, skipped = 0, exempt = 0;
 const fails = [], missing = [];
@@ -62,7 +63,7 @@ for (const r of pre) {
   for (const c of cases) {
     total++;
     const at = (r.appliesTo && (r.appliesTo.tool || (Array.isArray(r.appliesTo.tools) && r.appliesTo.tools[0]))) || '*';
-    const call = { tool: c.tool || at, args: c.args || {} };
+    const call = { when: r.when || 'tool:pre', tool: c.tool || at, args: c.args || {} };
     if (Array.isArray(c.history)) call.history = c.history;
     // 带 history 的用例按「那次调用自己的时钟」判：否则写死的时间戳会随今天推移滑出窗口，用例集体腐烂
     if (Array.isArray(c.history) && c.history.length && typeof c.at !== 'number') {

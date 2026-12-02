@@ -474,6 +474,316 @@
         ],
         "expect": "pass",
         "note": "失败发生在 60 分钟前，超出十分钟窗口"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+        },
+        "at": 1796194246502,
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194142362,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check index.js\n\"index.js --check exit=$LASTEXITCODE\"\nSelect-String -Path index.js -Pattern \"withHint\" | Select-"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194150846,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\n\"== 自测脚本怎么发现 tests ==\"\nSelect-String -Path _selftest-all.cjs -Pattern \"tests|readdir|\\.json\" | Select-Object -First 12"
+            }
+          },
+          {
+            "tool": "write",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194165981,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194168070,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\n\"check exit=$LASTEXITCODE\"\nnode tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": false,
+            "at": 1796194172355,
+            "args": {
+              "command": "$cands = @(\n 'D:\\work\\部门\\弱裁判\\history',\n 'D:\\work\\dsh\\home\\profiles\\desktop\\node_modules\\dsh-judge-gate\\data\\history',\n 'D:\\work\\dsh\\home\\data\\histor"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194192277,
+            "args": {
+              "command": "$f = Get-ChildItem 'D:\\work\\部门\\弱裁判\\history' -Filter *.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1\n\"文件: $($f.Name)｜$($f.Length) 字节\""
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194196403,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194198248,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\nnode tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "read",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\_selftest-all.cjs",
+            "ok": true,
+            "at": 1796194203270,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\_selftest-all.cjs"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194210032,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194212738,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\nnode tools\\gen-cases.cjs --apply\n\"--- 自测 ---\"\nnode _selftest-all.cjs\n\"[exit $LASTEXIT"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194225482,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194227930,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\nnode tools\\gen-cases.cjs\n\"--- generated.json 现状（会影响自测读文件顺序，先看有没有）---\"\nif (Test-Path t"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": false,
+            "at": 1796194236659,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194240047,
+            "args": {
+              "command": "$bak = 'D:\\work\\归档备份\\20261202-弱裁判结构排期'\nCopy-Item 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs' \"$bak\\gen-cases.cjs.bak-1455\" -Force\nGet-ChildIt"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194243820,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          }
+        ],
+        "expect": "hit",
+        "note": "账本/历史里真出现过（自动生成）"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+        },
+        "at": 1796194246502,
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194142362,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check index.js\n\"index.js --check exit=$LASTEXITCODE\"\nSelect-String -Path index.js -Pattern \"withHint\" | Select-"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194150846,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\n\"== 自测脚本怎么发现 tests ==\"\nSelect-String -Path _selftest-all.cjs -Pattern \"tests|readdir|\\.json\" | Select-Object -First 12"
+            }
+          },
+          {
+            "tool": "write",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194165981,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194168070,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\n\"check exit=$LASTEXITCODE\"\nnode tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": false,
+            "at": 1796194172355,
+            "args": {
+              "command": "$cands = @(\n 'D:\\work\\部门\\弱裁判\\history',\n 'D:\\work\\dsh\\home\\profiles\\desktop\\node_modules\\dsh-judge-gate\\data\\history',\n 'D:\\work\\dsh\\home\\data\\histor"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194192277,
+            "args": {
+              "command": "$f = Get-ChildItem 'D:\\work\\部门\\弱裁判\\history' -Filter *.json | Sort-Object LastWriteTime -Descending | Select-Object -First 1\n\"文件: $($f.Name)｜$($f.Length) 字节\""
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194196403,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194198248,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\nnode tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "read",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\_selftest-all.cjs",
+            "ok": true,
+            "at": 1796194203270,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\_selftest-all.cjs"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194210032,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194212738,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\nnode tools\\gen-cases.cjs --apply\n\"--- 自测 ---\"\nnode _selftest-all.cjs\n\"[exit $LASTEXIT"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194225482,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194227930,
+            "args": {
+              "command": "cd 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate'\nnode --check tools\\gen-cases.cjs\nnode tools\\gen-cases.cjs\n\"--- generated.json 现状（会影响自测读文件顺序，先看有没有）---\"\nif (Test-Path t"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": false,
+            "at": 1796194236659,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796194240047,
+            "args": {
+              "command": "$bak = 'D:\\work\\归档备份\\20261202-弱裁判结构排期'\nCopy-Item 'D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs' \"$bak\\gen-cases.cjs.bak-1455\" -Force\nGet-ChildIt"
+            }
+          },
+          {
+            "tool": "edit",
+            "target": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs",
+            "ok": true,
+            "at": 1796194243820,
+            "args": {
+              "file_path": "D:\\work\\部门\\弱裁判\\规则\\dsh-judge-gate\\tools\\gen-cases.cjs"
+            }
+          }
+        ],
+        "expect": "pass",
+        "note": "换个工具就不该管（自动生成）"
       }
     ]
   },

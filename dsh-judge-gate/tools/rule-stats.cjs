@@ -24,8 +24,9 @@ if (process.env.JUDGE_RUNTIME) {
   MINE_FILES.push(path.join(process.env.JUDGE_RUNTIME, 'data', 'custom', 'mine', 'rules.json'));
 }
 
-// 判据号两种形态：长码 WIN-ENC-01 / CROSS-RETRY-01 / PREF-X-01，组码 J3（账本前缀，非判据）
+// 判据号三种形态：长码 WIN-ENC-01 / CROSS-RETRY-01 / PREF-X-01，工具级生成码 PARAM-MISSING:web_search，组码 J3（账本前缀，非判据）
 const RE_LONG = /\b([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+-\d{2})\b/g;
+const RE_PARAM = /\b(PARAM-[A-Z]+:[a-z0-9_]+)\b/g;
 const RE_SHORT = /\[(J\d{1,3})\]/g;
 
 function loadRuleIds() {
@@ -72,6 +73,8 @@ function scan() {
       let m;
       RE_LONG.lastIndex = 0;
       while ((m = RE_LONG.exec(msg))) found.add(m[1]);
+      RE_PARAM.lastIndex = 0;
+      while ((m = RE_PARAM.exec(msg))) found.add(m[1]);
       RE_SHORT.lastIndex = 0;
       while ((m = RE_SHORT.exec(msg))) found.add(m[1]);
       if (!found.size) continue;
@@ -91,8 +94,42 @@ function scan() {
 const { ids: known, detail: ruleDetail } = loadRuleIds();
 const { stats, lines, parsed, withId } = scan();
 
+// ── 判据规模分两列（2026-12-02 S2）：手写是文件里人写的，生成是契约展开出来的。
+// 合成一个数会虚胖——533 里 450 条是同一形态的 PARAM 族，报数必须分开。
+// 判「是不是生成」不能看 r.generator 字段（展开出来的规则没这个字段，实跑踩到），
+// 要拿装载后的 id 集合减去文件里的 id 集合，差集就是生成器吐出来的。
+let genInfo = { generators: 0, emitted: 0, disabled: 0, installedPacks: 0 };
+let gen = new Set();
+let loadedIds = new Set();
+try {
+  const { expandAll } = require(path.join(__dirname, '..', 'engine', 'expand.js'));
+  const instFile = path.join(__dirname, '..', 'data', 'judges-installed.json');
+  const packs = fs.existsSync(instFile) ? (JSON.parse(fs.readFileSync(instFile, 'utf8')).packs || []) : [];
+  const manual = [];
+  for (const pack of packs) {
+    const f = path.join(RULES_DIR, pack, 'rules.json');
+    if (!fs.existsSync(f)) continue;
+    try {
+      const j = JSON.parse(fs.readFileSync(f, 'utf8'));
+      manual.push(...(Array.isArray(j) ? j : j.rules || []));
+    } catch (e) { /* 坏文件跳过，不拖累统计 */ }
+  }
+  const { rules, report } = expandAll(manual, { dir: path.join(__dirname, '..', 'lib') });
+  genInfo = { generators: report.generators || 0, emitted: report.emitted || 0, disabled: report.disabled || 0, installedPacks: packs.length };
+  loadedIds = new Set(rules.map((r) => String(r.id)));
+  gen = new Set([...loadedIds].filter((id) => !known.has(id)));
+} catch (e) {
+  console.error('[警告] 生成器展开失败：' + e.message);
+}
+// 手写＝文件里有的 id（含未装载包与 mine）；生成＝装载后有、文件里没有的
+const handWritten = [...known];
+const generated = [...gen];
+// 装载口径：装载后的 id 集合为准，手写里没进装载的单独数（现在只有未装载的 preference 3 条）
+const handInLoad = handWritten.filter((id) => loadedIds.has(id));
+const handNotLoaded = handWritten.filter((id) => !loadedIds.has(id));
+
 const rows = [...stats.entries()].map(([id, s]) => ({
-  id, hit: s.hit, ...s.byAction, known: known.has(id), first: s.first, last: s.last,
+  id, hit: s.hit, ...s.byAction, known: known.has(id) || gen.has(id), generated: gen.has(id), first: s.first, last: s.last,
 })).sort((a, b) => b.hit - a.hit);
 
 // 组码 J3/J16 不是判据，单独拎出来不计入
@@ -100,21 +137,36 @@ const groupCodes = rows.filter(r => /^J\d+$/.test(r.id));
 const ruleRows = rows.filter(r => !/^J\d+$/.test(r.id));
 const unknownInLedger = ruleRows.filter(r => !r.known);
 const inLedger = new Set(ruleRows.map(r => r.id));
-const neverFired = [...known].filter(id => !inLedger.has(id)).sort();
+// 零命中以「装载集」为底（以前用文件集，生成器那 450 条永远进不了零命中清单，等于看不见）
+const neverFired = [...loadedIds].filter((id) => !inLedger.has(id)).sort();
+const neverHand = neverFired.filter((id) => !gen.has(id));
+const neverGen = neverFired.filter((id) => gen.has(id));
 
 if (process.argv.includes('--json')) {
   console.log(JSON.stringify({
     ledgerLines: lines, parsed, withRuleId: withId,
+    scale: {
+      loadedTotal: loadedIds.size,
+      handInLoad: handInLoad.length,
+      generated: generated.length,
+      handNotLoaded: handNotLoaded.length,
+      handNotLoadedIds: handNotLoaded,
+      filesTotal: handWritten.length,
+      ...genInfo,
+    },
     rulesInFiles: known.size, packDetail: ruleDetail,
     rulesSeenInLedger: ruleRows.length,
-    neverFired, unknownInLedger: unknownInLedger.map(r => r.id),
+    neverFired, neverFiredHand: neverHand, neverFiredGenerated: neverGen,
+    unknownInLedger: unknownInLedger.map(r => r.id),
     groupCodes: groupCodes.map(r => ({ id: r.id, hit: r.hit })),
     rows: ruleRows,
   }, null, 2));
 } else {
   console.log(`账本行 ${lines} / 可解列 ${parsed} / 带判据号 ${withId}（${(withId / parsed * 100).toFixed(1)}%）`);
-  console.log(`判据文件内 ${known.size} 条：${Object.entries(ruleDetail).map(([k, v]) => `${k}${v}`).join(' ')}`);
-  console.log(`账本里出现过 ${ruleRows.length} 条 / 从未出现 ${neverFired.length} 条`);
+  console.log(`判据规模：装载 ${loadedIds.size} 条 ＝ 手写 ${handInLoad.length} 条 ＋ 生成器展开 ${generated.length} 条（${genInfo.generators} 个生成器，装载 ${genInfo.installedPacks} 个包，已退役 ${genInfo.disabled} 条）`);
+  if (handNotLoaded.length) console.log(`  未进装载的手写：${handNotLoaded.length} 条（${handNotLoaded.join(' ')}）`);
+  console.log(`按包（目录为准，id 前缀只是标签）：${Object.entries(ruleDetail).map(([k, v]) => `${k} ${v}`).join('｜')}`);
+  console.log(`账本里出现过 ${ruleRows.length} 条 / 从未出现 ${neverFired.length} 条（手写 ${neverHand.length}｜生成 ${neverGen.length}）`);
   console.log('');
   console.log('命中前 25（不含组码）：');
   for (const r of ruleRows.slice(0, 25)) {

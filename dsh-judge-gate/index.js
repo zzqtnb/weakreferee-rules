@@ -95,6 +95,23 @@ function foldOnce(top, idOf, call) {
   }
   return folded;
 }
+// S5（2026-12-02 批次六）：settle 名单——名单里的判据一律「静默结账」。
+// 与 foldOnce 的分工：折叠只管「同会话第二次起」，settle 是「这类判据永远只进账本、不占对话」。
+// 名单在 data/settle-rules.json（文件不存在＝功能关闭）。只对 warn/steer 生效，block 永不结账。
+let settleCache = { mtime: 0, ids: new Set() };
+function settleList() {
+  const file = join(SELF_DIR, 'data', 'settle-rules.json');
+  let st;
+  try { st = statSync(file); } catch { return []; }
+  if (st.mtimeMs !== settleCache.mtime) {
+    try {
+      const cfg = JSON.parse(readFileSync(file, 'utf8'));
+      settleCache = { mtime: st.mtimeMs, ids: new Set(cfg.rules || []) };
+    } catch { return []; }
+  }
+  return [...settleCache.ids];
+}
+
 const LIB_DIR = join(SELF_DIR, 'lib');          // paramcheck.js + 三份契约表
 const ENGINE_DIR = join(SELF_DIR, 'engine');    // 规则包版引擎（旁路用）
 const RULE_DIRS = [                             // 三包规则：core / windows-powershell / dsh-host
@@ -694,9 +711,22 @@ export function apply(ctx, config) {
         const ruleOf = (h) => h.rule || byId.get(h.ruleId || (h.rule && h.rule.id)) || null;
         const idOf = (h) => h.ruleId || (h.rule && h.rule.id) || '?';
         const ids = top.map(idOf);
+        // 账本只存渲染后的这一句：判据说「你错了」但不说错在哪个字段，事后翻账本复盘不出来
+        // （2026-12-02 实测：12:16 六次参数类型拦下，账本无线索、history 里也没有 automation_* 条目）。
+        // 有 hint 就把字段/期望/实际拼进同一列——账本六列不动，五处解析者按列位取字段。
+        const withHint = (msg, h) => {
+          const hint = h && h.hint;
+          if (!msg || !hint) return msg || '';
+          const bits = [];
+          if (hint.field) bits.push('字段 ' + hint.field);
+          if (hint.expected) bits.push('该是 ' + hint.expected);
+          if (hint.actual && hint.actual !== '(未提供)') bits.push('你给的是 ' + hint.actual);
+          if (hint.apply === 'fill' && hint.suggest) bits.push('可改成 ' + hint.suggest);
+          return bits.length ? msg + '｜' + bits.join('，') : msg;
+        };
         const msgs = top.map((h) => {
           const r = ruleOf(h);
-          return h.message || (r && r.message) || '';
+          return withHint(h.message || (r && r.message) || '', h);
         }).filter(Boolean);
         const fixes = top.map((h) => {
           const r = ruleOf(h);
@@ -736,6 +766,19 @@ export function apply(ctx, config) {
             }
           }
         } catch { /* 折叠坏了就当没折叠，判定不受影响 */ }
+        // S5（2026-12-02 批次六）：名单内的提示类判据直接结账——账本照记，对话里不再重复。
+        // 只处理 warn/steer：block 是安全红线，永远不会被静默。
+        try {
+          if (act === 'warn' || act === 'steer') {
+            const list = settleList();
+            if (list.length && top.length && top.every((h) => list.includes(idOf(h)))) {
+              act = 'pass';
+              msg = '[J3] 已结账 ' + top.length + ' 条（' + top.map(idOf).join('、') + '）：账本照记，这类重复提示不再占对话';
+              fx = '';
+              oth = [];
+            }
+          }
+        } catch { /* 结账坏了就当没结，判定不受影响 */ }
         return {
           action: act, ids, message: msg, fix: fx, others: oth,
           skipped: skipped.map((x) => x.ruleId + '（' + (x.reason || '没有可用的调用历史') + '）'),

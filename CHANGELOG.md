@@ -2,6 +2,30 @@
 
 只记对外可见的变化：判据条数、引擎能力、安装方式、文档与站点。本机专用的个人习惯判据不在这里（它们不随仓库发布）。
 
+## 0.8.0 — 2026-12-02
+
+换到这一版，你会感觉到三件事：引擎改成了多文件（可维护性），回复本身开始被事后记账，吵过头的提示会自己闭嘴。
+
+- **引擎拆成五个文件**：`engine/judge.js` 从 1,615 行 / 80 KB 降到 789 行 / 40 KB，52 个判定条件按参数、文件、历史、命令分到 `engine/cond/{args,files,hist,cmd}.js`。改的是结构不是能力：3,342 条真实调用在新旧引擎上各跑一遍，2,037 行命中逐条零差异。
+- **新增 reply 包（3 条）**：回复发出之后由宿主记账，不进对话——`REPLY-TABLE-MOBILE-01`（回复里排了表格，手机竖屏要横着滑）、`REPLY-CLAIM-NO-EVIDENCE-01`（说做完了但这一句里没有文件、命令或数字）、`REPLY-NEXT-STEP-MISSING-01`（收了尾却不交下一步）。要发话之前拦，用 CLI 的 `reply --text <草稿>`。
+- **静默结账**：`data/settle-rules.json` 列出的判据只记账本、不占对话（首批 `WIN-SNIPPET-DATA-01`、`PUB-HOSTPATH-IN-CONTENT-01`）。改名单即时生效，不用重启；block 档永远不静默。
+- **提示带「怎么改」**：命中提示新增四档 `apply`——`fill`（期望是个具体值，直接照 `suggest` 改）、`drop`（去掉什么）、`review`（结构问题，得人看）、`none`。账本消息里同时记字段名、期望值、实际值。
+- **用例从真实行为流生成**：`tools/gen-cases.cjs` 把历史里真命中过的调用变成正例、把换工具的同调用变成反例，用例 301 → **323**，全部来自真跑过的数据。
+- **体检与统计分列**：`tools/audit-struct.cjs` 报 id 前缀与目录错配（32 条，含 4 条 CAT-*）；`rule-stats` / `repeat-stats` 把「手写」与「生成器展开」分开报——生成器展开的 450 条里只有 9 条上过榜。
+- **退役要交代接班人**：`tools/retire.cjs` 现在必须带 `--replaced-by` 或 `--no-replacement`，不再允许无声退役。
+- **`tools/sync-profile.cjs` 不再猜 DSH_HOME**：没设环境变量就报错退出并给出两种用法；`--check` 只比对、真写盘前 exit（此前它会把「只比对」也写成真同步）。
+- 现状：11 个包、手写 86 条、契约表展开后 **536 条**、用例 **323** 全过。
+
+## 0.7.0 — 2026-12-02
+
+换到这一版，引擎能看懂命令结构了，提示会告诉你哪个字段该填什么。
+
+- `engine/cmd-shape.js`：解析命令动词、目标、重定向、管道、子表达式，`WIN-RMDIR-01` 从三种写法扩到十种（改前拦 5、改后拦 8）。
+- 新判据 5 条：`CORE-IEX-01`（拦：字符串拼命令再执行）、`CORE-TIMEOUT-RANGE-01`、`CORE-ARG-ENUM-SET-01`、`CROSS-IDEMPOTENT-01`、`CROSS-SWITCH-AFTER-FAIL-01`。
+- 提示带改法（字段 / 应该是 / 你给的是）、判据版本号与命中日志、13 条安全红线 `onError: block`。
+- 七个新工具：preflight / repeat-stats / conflict / coverage / retire / stamp-version / sync-profile。
+- 新增 `docs/根因码表.md`；退役 3 条出厂示例判据。
+
 ## 0.6.0 — 2026-11-30
 
 - 判据库扩到 **10 个包、72 条**（手写 72 条，带契约表展开 521 条）：core 13→18、windows-powershell 16→17、doc-suite 3→4、dsh-host 3→4。

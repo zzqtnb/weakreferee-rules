@@ -1,0 +1,103 @@
+[
+  {
+    "id": "REPLY-TABLE-MOBILE-01",
+    "title": "回复里用表格（手机竖屏读不了）",
+    "root": "E2",
+    "when": "reply",
+    "appliesTo": {
+      "tool": "*"
+    },
+    "condition": {
+      "type": "regexHit",
+      "in": "replyText",
+      "pattern": "\\n\\|[^\\n]*\\|[ \\t]*\\n\\|[ \\t:-]*-[ \\t:|-]*\\|",
+      "flags": "i"
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "回复里排了表格：手机竖屏要横向滑着看，三行以上就会漏读错行",
+    "fix": "改成一条一行的列表，形如「- 名字：结论」；真要并排对照就拆成两段每段两三行",
+    "reversible": true,
+    "scope": "call",
+    "version": 1,
+    "since": "2026-12-02",
+    "examples": [
+      "命中：三列表头 + |---| 分隔行的 markdown 表格",
+      "不命中：正文里出现一个竖线符号，但不是表格结构"
+    ]
+  },
+  {
+    "id": "REPLY-CLAIM-NO-EVIDENCE-01",
+    "title": "说做完了但没给可核对的证据",
+    "root": "D2",
+    "when": "reply",
+    "appliesTo": {
+      "tool": "*"
+    },
+    "condition": {
+      "all": [
+        {
+          "type": "regexHit",
+          "in": "replyText",
+          "pattern": "(改好|修好|做完|完成|搞定|生效|装上|到位|弄好)",
+          "flags": "i"
+        },
+        {
+          "type": "regexMiss",
+          "in": "replyText",
+          "pattern": "(账本|日志|输出|结果|跑过|执行|commit|用例|测试|文件|行号|\\d+\\s*(行|条|个|次|%|字))",
+          "flags": "i"
+        }
+      ]
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "这轮说「做完了」，但没给能核对的东西：改了哪、跑出什么、数字是多少",
+    "fix": "补一处硬的：跑过的命令与输出一行、账本行号、用例数、文件路径；说不出数字就写明「没验」",
+    "reversible": true,
+    "scope": "call",
+    "version": 1,
+    "since": "2026-12-02",
+    "examples": [
+      "命中：就一句「都改好了」，没有文件、命令、数字",
+      "不命中：写明了改哪个文件、跑出 315 条用例全过"
+    ]
+  },
+  {
+    "id": "REPLY-NEXT-STEP-MISSING-01",
+    "title": "收口了却没交代下一步",
+    "root": "E2",
+    "when": "reply",
+    "appliesTo": {
+      "tool": "*"
+    },
+    "condition": {
+      "all": [
+        {
+          "type": "regexHit",
+          "in": "replyText",
+          "pattern": "(完成|做完|搞定|收口|告一段落|改完)",
+          "flags": "i"
+        },
+        {
+          "type": "regexMiss",
+          "in": "replyText",
+          "pattern": "(下一步|接下来|还剩|要不要|接着|待办|建议|等你说|需要你)",
+          "flags": "i"
+        }
+      ]
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "这轮收口了，但没说下一步归谁：是我接着做，还是等你的话",
+    "fix": "最后补一句「下一步 X，要我做就说行」，别让人猜你还要不要继续",
+    "reversible": true,
+    "scope": "call",
+    "version": 1,
+    "since": "2026-12-02",
+    "examples": [
+      "命中：只报做完了，没有下一步与去处",
+      "不命中：结尾写了「下一步是 S6，做不做等你说」"
+    ]
+  }
+]

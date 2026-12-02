@@ -265,6 +265,116 @@
           "command": "echo 1"
         },
         "expect": "pass"
+      },
+      {
+        "tool": "memory_read",
+        "args": {},
+        "at": 1796143612928,
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796143543630,
+            "args": {
+              "command": "& \"$env:DSH_HOME\\tools\\bin\\node.exe\" \"D:\\work\\系统\\脚本\\new-error.mjs\" \"只 grep 一个词「选插件」就断言归档版 user.md 里没有打分权重，被问一句才发现 L72-82 全在写插件取舍——同一坑第 4 次\" --to=watch 2>&1 "
+            }
+          },
+          {
+            "tool": "todo_write",
+            "target": "",
+            "ok": false,
+            "at": 1796143549032,
+            "args": {}
+          },
+          {
+            "tool": "todo_write",
+            "target": "",
+            "ok": true,
+            "at": 1796143553532,
+            "args": {}
+          },
+          {
+            "tool": "activate_tools",
+            "target": "",
+            "ok": true,
+            "at": 1796143585986,
+            "args": {}
+          },
+          {
+            "tool": "memory_project",
+            "target": "",
+            "ok": true,
+            "at": 1796143596453,
+            "args": {}
+          },
+          {
+            "tool": "memory_search",
+            "target": "",
+            "ok": true,
+            "at": 1796143596594,
+            "args": {
+              "query": "月检 弱裁判 拦截.tsv 台账 judge-count 路径"
+            }
+          }
+        ],
+        "expect": "hit",
+        "note": "账本/历史里真出现过（自动生成）"
+      },
+      {
+        "tool": "pwsh",
+        "args": {},
+        "at": 1796143612928,
+        "history": [
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796143543630,
+            "args": {
+              "command": "& \"$env:DSH_HOME\\tools\\bin\\node.exe\" \"D:\\work\\系统\\脚本\\new-error.mjs\" \"只 grep 一个词「选插件」就断言归档版 user.md 里没有打分权重，被问一句才发现 L72-82 全在写插件取舍——同一坑第 4 次\" --to=watch 2>&1 "
+            }
+          },
+          {
+            "tool": "todo_write",
+            "target": "",
+            "ok": false,
+            "at": 1796143549032,
+            "args": {}
+          },
+          {
+            "tool": "todo_write",
+            "target": "",
+            "ok": true,
+            "at": 1796143553532,
+            "args": {}
+          },
+          {
+            "tool": "activate_tools",
+            "target": "",
+            "ok": true,
+            "at": 1796143585986,
+            "args": {}
+          },
+          {
+            "tool": "memory_project",
+            "target": "",
+            "ok": true,
+            "at": 1796143596453,
+            "args": {}
+          },
+          {
+            "tool": "memory_search",
+            "target": "",
+            "ok": true,
+            "at": 1796143596594,
+            "args": {
+              "query": "月检 弱裁判 拦截.tsv 台账 judge-count 路径"
+            }
+          }
+        ],
+        "expect": "pass",
+        "note": "换个工具就不该管（自动生成）"
       }
     ]
   },

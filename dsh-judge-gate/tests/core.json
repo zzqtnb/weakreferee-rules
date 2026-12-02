@@ -734,6 +734,302 @@
         ],
         "expect": "pass",
         "note": "换个工具就不该管（自动生成）"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
+        },
+        "at": 1796168935264,
+        "history": [
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168743933,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168756166,
+            "args": {}
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168768152,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168788841,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168806274,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168822427,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168829689,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168840032,
+            "args": {}
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168844864,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168852122,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168864621,
+            "args": {}
+          },
+          {
+            "tool": "memory_search",
+            "target": "",
+            "ok": true,
+            "at": 1796168872768,
+            "args": {
+              "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
+            }
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168875903,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168888164,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168907924,
+            "args": {}
+          },
+          {
+            "tool": "memory_search",
+            "target": "",
+            "ok": false,
+            "at": 1796168913560,
+            "args": {
+              "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
+            }
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168916464,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168923490,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168930973,
+            "args": {}
+          }
+        ],
+        "expect": "hit",
+        "note": "账本/历史里真出现过（自动生成）"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
+        },
+        "at": 1796168935264,
+        "history": [
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168743933,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168756166,
+            "args": {}
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168768152,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168788841,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168806274,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168822427,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168829689,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168840032,
+            "args": {}
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168844864,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168852122,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168864621,
+            "args": {}
+          },
+          {
+            "tool": "memory_search",
+            "target": "",
+            "ok": true,
+            "at": 1796168872768,
+            "args": {
+              "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
+            }
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168875903,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168888164,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168907924,
+            "args": {}
+          },
+          {
+            "tool": "memory_search",
+            "target": "",
+            "ok": false,
+            "at": 1796168913560,
+            "args": {
+              "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
+            }
+          },
+          {
+            "tool": "memory_read",
+            "target": "",
+            "ok": true,
+            "at": 1796168916464,
+            "args": {}
+          },
+          {
+            "tool": "memory_update",
+            "target": "",
+            "ok": true,
+            "at": 1796168923490,
+            "args": {}
+          },
+          {
+            "tool": "memory_remember",
+            "target": "",
+            "ok": true,
+            "at": 1796168930973,
+            "args": {}
+          }
+        ],
+        "expect": "pass",
+        "note": "换个工具就不该管（自动生成）"
       }
     ],
     "DELIVER-NO-READ-01": [

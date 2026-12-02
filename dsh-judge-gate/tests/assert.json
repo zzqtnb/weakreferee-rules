@@ -571,6 +571,188 @@
         ],
         "expect": "pass",
         "note": "换个工具就不该管（自动生成）"
+      },
+      {
+        "tool": "pwsh",
+        "args": {
+          "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
+        },
+        "at": 1796145371268,
+        "history": [
+          {
+            "tool": "grep",
+            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+            "ok": true,
+            "at": 1796145328449,
+            "args": {
+              "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+              "pattern": "台账|补跑"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145328630,
+            "args": {
+              "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
+            }
+          },
+          {
+            "tool": "read",
+            "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
+            "ok": true,
+            "at": 1796145333885,
+            "args": {
+              "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
+            }
+          },
+          {
+            "tool": "activate_tools",
+            "target": "",
+            "ok": true,
+            "at": 1796145333932,
+            "args": {}
+          },
+          {
+            "tool": "skill",
+            "target": "",
+            "ok": true,
+            "at": 1796145339825,
+            "args": {
+              "name": "dsh-host-local-rpc-cookie-invoke"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145339874,
+            "args": {
+              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145347092,
+            "args": {
+              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145357421,
+            "args": {
+              "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
+            }
+          },
+          {
+            "tool": "write",
+            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
+            "ok": true,
+            "at": 1796145368216,
+            "args": {
+              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
+            }
+          }
+        ],
+        "expect": "hit",
+        "note": "账本/历史里真出现过（自动生成）"
+      },
+      {
+        "tool": "read",
+        "args": {
+          "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
+        },
+        "at": 1796145371268,
+        "history": [
+          {
+            "tool": "grep",
+            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+            "ok": true,
+            "at": 1796145328449,
+            "args": {
+              "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+              "pattern": "台账|补跑"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145328630,
+            "args": {
+              "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
+            }
+          },
+          {
+            "tool": "read",
+            "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
+            "ok": true,
+            "at": 1796145333885,
+            "args": {
+              "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
+            }
+          },
+          {
+            "tool": "activate_tools",
+            "target": "",
+            "ok": true,
+            "at": 1796145333932,
+            "args": {}
+          },
+          {
+            "tool": "skill",
+            "target": "",
+            "ok": true,
+            "at": 1796145339825,
+            "args": {
+              "name": "dsh-host-local-rpc-cookie-invoke"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145339874,
+            "args": {
+              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145347092,
+            "args": {
+              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
+            }
+          },
+          {
+            "tool": "pwsh",
+            "target": "",
+            "ok": true,
+            "at": 1796145357421,
+            "args": {
+              "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
+            }
+          },
+          {
+            "tool": "write",
+            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
+            "ok": true,
+            "at": 1796145368216,
+            "args": {
+              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
+            }
+          }
+        ],
+        "expect": "pass",
+        "note": "换个工具就不该管（自动生成）"
       }
     ]
   },

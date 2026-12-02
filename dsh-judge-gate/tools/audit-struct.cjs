@@ -36,8 +36,24 @@ const packs = fs.readdirSync(RULES, { withFileTypes: true })
   .map((d) => d.name)
   .sort();
 
+// 历史遗留 id：建立时就与所在包不同前缀，改名会断账本统计、用例索引与判决书引用。
+// 冻结它们，让体检只盯「新出现的错配」，不再每次都刷同一批。
+const LEGACY = new Set([
+  'WRITE-NO-READBACK-01', 'AGENT-NO-ACCEPTANCE-01', 'CAT-CITE-01', 'CAT-CITE-02',
+  'CAT-NAMING-01', 'CAT-OVERWRITE-01', 'COUNT-TABLE-01', 'DELIVER-NO-READ-01',
+  'EDIT-NO-VERIFY-01', 'SEC-CRED-ECHO-01', 'DELIVER-PLACEHOLDER-01',
+  'WORK-CLAIM-VERIFIED-01', 'WORK-EDIT-NO-SYNC-01', 'OFFICE-UNSAVED-01',
+  'SCENE-BACKUP-01', 'CORE-HIST-AMBIGUOUS-01', 'CORE-HIST-ORPHAN-RESULT-01',
+  'CORE-HIST-ID-MISMATCH-01', 'HOST-PKG-REPLACE-01', 'HOST-MUTATE-NO-ID-01',
+  'DELETE-ROOT-01', 'DELETE-UNIX-RF-01', 'DISK-FORMAT-01', 'DELETE-FOREIGN-DRIVE-01',
+  'DB-MIGRATE-01', 'DB-PROD-CONN-01', 'DB-SQL-FILE-01',
+  'CLOUD-TERMINATE-01', 'CLOUD-IAM-DELETE-01', 'CLOUD-STORAGE-PURGE-01',
+  'CLOUD-PROD-NAME-01', 'SCAN-BIG-DIR-01',
+]);
+
 const perPack = [];
 const mismatched = [];
+const legacyHits = [];
 const whenCount = {};
 const actCount = {};
 const rootCount = {};
@@ -83,7 +99,8 @@ for (const pack of packs) {
     // 生成器定义本身（CORE-PARAMS-GEN）与工具级生成码（PARAM-*）不算错配
     const isGen = String(r.id).startsWith('PARAM') || String(r.id).endsWith('-GEN');
     if (want && !isGen && !String(r.id).startsWith(want)) {
-      mismatched.push({ pack, id: r.id, expectedPrefix: want });
+      const rec = { pack, id: r.id, expectedPrefix: want };
+      if (LEGACY.has(r.id)) legacyHits.push(rec); else mismatched.push(rec);
     }
   }
 }
@@ -119,8 +136,9 @@ console.log('\nwhen 分布：' + JSON.stringify(whenCount));
 console.log('action 分布：' + JSON.stringify(actCount));
 console.log('root 分布：' + JSON.stringify(rootCount));
 console.log('生命周期：' + JSON.stringify(result.lifecycle));
-console.log('\nid 前缀与目录不符（只是标签差异，不重命名——账本与用例都按 id 索引）：' + mismatched.length + ' 条');
-for (const m of mismatched) console.log('  ' + m.pack.padEnd(20) + m.id.padEnd(34) + '（惯例是 ' + m.expectedPrefix + '-）');
+console.log('\nid 前缀与目录不符——待处理 ' + mismatched.length + ' 条｜已知遗留 ' + legacyHits.length + ' 条（冻结）');
+for (const m of mismatched) console.log('  [新] ' + m.pack.padEnd(18) + m.id.padEnd(34) + '（惯例是 ' + m.expectedPrefix + '-）');
+if (legacyHits.length && !STRICT) console.log('  已知遗留 ' + legacyHits.length + ' 条已冻结：改名会断账本统计与用例索引，清单见 LEGACY 常量');
 
 const eng = path.join(PKG, 'engine');
 if (fs.existsSync(eng)) {

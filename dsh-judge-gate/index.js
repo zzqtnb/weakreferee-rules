@@ -38,6 +38,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renam
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
+import { randomUUID } from 'node:crypto';
 import { appendHits } from './engine/hitlog.js';
 
 export const name = 'judge-gate';
@@ -55,7 +56,7 @@ const SELF_DIR = dirname(SELF_PATH);
 // 依据是再犯率实测：四条常驻判据占全部命中的六成以上、97.7% 是同一会话里反复提同一句，
 // 人早知道的事再说一遍只是占屏幕。名单在 data/once-rules.json（文件不存在＝功能关闭），
 // 拦下档永不折叠；折叠只是不再重复说，账本照记、统计照样数得到。
-let onceCache = { mtime: 0, ids: new Set() };
+let onceCache = { mtime: 0, ids: new Set(), dayIds: new Set() };
 function foldOnce(top, idOf, call) {
   const file = join(SELF_DIR, 'data', 'once-rules.json');
   let st;
@@ -63,10 +64,10 @@ function foldOnce(top, idOf, call) {
   if (st.mtimeMs !== onceCache.mtime) {
     try {
       const cfg = JSON.parse(readFileSync(file, 'utf8'));
-      onceCache = { mtime: st.mtimeMs, ids: new Set(cfg.rules || []) };
+      onceCache = { mtime: st.mtimeMs, ids: new Set(cfg.rules || []), dayIds: new Set(cfg.dayRules || []) };
     } catch { return []; }
   }
-  if (!onceCache.ids.size) return [];
+  if (!onceCache.ids.size && !onceCache.dayIds.size) return [];
   // 会话键自己算，不借 apply 里的 sessionOf/sidOf——那俩是 apply 内部的局部函数，
   // 模块级的 foldOnce 引用它们就直接 ReferenceError（2026-12-02 实测：折叠整段静默失效、
   // warn-seen.json 一直不生成，就是这一句在抛）。825 行传进来的 session 已经是字符串。
@@ -81,8 +82,10 @@ function foldOnce(top, idOf, call) {
   let dirty = false;
   for (const h of top) {
     const id = idOf(h);
-    if (h.action === 'block' || !onceCache.ids.has(id)) continue;
-    const k = key + '|' + id;
+    if (h.action === 'block' || !(onceCache.ids.has(id) || onceCache.dayIds.has(id))) continue;
+    // dayRules 里的判据按天只提一次（跨会话也算过），其余按会话只提一次
+    const isDay = onceCache.dayIds.has(id);
+    const k = (isDay ? 'DAY|' + new Date().toISOString().slice(0, 10) : key) + '|' + id;
     if (seen[k]) { folded.push(id); continue; }
     seen[k] = 1;
     dirty = true;
@@ -542,11 +545,85 @@ export function apply(ctx, config) {
         lastFail = { tool: (exec && exec.name) || '?', at: Date.now() };
       } catch { /* 观测失败不影响调用 */ }
     };
+    // ── 结果面判据（when:"tool:post"）：工具跑完、结果交给模型之前判一次
+    //    挂宿主的 tools/post-execute waterfall（不是 tools/result——那个结果已冻结，只能看）。
+    //    只附加一句提示，不改结果、不阻断：post 阶段 block 会把历史 ok 记成 false，
+    //    连带触发 CROSS-RETRY / CROSS-BLIND 那一串，代价比收益大。
+    const postText = (result) => {
+      try {
+        const c = result && result.content;
+        if (typeof c === 'string') return c;
+        if (Array.isArray(c)) {
+          let t = '';
+          for (const b of c) if (b && b.type === 'text' && typeof b.text === 'string') t += b.text + '\n';
+          return t;
+        }
+      } catch { /* 取不到就当空 */ }
+      return '';
+    };
+    const seenPost = new Set();
+    let postLogN = 0;
+    const onPost = async (exec, result, next) => {
+      // 诊断线索：证明钩子被调用过（最多 50 行，够了就停）
+      try {
+        if (postLogN < 50) {
+          postLogN += 1;
+          appendFileSync(join(SELF_DIR, 'data', 'post-hook.log'),
+            [nowStamp(), (exec && exec.name) || '?', (exec && exec.callId) || '-', judgePost ? 'ready' : 'null', String(postText(result)).slice(0, 40).replace(/[\t\r\n]+/g, ' ')].join('\t') + '\n', 'utf8');
+        }
+      } catch { /* 日志失败不影响判定 */ }
+      // 先把决定权交回后续插件（spill 会在这之后改 content），再按最终结果判
+      const decision = await next();
+      try {
+        const cid = exec && exec.callId;
+        if (cid) {
+          if (seenPost.has(cid)) return decision;   // 根 ctx 与 agent ctx 各挂一次，同一调用只判一次
+          seenPost.add(cid);
+          if (seenPost.size > 200) seenPost.clear();
+        }
+        // Session v4 的 additionalContexts 只收完整 UserMessage（role/content/source/id）。
+        // 2026-12-02 实测：塞裸 content block 会被宿主原样写进 agent/inbox/spliced.inserted，
+        // 下次加载读回时 v4 校验报 "format v4 message requires a producer-owned source kind"，
+        // 整条会话历史判 corrupt。所以这里既发消息也兜底下游：谁都别再往这条路上塞裸 block。
+        const asSessionMessage = (item, fallbackSummary) => {
+          if (item && typeof item === 'object' && typeof item.role === 'string'
+            && item.source && typeof item.source.kind === 'string'
+            && item.source.kind.length > 0 && item.source.kind !== 'plugin') return item;
+          const text = item && typeof item.text === 'string' ? item.text
+            : item && Array.isArray(item.content)
+              ? item.content.map((b) => (b && typeof b.text === 'string' ? b.text : '')).join('') : '';
+          if (!text) return null;
+          return {
+            id: randomUUID(),
+            role: 'user',
+            content: [{ type: 'text', text }],
+            source: { kind: 'judge-gate', form: 'notice', summary: fallbackSummary || '弱裁判·事后' },
+          };
+        };
+        const base = decision && typeof decision === 'object' ? decision : { kind: 'accept' };
+        const ctxs = [...((base.additionalContexts) || [])];
+        const v = judgePost ? judgePost(exec, result, postText(result)) : null;
+        if (v && v.message) {
+          ctxs.push({
+            id: randomUUID(),
+            role: 'user',
+            content: [{ type: 'text', text: '[弱裁判·事后] ' + v.message + (v.fix ? '（' + v.fix + '）' : '') }],
+            source: { kind: 'judge-gate', form: 'notice', summary: '弱裁判·事后 ' + (v.id || '判据') },
+          });
+        }
+        const normalized = ctxs.map((item) => asSessionMessage(item, '弱裁判·事后')).filter(Boolean);
+        if (normalized.length === 0) return base;
+        return { ...base, additionalContexts: normalized };
+      } catch (e) {
+        return decision;   // 事后判据自己出错绝不牵连这次调用
+      }
+    };
     const attach = (agent) => {
       try {
         const actx = agent && agent.ctx;
         if (!actx || typeof actx.on !== 'function' || actx === ctx) return;
         actx.on('tools/result', onResult);
+        actx.on('tools/post-execute', onPost);
       } catch { /* 单个 agent 挂不上不影响别的 */ }
     };
     // 软注入：agents 服务在时回调才跑；宿主没有这个服务时整段静默，闸照常工作。
@@ -560,6 +637,12 @@ export function apply(ctx, config) {
       });
     } catch (err) {
       ctx.logger?.warn?.(`[judge-gate] J15 观测没注册上：${err && err.message ? err.message : err}（闸照常工作）`);
+    }
+    // 结果面判据：根 ctx 也挂一份（同一调用用 callId 去重，双挂只判一次）
+    try {
+      if (typeof ctx.on === 'function') ctx.on('tools/post-execute', onPost);
+    } catch (err2) {
+      ctx.logger?.warn?.(`[judge-gate] 事后判据没挂上：${err2 && err2.message ? err2.message : err2}（闸照常工作）`);
     }
   }
 
@@ -579,6 +662,10 @@ export function apply(ctx, config) {
   // 回复级判据（when:"reply"）：话已经发出去了，宿主这一侧拦不了，只做记账；
   // 真正的拦发生在发话之前——CLI `weakreferee-cli.js reply --text <草稿>`。
   let judgeReply = null;
+  // 声明必须与 judgeReply 同级（在外层）：装载段的 try 在外层作用域里给 judgePost 赋值，
+  // 若把它声明进 activate（内层），那次赋值就是 ReferenceError，被 catch 静默吃掉，
+  // 表现为「钩子挂上了、日志证明 onPost 被调用，但 judgePost 永远是 null」。
+  let judgePost = null;
   const onSessionEvent = (session, event) => {
     try {
       if (!event || event.type !== 'assistant/message') return;
@@ -670,6 +757,28 @@ export function apply(ctx, config) {
       }
       // 引擎接上了：告诉参数表「别自作主张判了」——它退成 JSON 容错 + 备份 + J14。
       // 2026-11-24 六条裁定之一：同一件事只能有一个判定者，两套并存就是两套标准。
+      {
+        const postR = ex.rules.filter((r) => (r.when || '') === 'tool:post');
+        if (postR.length) {
+          judgePost = (exec, result, txt) => {
+            try {
+              const e3 = JE.judgeEx({
+                when: 'tool:post',
+                tool: String((exec && exec.name) || '*'),
+                args: (exec && exec.arguments) || {},
+                resultText: String(txt || ''),
+                result,
+              }, postR);
+              const hs = ((e3 && e3.hits) || []).filter((h) => !h.error);
+              if (!hs.length) return null;
+              const h = hs[0];
+              const rid = h.ruleId || (h.rule && h.rule.id) || '?';
+              const rr = h.rule || null;
+              return { id: rid, message: h.message || (rr && rr.message) || '', fix: h.fix || (rr && rr.fix) || '' };
+            } catch { return null; }
+          };
+        }
+      }
       if (engineRuleCount > 0) process.env.DSH_JUDGE_ENGINE_PRIMARY = '1';
       else delete process.env.DSH_JUDGE_ENGINE_PRIMARY;
       shadowJudge = (call) => {

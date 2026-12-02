@@ -116,13 +116,29 @@ function probeTool(rule, hitTool) {
   return TOOLS.find((t) => t !== hitTool && !ap.includes(t)) || 'read';
 }
 
+
+// 依赖磁盘现状的判据：用例一旦脱敏（把 D:\work 之类换掉）就会失效，
+// 因为 fileExistsBefore / fileAnchorMissing 这类条件要读真实文件。自动生成时一律跳过。
+const DISK_TYPES = new Set(['fileLacksBom', 'fileHasBom', 'fileAnchorMissing', 'fileAnchorMultiple',
+  'fileExistsBefore', 'fileTextHit', 'fileNewerThan', 'fileNewerThanProcessStart']);
+function touchesDisk(cond) {
+  if (!cond || typeof cond !== 'object') return false;
+  if (typeof cond.type === 'string' && DISK_TYPES.has(cond.type)) return true;
+  for (const k of ['all', 'any']) {
+    if (Array.isArray(cond[k]) && cond[k].some(touchesDisk)) return true;
+  }
+  if (cond.not && touchesDisk(cond.not)) return true;
+  return false;
+}
+
 const cases = {};
-let pos = 0, neg = 0, skipLowFreq = 0, badPos = 0, badNeg = 0;
+let pos = 0, neg = 0, skipLowFreq = 0, skipDisk = 0, badPos = 0, badNeg = 0;
 const detail = [];
 for (const [id, list] of hitMap) {
   if (list.length < MIN) { skipLowFreq++; continue; }
   const rule = byId.get(id);
   if (!rule) continue;
+  if (touchesDisk(rule.condition)) { skipDisk++; continue; }
   const call = list[0];
   // 复核正例：单判必须命中
   let okPos = false;
@@ -163,7 +179,7 @@ console.log('已在手写用例里的判据：' + handIds.size + ' 条（这些�
 const out = { pack: 'generated', note: '由 tools/gen-cases.cjs 从真实调用流生成；--apply 覆盖写，手写用例不在这个文件里', cases };
 console.log('== 种子生成 ==');
 console.log('真实调用 ' + calls.length + ' 条｜装载判据 ' + rules.length + ' 条｜命中过的判据 ' + hitMap.size + ' 条');
-console.log('生成：正例 ' + pos + '｜反例 ' + neg + '｜判据 ' + ids.length + ' 条｜低于 --min=' + MIN + ' 跳过 ' + skipLowFreq);
+console.log('生成：正例 ' + pos + '｜反例 ' + neg + '｜判据 ' + ids.length + ' 条｜低于 --min=' + MIN + ' 跳过 ' + skipLowFreq + '｜磁盘类跳过 ' + skipDisk + '｜');
 console.log('复核淘汰：正例判不出 ' + badPos + '｜反例仍命中 ' + badNeg);
 const byPack = {};
 for (const d of detail) byPack[d.pack || '?'] = (byPack[d.pack || '?'] || 0) + 1;

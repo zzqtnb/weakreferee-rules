@@ -36,7 +36,8 @@ const rs = JE.load(dirs, JE.ENV);
 const declared = new Set(rs.rules.map((r) => r.id));   // 手写判据；generator 展开出来的派生规则不在其内
 const pre = EX.expandAll(rs.rules, { dir: path.join(BASE, 'lib') }).rules
   // 2026-12-02 批次六：reply 阶段判据（when:"reply"）也要跑用例，不能只跑 tool:pre
-  .filter((r) => ['tool:pre', 'reply'].includes(r.when || 'tool:pre'));
+  // 2026-12-02 tool:post：结果面判据（when:"tool:post"）同理，漏了这里新用例一条不跑、还报 exit 0
+  .filter((r) => ['tool:pre', 'reply', 'tool:post'].includes(r.when || 'tool:pre'));
 
 let total = 0, pass = 0, fail = 0, skipped = 0, exempt = 0;
 const fails = [], missing = [];
@@ -72,6 +73,9 @@ for (const r of pre) {
     }
     if (typeof c.at === 'number') call.at = c.at;
     if (c.replyText !== undefined) call.replyText = c.replyText;
+    // tool:post 用例外：结果正文与结果对象（isError 等），缺这两个字段的 post 判据恒不命中
+    if (c.resultText !== undefined) call.resultText = c.resultText;
+    if (c.result !== undefined) call.result = c.result;
     const hits = JE.judgeEx(call, [r]).hits;
     JE.resetHistory();   // 每条用例独立判，别让上一条用例的调用污染本条的历史窗口
     // expect 只断言拦不拦，不绑档位（action 调档不该让用例变红）

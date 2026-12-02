@@ -324,6 +324,7 @@ const CONDITION = Object.assign(
   require('./cond/files.js')(H),
   require('./cond/hist.js')(H),
   require('./cond/cmd.js')(H),
+  require('./cond/res.js')(H),
 );
 
 function expandEnv(s) {
@@ -509,7 +510,8 @@ function hintOf(r, ctx) {
 }
 function judgeEx(call, ruleSet) {
   const hist = Array.isArray(call && call.history) ? call.history : HISTORY;
-  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, call, history: hist, hasHistory: hist.length > 0,
+  // resultText/result 只在 when:"tool:post" 时有值（工具结果已返回）；pre/reply 阶段是 undefined，条件里读它等于读空
+  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, resultText: call.resultText, result: call.result, call, history: hist, hasHistory: hist.length > 0,
     // 「几分钟内」按这次调用自己的时间算：回放历史日志时 Date.now() 是今天，会把所有旧调用都算成超窗
     now: typeof call.at === 'number' ? call.at : Date.now() };
   // 既能收 load() 的返回，也能收裸数组——两个都用过，混用会静默判成「零命中」。
@@ -769,7 +771,7 @@ function appliesScope(a, ctx) {
 function judgeRaw(call, rules) {
   // 自测走这条路：用例可以把「前几次调用」递进来，跨调用条件才判得动
   const rhist = Array.isArray(call && call.history) ? call.history : HISTORY;
-  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, call,
+  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, resultText: call.resultText, result: call.result, call,
     history: rhist, hasHistory: rhist.length > 0,
     now: typeof call.at === 'number' ? call.at : Date.now() };
   const hits = [];

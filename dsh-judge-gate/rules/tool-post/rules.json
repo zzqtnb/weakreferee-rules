@@ -1,0 +1,136 @@
+[
+  {
+    "id": "POST-SILENT-FAIL-01",
+    "root": "E1",
+    "title": "工具返回成功，结果正文却是错误原文",
+    "when": "tool:post",
+    "needs": [],
+    "appliesTo": {
+      "tools": [
+        "pwsh",
+        "node"
+      ]
+    },
+    "condition": {
+      "all": [
+        {
+          "not": {
+            "type": "resultIsError"
+          }
+        },
+        {
+          "type": "resultHeadHit",
+          "head": 240,
+          "pattern": "(fatal:|Cannot find|Cannot change|Access is denied|not recognized|不是内部或外部命令|找不到路径|找不到驱动器|找不到文件|找不到网络路径|驱动器不存在|无法识别|拒绝访问|no such file|ENOENT|UnhandledPromiseRejection|Traceback \\(most recent call last\\))"
+        }
+      ]
+    },
+    "action": "warn",
+    "severity": "B",
+    "message": "这次调用按成功返回了，但结果开头就是报错原文：容易把「跑过了」当成「跑成了」",
+    "fix": "先看这段错误指的是哪一步（路径、权限、命令名），改完重跑；确实不影响结论就在回话里写明哪句错误可以忽略",
+    "reversible": true,
+    "scope": "result",
+    "limits": "只看结果前 240 字，且只对 pwsh/node 生效：read/grep 读日志时正文里出现 Error 是内容，不算这条",
+    "examples": {
+      "hit": [
+        "Get-Item Z:\\nope 但退出码 0、后面还有正常输出",
+        "node -e 读不存在的文件，堆栈被吞但进程 0"
+      ],
+      "pass": [
+        "Get-Content build.log（正文含 Error:，但不在结果开头）",
+        "命令显式 2>$null、输出是正常结果"
+      ]
+    },
+    "version": 2,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "POST-EMPTY-OUTPUT-01",
+    "root": "B4",
+    "title": "工具跑完结果几乎是空的，下一步却按已产出继续",
+    "when": "tool:post",
+    "needs": [],
+    "appliesTo": {
+      "tools": [
+        "grep",
+        "glob",
+        "web_fetch",
+        "web_search",
+        "platform_search"
+      ]
+    },
+    "condition": {
+      "all": [
+        {
+          "not": {
+            "type": "resultIsError"
+          }
+        },
+        {
+          "type": "resultLen",
+          "max": 8
+        }
+      ]
+    },
+    "action": "steer",
+    "severity": "C",
+    "message": "这次调用成功了但结果几乎是空的：空可能是真零命中，也可能是命令根本没跑起来",
+    "fix": "先说清是零命中还是没跑起来（把关键参数或计数打一行出来）；要引用结果就给条数，别用「已拿到」带过",
+    "reversible": true,
+    "scope": "result",
+    "limits": "写类工具（write/edit）默认不回显正文，不纳入；显式静默的命令会误命中，属已知代价",
+    "examples": {
+      "hit": [
+        "Select-String 零命中，返回空",
+        "web_fetch 拿到 0 字节正文（反爬空壳）"
+      ],
+      "pass": [
+        "grep 命中 3 行",
+        "web_fetch 拿到正文"
+      ]
+    },
+    "version": 1,
+    "since": "2026-12-02"
+  },
+  {
+    "id": "POST-SECRET-IN-RESULT-01",
+    "root": "D2",
+    "title": "工具结果里带出密钥或口令原文",
+    "when": "tool:post",
+    "needs": [],
+    "appliesTo": {
+      "tools": [
+        "pwsh",
+        "node",
+        "read",
+        "web_fetch"
+      ]
+    },
+    "condition": {
+      "type": "regexHit",
+      "in": "resultText",
+      "pattern": "(sk-[A-Za-z0-9_-]{16,}|AKIA[0-9A-Z]{16}|gh[pousr]_[A-Za-z0-9]{20,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|(password|passwd|secret|token|api[_-]?key)\\s*[:=]\\s*(?!<|\\$\\{|x{4,}|\\.\\.\\.|your-)\\S{6,})",
+      "flags": "i"
+    },
+    "action": "steer",
+    "severity": "A",
+    "message": "结果里带着密钥或口令原文；这一段会随结果进上下文与记录",
+    "fix": "改成只取键名与长度（例：TOKEN 长度 48、前 4 位 abcd），或先把值打码再输出；要看形状就用掩码",
+    "reversible": true,
+    "scope": "result",
+    "limits": "值至少 6 字符才算；讲「token= 这么写」的文档示例可能误命中，按 fix 打码重跑即可。这一档先只提示、不打码不拦，观察一周再决定是否升级",
+    "examples": {
+      "hit": [
+        "node 打印 process.env 全量，含 sk-live 开头的值",
+        "web_fetch 抓回的 HTML 里内嵌 AKIA 开头的 key"
+      ],
+      "pass": [
+        "read 一份鉴权设计文档，只写 token: <your-token>",
+        "输出里只有 Bearer 字样没有值"
+      ]
+    },
+    "version": 1,
+    "since": "2026-12-02"
+  }
+]

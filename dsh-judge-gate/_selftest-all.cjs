@@ -105,6 +105,7 @@ for (const r of pre) {
     // syncState 类判据读的是盘面，用例要能分别验「一致 / 不一致」：
     // 用例里给 syncState: "same"|"diverged" 就在本条用例期间覆盖
     const prevSync = process.env.WEAKJUDGE_SYNC_STATE;
+    const baseLedger = process.env.DSH_JUDGE_PROMISE_LEDGER;
     if (c.syncState) process.env.WEAKJUDGE_SYNC_STATE = String(c.syncState);
     // tool:post 用例外：结果正文与结果对象（isError 等），缺这两个字段的 post 判据恒不命中
     if (c.resultText !== undefined) call.resultText = c.resultText;
@@ -122,6 +123,37 @@ for (const r of pre) {
       process.env.DSH_JUDGE_PROMISE_LEDGER = path.join(LEDGER_DIR, `${r.id}-${total}.jsonl`);
       call.session = session;
       call.turn = turn;
+    }
+    // 2026-12-05 第二处：用例之间的账本环境不能串——上一条用例塞的 seed 账本会让本条误命中。
+    if (!c.seedPromise && !needPromise && c.expectOpen === undefined && c.expectSettle === undefined) {
+      if (baseLedger === undefined) delete process.env.DSH_JUDGE_PROMISE_LEDGER;
+      else process.env.DSH_JUDGE_PROMISE_LEDGER = baseLedger;
+    }
+    // 2026-12-05：读承诺账本的判据（hasOpenPromise）要能验「账上挂着旧待办」这一面。
+    //   用例给 seedPromise:{agoMs, ruleId?} 就先往本条用例的临时账本里塞一笔 open 并按 agoMs 回拨时间。
+    if (c.noPromiseFile) {
+      // 用例要验「账上没有未结待办」这一面：给一个空账本，别让同批其它用例挂的账串进来
+      const emptyFile = path.join(LEDGER_DIR, `${r.id}-${total}-empty.jsonl`);
+      process.env.DSH_JUDGE_PROMISE_LEDGER = emptyFile;
+      call.session = session;
+      call.turn = turn;
+    }
+    if (c.seedPromise) {
+      const seedFile = path.join(LEDGER_DIR, `${r.id}-${total}-seed.jsonl`);
+      process.env.DSH_JUDGE_PROMISE_LEDGER = seedFile;
+      call.session = session;
+      call.turn = turn;
+      JE.promiseLedger.open(c.seedPromise.ruleId || 'SEED-PROMISE-01', { session, turn }, c.seedPromise.text || 'seed', { file: seedFile });
+      const ago = Number(c.seedPromise.agoMs) || 0;
+      if (ago > 0) {
+        const atOld = Date.now() - ago;
+        const rows = fs.readFileSync(seedFile, 'utf8').split('\n').filter((x) => x.trim()).map((x) => {
+          const o = JSON.parse(x);
+          o.at = atOld;
+          return JSON.stringify(o);
+        });
+        fs.writeFileSync(seedFile, rows.join('\n') + '\n', 'utf8');
+      }
     }
     const hits = JE.judgeEx(call, [r]).hits;
     JE.resetHistory();   // 每条用例独立判，别让上一条用例的调用污染本条的历史窗口

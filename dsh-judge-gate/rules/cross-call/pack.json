@@ -9,7 +9,7 @@
 
                   },
     "loadOrder":  30,
-    "rules":  6,
+    "rules": 7,
     "ruleIds":  [
                     "CROSS-RETRY-01",
                     "CROSS-BLIND-01",

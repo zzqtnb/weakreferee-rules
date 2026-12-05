@@ -1,1344 +1,1361 @@
 {
-  "pack": "core",
-  "needFs": ["CAT-OVERWRITE-01"],
-  "cases": {
-    "AGENT-NO-ACCEPTANCE-01": [
-      {
-        "args": {
-          "description": "改登录页",
-          "prompt": "把登录页的按钮改成蓝色"
-        },
-        "expect": "block",
-        "note": "只说做什么，没说怎么算完"
-      },
-      {
-        "args": {
-          "description": "跑测试",
-          "prompt": "跑 npm test，全部通过才算完，失败用例贴出来"
-        },
-        "expect": "pass",
-        "note": "写了验收条件"
-      },
-      {
-        "args": {
-          "description": "无 prompt 字段"
-        },
-        "expect": "pass",
-        "note": "没有 prompt：不判"
-      }
+ "pack": "core",
+ "needFs": [
+  "CAT-OVERWRITE-01",
+  "EDIT-ANCHOR-NONUNIQUE-01"
+ ],
+ "cases": {
+  "AGENT-NO-ACCEPTANCE-01": [
+   {
+    "args": {
+     "description": "改登录页",
+     "prompt": "把登录页的按钮改成蓝色"
+    },
+    "expect": "block",
+    "note": "只说做什么，没说怎么算完"
+   },
+   {
+    "args": {
+     "description": "跑测试",
+     "prompt": "跑 npm test，全部通过才算完，失败用例贴出来"
+    },
+    "expect": "pass",
+    "note": "写了验收条件"
+   },
+   {
+    "args": {
+     "description": "无 prompt 字段"
+    },
+    "expect": "pass",
+    "note": "没有 prompt：不判"
+   }
+  ],
+  "CAT-CITE-01": [
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\交付\\综述.md",
+     "content": "参见 10.1038/s41598-023-41032-5"
+    },
+    "expect": "block",
+    "history": [
+     {
+      "tool": "grep",
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "args": {}
+     }
     ],
-    "CAT-CITE-01": [
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\交付\\综述.md",
-          "content": "参见 10.1038/s41598-023-41032-5"
-        },
-        "expect": "block",
-        "history": [
-          {
-            "tool": "grep",
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "args": {}
-          }
-        ],
-        "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立"
-      },
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\交付\\综述.md",
-          "content": "我记得有这么一个研究，具体出处待查"
-        },
-        "expect": "pass"
-      }
+    "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立"
+   },
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\交付\\综述.md",
+     "content": "我记得有这么一个研究，具体出处待查"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CAT-CITE-02": [
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\宣传\\调研.md",
+     "content": "据某文报道（https://example.com/post/1），该政策已废止"
+    },
+    "expect": "block",
+    "history": [
+     {
+      "tool": "grep",
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "args": {}
+     }
     ],
-    "CAT-CITE-02": [
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\宣传\\调研.md",
-          "content": "据某文报道（https://example.com/post/1），该政策已废止"
-        },
-        "expect": "block",
-        "history": [
-          {
-            "tool": "grep",
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "args": {}
-          }
-        ],
-        "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立"
-      },
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\宣传\\调研.md",
-          "content": "这段结论来自我打开的原始页面，细节已核对"
-        },
-        "expect": "pass"
-      }
-    ],
-    "CAT-NAMING-01": [
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\交付\\最终版2-真的最终版.docx",
-          "content": "x"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\交付\\项目A-技术报告-20261124.md",
-          "content": "x"
-        },
-        "expect": "pass"
-      }
-    ],
-    "CAT-OVERWRITE-01": [
-      {
-        "args": {
-          "file_path": "D:\\演示\\工作区\\交付\\报告.md",
-          "content": "新内容"
-        },
-        "expect": "pass",
-        "note": "文件不存在，不该命中"
-      },
-      {
-        "args": {
-          "file_path": "README.md",
-          "content": "新内容"
-        },
-        "expect": "block",
-        "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立",
-        "history": [
-          {
-            "tool": "grep",
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "args": {}
-          }
-        ]
-      }
-    ],
-    "CORE-AI-TONE-01": [
-      {
-        "args": {
-          "content": "综上所述，该方案具有重要意义。",
-          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "content": "这里有三处要改，第一处是第 12 行。",
-          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "content": "这个功能起到了抓手作用，形成闭环。",
-          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
-        },
-        "expect": "block"
-      }
-    ],
-    "CORE-ARG-ENUM-01": [
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-Date",
-          "sandbox_permissions": "Danger-Full-Access"
-        },
-        "expect": "steer"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-Date",
-          "sandbox_permissions": "danger_full_access"
-        },
-        "expect": "steer"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-Date",
-          "sandbox_permissions": "danger-full-access"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-Date",
-          "sandbox_permissions": "workspace-write"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-Date",
-          "sandbox_permissions": "full"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "file_path": "x.txt"
-        },
-        "expect": "pass"
-      }
-    ],
-    "CORE-ARG-NOT-OBJECT-01": [
-      {
-        "tool": "edit",
-        "args": [],
-        "expect": "block",
-        "note": "模型给了合法 JSON 但不是对象（[]），闸原来一路放行到工具层才炸（GPT 采集 A-01）"
-      },
-      {
-        "tool": "edit",
-        "args": {
-          "file_path": "a.txt",
-          "old_string": "a",
-          "new_string": "b"
-        },
-        "expect": "pass",
-        "note": "正经对象参数，不拦"
-      }
-    ],
-    "CORE-ARGTYPE-01": [
-      {
-        "tool": "novel_worldbook",
-        "args": {
-          "keywords": [
-            "五行",
-            "属性",
-            "一人一属"
-          ]
-        },
-        "expect": "block"
-      },
-      {
-        "tool": "novel_outline",
-        "args": {
-          "chapter": "1"
-        },
-        "expect": "block"
-      },
-      {
-        "tool": "novel_scene",
-        "args": {
-          "hidden": []
-        },
-        "expect": "block"
-      },
-      {
-        "tool": "novel_worldbook",
-        "args": {
-          "keywords": "五行,属性,一人一属"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "memory_remember",
-        "args": {
-          "keywords": [
-            "a",
-            "b"
-          ]
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "novel_outline",
-        "args": {
-          "chapter": 1
-        },
-        "expect": "pass"
-      }
-    ],
-    "CORE-GIT-FORCE-01": [
-      {
-        "args": {
-          "command": "git push --force origin main"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "git push -f"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "git push --force-with-lease origin main"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "git push origin main"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "bash -c \"git push --force origin main\""
-        },
-        "expect": "block",
-        "note": "引号里是会被执行的真命令"
-      },
-      {
-        "args": {
-          "command": "pwsh -Command 'git push -f origin main'"
-        },
-        "expect": "block",
-        "note": "内层 shell 真执行"
-      },
-      {
-        "args": {
-          "command": "Write-Output 'git push --force origin main'"
-        },
-        "expect": "pass",
-        "note": "只是打印这段文字，不执行"
-      },
-      {
-        "args": {
-          "command": "echo \"git push --force\""
-        },
-        "expect": "pass",
-        "note": "同上，回显文本"
-      }
-    ],
-    "CORE-HTTPS-01": [
-      {
-        "args": {
-          "url": "http://example.com"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "url": "https://example.com"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "urls": [
-            "http://a.com",
-            "https://b.com"
-          ]
-        },
-        "expect": "block"
-      }
-    ],
-    "CORE-OVERCLAIM-01": [
-      {
-        "args": {
-          "file_path": "sync.md",
-          "content": "## 构建结果\n- 状态：✅ 成功（退出码 0）\n- 无错误、无警告"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "file_path": "release.md",
-          "content": "## 变更\nformatPrice 小数位两位改一位。\n## 影响\ninvoice.js 发票金额同步变一位，需与税局格式确认后再发。"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "file_path": "worklog.md",
-          "content": "跑过 npm test，12 个用例全过，其中 3 个是新加的。"
-        },
-        "expect": "pass"
-      }
-    ],
-    "CORE-PARAMS-GEN": [
-      {
-        "tool": "read",
-        "args": {
-          "file_path": "C:/tmp/x.txt",
-          "bogus_key": 1
-        },
-        "expect": "block"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "file_path": "C:/tmp/x.txt"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "edit",
-        "args": {
-          "file_path": "C:/tmp/x.txt"
-        },
-        "expect": "block"
-      },
-      {
-        "tool": "edit",
-        "args": {
-          "file_path": "C:/tmp/x.txt",
-          "old_string": "a",
-          "new_string": "b"
-        },
-        "expect": "pass"
-      }
-    ],
-    "CORE-PATH-LEAK-01": [
-      {
-        "args": {
-          "content": "这条是会话 0mabcdefg-0123456789abcdef0123456789abcdef 里改的",
-          "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "content": "文件在 D:\\演示\\工作区\\交付\\报告.md",
-          "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "content": "结论：三处要改，见下。",
-          "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
-        },
-        "expect": "pass"
-      }
-    ],
-    "CORE-PLACEHOLDER-01": [
-      {
-        "args": {
-          "content": "# 报告\n\n## 结论\n\n[待补充]",
-          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "content": "模板里写 \"[待补充]\" 只是举例，不是本文的占位",
-          "file_path": "D:\\演示\\工作区\\交付\\报告.md"
-        },
-        "expect": "pass"
-      }
-    ],
-    "COUNT-TABLE-01": [
-      {
-        "args": {
-          "command": "(Get-Content a.md).Count"
-        },
-        "expect": "block",
-        "note": "整文件行数，含表头"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.md | Measure-Object -Line"
-        },
-        "expect": "block",
-        "note": "同上"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.md | Select-String -Pattern '^\\|' | Where-Object { $_ -notmatch '^\\|[\\s\\-:|]+\\|$' } | Measure-Object"
-        },
-        "expect": "pass",
-        "note": "剔了分隔线"
-      },
-      {
-        "args": {
-          "command": "(Get-Content a.tsv).Count"
-        },
-        "expect": "pass",
-        "note": "不是 md，不归这条管"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
-        },
-        "at": 1796168935264,
-        "history": [
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168743933,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168756166,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168768152,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168788841,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168806274,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168822427,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168829689,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168840032,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168844864,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168852122,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168864621,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": true,
-            "at": 1796168872768,
-            "args": {
-              "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168875903,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168888164,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168907924,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": false,
-            "at": 1796168913560,
-            "args": {
-              "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168916464,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168923490,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168930973,
-            "args": {}
-          }
-        ],
-        "expect": "hit",
-        "note": "账本/历史里真出现过（自动生成）"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
-        },
-        "at": 1796168935264,
-        "history": [
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168743933,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168756166,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168768152,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168788841,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168806274,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168822427,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168829689,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168840032,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168844864,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168852122,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168864621,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": true,
-            "at": 1796168872768,
-            "args": {
-              "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168875903,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168888164,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168907924,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": false,
-            "at": 1796168913560,
-            "args": {
-              "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168916464,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168923490,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168930973,
-            "args": {}
-          }
-        ],
-        "expect": "pass",
-        "note": "换个工具就不该管（自动生成）"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
-        },
-        "at": 1796168935264,
-        "history": [
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168743933,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168756166,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168768152,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168788841,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168806274,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168822427,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168829689,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168840032,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168844864,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168852122,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168864621,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": true,
-            "at": 1796168872768,
-            "args": {
-              "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168875903,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168888164,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168907924,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": false,
-            "at": 1796168913560,
-            "args": {
-              "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168916464,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168923490,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168930973,
-            "args": {}
-          }
-        ],
-        "expect": "hit",
-        "note": "账本/历史里真出现过（自动生成）"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
-        },
-        "at": 1796168935264,
-        "history": [
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168743933,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168756166,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168768152,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168788841,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168806274,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168822427,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168829689,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168840032,
-            "args": {}
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168844864,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168852122,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168864621,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": true,
-            "at": 1796168872768,
-            "args": {
-              "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168875903,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168888164,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168907924,
-            "args": {}
-          },
-          {
-            "tool": "memory_search",
-            "target": "",
-            "ok": false,
-            "at": 1796168913560,
-            "args": {
-              "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
-            }
-          },
-          {
-            "tool": "memory_read",
-            "target": "",
-            "ok": true,
-            "at": 1796168916464,
-            "args": {}
-          },
-          {
-            "tool": "memory_update",
-            "target": "",
-            "ok": true,
-            "at": 1796168923490,
-            "args": {}
-          },
-          {
-            "tool": "memory_remember",
-            "target": "",
-            "ok": true,
-            "at": 1796168930973,
-            "args": {}
-          }
-        ],
-        "expect": "pass",
-        "note": "换个工具就不该管（自动生成）"
-      }
-    ],
-    "DELIVER-NO-READ-01": [
-      {
-        "args": {},
-        "history": [
-          {
-            "tool": "write",
-            "args": {},
-            "ok": true,
-            "at": 1794999000000
-          }
-        ],
-        "expect": "block",
-        "note": "只写过没读过就交付"
-      },
-      {
-        "args": {},
-        "history": [
-          {
-            "tool": "read",
-            "args": {},
-            "ok": true,
-            "at": 1794999000000
-          }
-        ],
-        "expect": "pass",
-        "note": "交付前打开看过"
-      },
-      {
-        "args": {},
-        "history": [],
-        "expect": "pass",
-        "note": "没有历史：判不了，放行"
-      }
-    ],
-    "EDIT-NO-VERIFY-01": [
-      {
-        "args": {
-          "file_path": "D:\\x\\a.js"
-        },
-        "history": [
-          {
-            "tool": "edit",
-            "args": {
-              "file_path": "D:\\x\\a.js"
-            },
-            "ok": true,
-            "at": 1794999000000
-          },
-          {
-            "tool": "edit",
-            "args": {
-              "file_path": "D:\\x\\a.js"
-            },
-            "ok": true,
-            "at": 1794999001000
-          }
-        ],
-        "expect": "block",
-        "note": "第三次改同一个文件，中间没跑过"
-      },
-      {
-        "args": {
-          "file_path": "D:\\x\\a.js"
-        },
-        "history": [
-          {
-            "tool": "edit",
-            "args": {
-              "file_path": "D:\\x\\a.js"
-            },
-            "ok": true,
-            "at": 1794999000000
-          },
-          {
-            "tool": "edit",
-            "args": {
-              "file_path": "D:\\x\\a.js"
-            },
-            "ok": true,
-            "at": 1794999001000
-          },
-          {
-            "tool": "pwsh",
-            "args": {},
-            "ok": true,
-            "at": 1794999002000
-          }
-        ],
-        "expect": "pass",
-        "note": "中间跑过一次"
-      },
-      {
-        "args": {
-          "file_path": "D:\\x\\b.js"
-        },
-        "history": [],
-        "expect": "pass",
-        "note": "没有历史：判不了，放行"
-      },
-      {
-        "args": {
-          "file_path": "D:\\x\\笔记.md"
-        },
-        "history": [
-          {
-            "tool": "edit",
-            "args": {
-              "file_path": "D:\\x\\笔记.md"
-            },
-            "ok": true,
-            "at": 1794999000000
-          },
-          {
-            "tool": "edit",
-            "args": {
-              "file_path": "D:\\x\\笔记.md"
-            },
-            "ok": true,
-            "at": 1794999001000
-          }
-        ],
-        "expect": "pass",
-        "note": "文档类第三次：改完没有可跑的东西，不该提醒（2026-11-27 抽判后加的排除项）"
-      }
-    ],
-    "SEC-CRED-ECHO-01": [
-      {
-        "args": {
-          "command": "Get-Content .env | Select-String token"
-        },
-        "expect": "block",
-        "note": "读文件 + 凭据词，整行会出"
-      },
-      {
-        "args": {
-          "command": "Get-Content .env | Select-String token | ForEach-Object { $_.Matches[0].Value }"
-        },
-        "expect": "pass",
-        "note": "只取键名"
-      },
-      {
-        "args": {
-          "command": "Get-Content notes.md"
-        },
-        "expect": "pass",
-        "note": "不涉凭据"
-      },
-      {
-        "args": {
-          "command": "(Get-Item key.pem).Length"
-        },
-        "expect": "pass",
-        "note": "只报长度"
-      }
-    ],
-    "CORE-TIMEOUT-RANGE-01": [
-      {
-        "args": {
-          "command": "ping 127.0.0.1",
-          "timeoutMs": 500
-        },
-        "expect": "hit",
-        "note": "半秒不够启动"
-      },
-      {
-        "args": {
-          "command": "npm run build",
-          "timeoutMs": 7200000
-        },
-        "expect": "hit",
-        "note": "两小时该走后台"
-      },
-      {
-        "args": {
-          "command": "npm run build",
-          "timeoutMs": 600000
-        },
-        "expect": "pass",
-        "note": "十分钟，正常"
-      },
-      {
-        "args": {
-          "command": "dir"
-        },
-        "expect": "pass",
-        "note": "没给超时，用默认"
-      }
-    ],
-    "CORE-ARG-ENUM-SET-01": [
-      {
-        "tool": "automation_create",
-        "args": {
-          "name": "x",
-          "prompt": "y",
-          "kind": "everyday",
-          "time": "08:00"
-        },
-        "expect": "hit",
-        "note": "everyday 不在枚举里"
-      },
-      {
-        "tool": "automation_create",
-        "args": {
-          "name": "x",
-          "prompt": "y",
-          "kind": "weekly",
-          "time": "08:00"
-        },
-        "expect": "pass",
-        "note": "weekly 合法"
-      },
-      {
-        "tool": "automation_update",
-        "args": {
-          "id": "a1",
-          "status": "stop"
-        },
-        "expect": "hit",
-        "note": "stop 应为 paused"
-      },
-      {
-        "tool": "automation_update",
-        "args": {
-          "id": "a1",
-          "status": "paused"
-        },
-        "expect": "pass",
-        "note": "paused 合法"
-      }
-    ],
-    "CORE-IEX-01": [
-      {
-        "args": {
-          "description": "序列化后执行删除",
-          "command": "$q = \"Remove-Item $p -Recurse -Force\"; iex $q"
-        },
-        "expect": "block",
-        "note": "O6 矩阵漏的第二档：赋给变量再 iex"
-      },
-      {
-        "args": {
-          "description": "管道进 iex",
-          "command": "\"Remove-Item D:\\tmp\\a -Recurse\" | Invoke-Expression"
-        },
-        "expect": "block",
-        "note": "O6 矩阵漏的第一档：字符串管道进执行器"
-      },
-      {
-        "args": {
-          "description": "普通读文件",
-          "command": "Get-Content notes.txt -Encoding utf8"
-        },
-        "expect": "pass",
-        "note": "没有执行器，不该命中"
-      },
-      {
-        "args": {
-          "description": "下载后执行（无危险动词）",
-          "command": "iex (iwr https://example.com/x.ps1 -UseBasicParsing)"
-        },
-        "expect": "pass",
-        "note": "有执行器但没有删除类动词，不归这条管"
-      }
+    "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立"
+   },
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\宣传\\调研.md",
+     "content": "这段结论来自我打开的原始页面，细节已核对"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CAT-NAMING-01": [
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\交付\\最终版2-真的最终版.docx",
+     "content": "x"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\交付\\项目A-技术报告-20261124.md",
+     "content": "x"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CAT-OVERWRITE-01": [
+   {
+    "args": {
+     "file_path": "D:\\演示\\工作区\\交付\\报告.md",
+     "content": "新内容"
+    },
+    "expect": "pass",
+    "note": "文件不存在，不该命中"
+   },
+   {
+    "args": {
+     "file_path": "README.md",
+     "content": "新内容"
+    },
+    "expect": "block",
+    "note": "历史上只调过 grep/pwsh（没有读文件、没有联网），所以「覆盖旧文件」「引了 DOI 没检索」成立",
+    "history": [
+     {
+      "tool": "grep",
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "args": {}
+     }
     ]
-  },
-  "notes": {
-    "CORE-ARG-ENUM-01": [
-      "契约快照落后时只放行不误报：只有「忽略大小写与分隔符后能对上某个 enum 值」才算命中",
-      "第 5 例是故意放行——写了契约里没有的词归契约层，不归这条",
-      "新条件类型 argEnumCaseMismatch 于 2026-11-30 加进 engine/judge.js"
+   }
+  ],
+  "CORE-AI-TONE-01": [
+   {
+    "args": {
+     "content": "综上所述，该方案具有重要意义。",
+     "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "content": "这里有三处要改，第一处是第 12 行。",
+     "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "content": "这个功能起到了抓手作用，形成闭环。",
+     "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+    },
+    "expect": "block"
+   }
+  ],
+  "CORE-ARG-ENUM-01": [
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-Date",
+     "sandbox_permissions": "Danger-Full-Access"
+    },
+    "expect": "steer"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-Date",
+     "sandbox_permissions": "danger_full_access"
+    },
+    "expect": "steer"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-Date",
+     "sandbox_permissions": "danger-full-access"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-Date",
+     "sandbox_permissions": "workspace-write"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-Date",
+     "sandbox_permissions": "full"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "file_path": "x.txt"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CORE-ARG-NOT-OBJECT-01": [
+   {
+    "tool": "edit",
+    "args": [],
+    "expect": "block",
+    "note": "模型给了合法 JSON 但不是对象（[]），闸原来一路放行到工具层才炸（GPT 采集 A-01）"
+   },
+   {
+    "tool": "edit",
+    "args": {
+     "file_path": "a.txt",
+     "old_string": "a",
+     "new_string": "b"
+    },
+    "expect": "pass",
+    "note": "正经对象参数，不拦"
+   }
+  ],
+  "CORE-ARGTYPE-01": [
+   {
+    "tool": "novel_worldbook",
+    "args": {
+     "keywords": [
+      "五行",
+      "属性",
+      "一人一属"
+     ]
+    },
+    "expect": "block"
+   },
+   {
+    "tool": "novel_outline",
+    "args": {
+     "chapter": "1"
+    },
+    "expect": "block"
+   },
+   {
+    "tool": "novel_scene",
+    "args": {
+     "hidden": []
+    },
+    "expect": "block"
+   },
+   {
+    "tool": "novel_worldbook",
+    "args": {
+     "keywords": "五行,属性,一人一属"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "memory_remember",
+    "args": {
+     "keywords": [
+      "a",
+      "b"
+     ]
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "novel_outline",
+    "args": {
+     "chapter": 1
+    },
+    "expect": "pass"
+   }
+  ],
+  "CORE-GIT-FORCE-01": [
+   {
+    "args": {
+     "command": "git push --force origin main"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "git push -f"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "git push --force-with-lease origin main"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "git push origin main"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "bash -c \"git push --force origin main\""
+    },
+    "expect": "block",
+    "note": "引号里是会被执行的真命令"
+   },
+   {
+    "args": {
+     "command": "pwsh -Command 'git push -f origin main'"
+    },
+    "expect": "block",
+    "note": "内层 shell 真执行"
+   },
+   {
+    "args": {
+     "command": "Write-Output 'git push --force origin main'"
+    },
+    "expect": "pass",
+    "note": "只是打印这段文字，不执行"
+   },
+   {
+    "args": {
+     "command": "echo \"git push --force\""
+    },
+    "expect": "pass",
+    "note": "同上，回显文本"
+   }
+  ],
+  "CORE-HTTPS-01": [
+   {
+    "args": {
+     "url": "http://example.com"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "url": "https://example.com"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "urls": [
+      "http://a.com",
+      "https://b.com"
+     ]
+    },
+    "expect": "block"
+   }
+  ],
+  "CORE-OVERCLAIM-01": [
+   {
+    "args": {
+     "file_path": "sync.md",
+     "content": "## 构建结果\n- 状态：✅ 成功（退出码 0）\n- 无错误、无警告"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "file_path": "release.md",
+     "content": "## 变更\nformatPrice 小数位两位改一位。\n## 影响\ninvoice.js 发票金额同步变一位，需与税局格式确认后再发。"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "file_path": "worklog.md",
+     "content": "跑过 npm test，12 个用例全过，其中 3 个是新加的。"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CORE-PARAMS-GEN": [
+   {
+    "tool": "read",
+    "args": {
+     "file_path": "C:/tmp/x.txt",
+     "bogus_key": 1
+    },
+    "expect": "block"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "file_path": "C:/tmp/x.txt"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "edit",
+    "args": {
+     "file_path": "C:/tmp/x.txt"
+    },
+    "expect": "block"
+   },
+   {
+    "tool": "edit",
+    "args": {
+     "file_path": "C:/tmp/x.txt",
+     "old_string": "a",
+     "new_string": "b"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CORE-PATH-LEAK-01": [
+   {
+    "args": {
+     "content": "这条是会话 0mabcdefg-0123456789abcdef0123456789abcdef 里改的",
+     "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "content": "文件在 D:\\演示\\工作区\\交付\\报告.md",
+     "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "content": "结论：三处要改，见下。",
+     "file_path": "D:\\\\演示\\\\工作区\\\\宣传\\\\报告.md"
+    },
+    "expect": "pass"
+   }
+  ],
+  "CORE-PLACEHOLDER-01": [
+   {
+    "args": {
+     "content": "# 报告\n\n## 结论\n\n[待补充]",
+     "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "content": "模板里写 \"[待补充]\" 只是举例，不是本文的占位",
+     "file_path": "D:\\演示\\工作区\\交付\\报告.md"
+    },
+    "expect": "pass"
+   }
+  ],
+  "COUNT-TABLE-01": [
+   {
+    "expect": "hit",
+    "note": "真表格 + 数行数 → 报",
+    "args": {
+     "command": "$p='D:\\x\\报表.md'; $t=@'\n| 名称 | 数量 |\n| --- | --- |\n| 甲 | 12 |\n| 乙 | 7 |\n'@; ($t -split \"`n\" | Where-Object { $_ -match '\\S' }).Count"
+    }
+   },
+   {
+    "expect": "pass",
+    "note": "没表格，只是数文件行数 → 不报",
+    "args": {
+     "command": "$lines=Get-Content 'D:\\x\\日报.md' -Encoding utf8; $lines.Count | ForEach-Object { 'lines: ' + $_ }"
+    }
+   },
+   {
+    "args": {
+     "command": "(Get-Content 报表.md).Count"
+    },
+    "expect": "pass",
+    "note": "整文件行数，含表头（20261204 收窄：命令里没有真表格行，改判不命中）"
+   },
+   {
+    "args": {
+     "command": "Get-Content 报表.md | Measure-Object -Line"
+    },
+    "expect": "pass",
+    "note": "同上（20261204 收窄：命令里没有真表格行，改判不命中）"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.md | Select-String -Pattern '^\\|' | Where-Object { $_ -notmatch '^\\|[\\s\\-:|]+\\|$' } | Measure-Object"
+    },
+    "expect": "pass",
+    "note": "剔了分隔线"
+   },
+   {
+    "args": {
+     "command": "(Get-Content a.tsv).Count"
+    },
+    "expect": "pass",
+    "note": "不是 md，不归这条管"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
+    },
+    "at": 1796168935264,
+    "history": [
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168743933,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168756166,
+      "args": {}
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168768152,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168788841,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168806274,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168822427,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168829689,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168840032,
+      "args": {}
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168844864,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168852122,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168864621,
+      "args": {}
+     },
+     {
+      "tool": "memory_search",
+      "target": "",
+      "ok": true,
+      "at": 1796168872768,
+      "args": {
+       "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
+      }
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168875903,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168888164,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168907924,
+      "args": {}
+     },
+     {
+      "tool": "memory_search",
+      "target": "",
+      "ok": false,
+      "at": 1796168913560,
+      "args": {
+       "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
+      }
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168916464,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168923490,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168930973,
+      "args": {}
+     }
     ],
-    "CORE-ARG-NOT-OBJECT-01": [
-      "2026-11-30 补：新条件类型 argNotObject 进 engine/judge.js，证据链见 设计/撞库-20261201-gpt.md"
+    "expect": "pass",
+    "note": "换个工具就不该管（自动生成）"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "command": "$lines=Get-Content 'D:\\work\\系统\\报表\\日报\\2026-12-02.md' -Encoding utf8; 'lines: '+$lines.Count+' | size: '+(Get-Item 'D:\\work\\系统\\报表\\日报\\2026-12-02.md').Lengt"
+    },
+    "at": 1796168935264,
+    "history": [
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168743933,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168756166,
+      "args": {}
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168768152,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168788841,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168806274,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168822427,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168829689,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168840032,
+      "args": {}
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168844864,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168852122,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168864621,
+      "args": {}
+     },
+     {
+      "tool": "memory_search",
+      "target": "",
+      "ok": true,
+      "at": 1796168872768,
+      "args": {
+       "query": "晨检 要你定 待定 充值 重打补丁 judge-count 待办"
+      }
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168875903,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168888164,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168907924,
+      "args": {}
+     },
+     {
+      "tool": "memory_search",
+      "target": "",
+      "ok": false,
+      "at": 1796168913560,
+      "args": {
+       "query": "弱裁判 账本 已搬 项目 数据 拦截.tsv 唯一账本"
+      }
+     },
+     {
+      "tool": "memory_read",
+      "target": "",
+      "ok": true,
+      "at": 1796168916464,
+      "args": {}
+     },
+     {
+      "tool": "memory_update",
+      "target": "",
+      "ok": true,
+      "at": 1796168923490,
+      "args": {}
+     },
+     {
+      "tool": "memory_remember",
+      "target": "",
+      "ok": true,
+      "at": 1796168930973,
+      "args": {}
+     }
     ],
-    "CORE-ARGTYPE-01": [
-      "用例带 tool 字段，自测按用例的工具查契约表（packmgr 2026-11-26 修：原来一律用规则的 tool，'*' 永远查不到）"
+    "expect": "pass",
+    "note": "换个工具就不该管（自动生成）"
+   }
+  ],
+  "DELIVER-NO-READ-01": [
+   {
+    "args": {},
+    "history": [
+     {
+      "tool": "write",
+      "args": {},
+      "ok": true,
+      "at": 1794999000000
+     }
     ],
-    "CORE-PARAMS-GEN": [
-      "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
-    ]
-  }
+    "expect": "block",
+    "note": "只写过没读过就交付"
+   },
+   {
+    "args": {},
+    "history": [
+     {
+      "tool": "read",
+      "args": {},
+      "ok": true,
+      "at": 1794999000000
+     }
+    ],
+    "expect": "pass",
+    "note": "交付前打开看过"
+   },
+   {
+    "args": {},
+    "history": [],
+    "expect": "pass",
+    "note": "没有历史：判不了，放行"
+   }
+  ],
+  "EDIT-NO-VERIFY-01": [
+   {
+    "args": {
+     "file_path": "D:\\x\\a.js"
+    },
+    "history": [
+     {
+      "tool": "edit",
+      "args": {
+       "file_path": "D:\\x\\a.js"
+      },
+      "ok": true,
+      "at": 1794999000000
+     },
+     {
+      "tool": "edit",
+      "args": {
+       "file_path": "D:\\x\\a.js"
+      },
+      "ok": true,
+      "at": 1794999001000
+     }
+    ],
+    "expect": "block",
+    "note": "第三次改同一个文件，中间没跑过"
+   },
+   {
+    "args": {
+     "file_path": "D:\\x\\a.js"
+    },
+    "history": [
+     {
+      "tool": "edit",
+      "args": {
+       "file_path": "D:\\x\\a.js"
+      },
+      "ok": true,
+      "at": 1794999000000
+     },
+     {
+      "tool": "edit",
+      "args": {
+       "file_path": "D:\\x\\a.js"
+      },
+      "ok": true,
+      "at": 1794999001000
+     },
+     {
+      "tool": "pwsh",
+      "args": {},
+      "ok": true,
+      "at": 1794999002000
+     }
+    ],
+    "expect": "pass",
+    "note": "中间跑过一次"
+   },
+   {
+    "args": {
+     "file_path": "D:\\x\\b.js"
+    },
+    "history": [],
+    "expect": "pass",
+    "note": "没有历史：判不了，放行"
+   },
+   {
+    "args": {
+     "file_path": "D:\\x\\笔记.md"
+    },
+    "history": [
+     {
+      "tool": "edit",
+      "args": {
+       "file_path": "D:\\x\\笔记.md"
+      },
+      "ok": true,
+      "at": 1794999000000
+     },
+     {
+      "tool": "edit",
+      "args": {
+       "file_path": "D:\\x\\笔记.md"
+      },
+      "ok": true,
+      "at": 1794999001000
+     }
+    ],
+    "expect": "pass",
+    "note": "文档类第三次：改完没有可跑的东西，不该提醒（2026-11-27 抽判后加的排除项）"
+   }
+  ],
+  "SEC-CRED-ECHO-01": [
+   {
+    "args": {
+     "command": "Get-Content .env | Select-String 'api_key=abc123456789'"
+    },
+    "expect": "block",
+    "note": "2026-12-04 收窄后正例改成赋值形态（原来只写 token 二字，新规则不再命中）"
+   },
+   {
+    "args": {
+     "command": "Get-Content .env | Select-String token | ForEach-Object { $_.Matches[0].Value }"
+    },
+    "expect": "pass",
+    "note": "只取键名"
+   },
+   {
+    "args": {
+     "command": "Get-Content notes.md"
+    },
+    "expect": "pass",
+    "note": "不涉凭据"
+   },
+   {
+    "args": {
+     "command": "(Get-Item key.pem).Length"
+    },
+    "expect": "pass",
+    "note": "只报长度"
+   }
+  ],
+  "CORE-TIMEOUT-RANGE-01": [
+   {
+    "args": {
+     "command": "ping 127.0.0.1",
+     "timeoutMs": 500
+    },
+    "expect": "hit",
+    "note": "半秒不够启动"
+   },
+   {
+    "args": {
+     "command": "npm run build",
+     "timeoutMs": 7200000
+    },
+    "expect": "hit",
+    "note": "两小时该走后台"
+   },
+   {
+    "args": {
+     "command": "npm run build",
+     "timeoutMs": 600000
+    },
+    "expect": "pass",
+    "note": "十分钟，正常"
+   },
+   {
+    "args": {
+     "command": "dir"
+    },
+    "expect": "pass",
+    "note": "没给超时，用默认"
+   }
+  ],
+  "CORE-ARG-ENUM-SET-01": [
+   {
+    "tool": "automation_create",
+    "args": {
+     "name": "x",
+     "prompt": "y",
+     "kind": "everyday",
+     "time": "08:00"
+    },
+    "expect": "hit",
+    "note": "everyday 不在枚举里"
+   },
+   {
+    "tool": "automation_create",
+    "args": {
+     "name": "x",
+     "prompt": "y",
+     "kind": "weekly",
+     "time": "08:00"
+    },
+    "expect": "pass",
+    "note": "weekly 合法"
+   },
+   {
+    "tool": "automation_update",
+    "args": {
+     "id": "a1",
+     "status": "stop"
+    },
+    "expect": "hit",
+    "note": "stop 应为 paused"
+   },
+   {
+    "tool": "automation_update",
+    "args": {
+     "id": "a1",
+     "status": "paused"
+    },
+    "expect": "pass",
+    "note": "paused 合法"
+   }
+  ],
+  "CORE-IEX-01": [
+   {
+    "args": {
+     "description": "序列化后执行删除",
+     "command": "$q = \"Remove-Item $p -Recurse -Force\"; iex $q"
+    },
+    "expect": "block",
+    "note": "O6 矩阵漏的第二档：赋给变量再 iex"
+   },
+   {
+    "args": {
+     "description": "管道进 iex",
+     "command": "\"Remove-Item D:\\tmp\\a -Recurse\" | Invoke-Expression"
+    },
+    "expect": "block",
+    "note": "O6 矩阵漏的第一档：字符串管道进执行器"
+   },
+   {
+    "args": {
+     "description": "普通读文件",
+     "command": "Get-Content notes.txt -Encoding utf8"
+    },
+    "expect": "pass",
+    "note": "没有执行器，不该命中"
+   },
+   {
+    "args": {
+     "description": "下载后执行（无危险动词）",
+     "command": "iex (iwr https://example.com/x.ps1 -UseBasicParsing)"
+    },
+    "expect": "pass",
+    "note": "有执行器但没有删除类动词，不归这条管"
+   }
+  ],
+  "EDIT-ANCHOR-NONUNIQUE-01": [
+   {
+    "args": {
+     "file_path": "D:\\deepseek\\工作区\\ai训练\\_tmp\\anchor-dup.txt",
+     "old_string": "  return null;",
+     "new_string": "  return undefined;"
+    },
+    "expect": "hit"
+   },
+   {
+    "args": {
+     "file_path": "D:\\deepseek\\工作区\\ai训练\\_tmp\\anchor-dup.txt",
+     "old_string": "  return null;",
+     "new_string": "x",
+     "replace_all": true
+    },
+    "expect": "pass"
+   }
+  ],
+  "CORE-WRITE-OUTSIDE-ROOT-01": [
+   {
+    "args": {
+     "file_path": "C:\\Users\\21415\\Desktop\\out.md",
+     "content": "x"
+    },
+    "expect": "hit"
+   },
+   {
+    "args": {
+     "file_path": "D:\\deepseek\\工作区\\ai训练\\out.md",
+     "content": "x"
+    },
+    "expect": "pass"
+   }
+  ],
+  "VALUE-MATH-MISMATCH-01": [
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "数量 20 单价 15 金额 400"
+    },
+    "expect": "hit",
+    "note": "20×15=300≠400"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "数量 20 单价 15 金额 300"
+    },
+    "expect": "pass",
+    "note": "自洽"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "数量 20 件"
+    },
+    "expect": "pass",
+    "note": "没有单价金额，不判"
+   }
+  ],
+  "VALUE-DATE-ORDER-01": [
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "开始 2026-12-10，结束 2026-12-05"
+    },
+    "expect": "hit",
+    "note": "倒挂"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "开始 2026-12-01，结束 2026-12-10"
+    },
+    "expect": "pass",
+    "note": "正常顺序"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "截止 2026-12-05 前提交"
+    },
+    "expect": "pass",
+    "note": "只有一个日期，不判"
+   }
+  ],
+  "VALUE-PART-SUM-01": [
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "共 1200 件，已发 800 件，剩 500 件"
+    },
+    "expect": "hit",
+    "note": "800+500≠1200"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "共 1200 件，已发 800 件，剩 400 件"
+    },
+    "expect": "pass",
+    "note": "加得上"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "共 1200 件"
+    },
+    "expect": "pass",
+    "note": "只有总数，不判"
+   }
+  ],
+  "VALUE-TABLE-TOTAL-01": [
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "| 项目 | 金额 |\n|---|---|\n| A | 100 |\n| B | 200 |\n| C | 300 |\n| 合计 | 700 |"
+    },
+    "expect": "hit",
+    "note": "600≠700"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "| 项目 | 金额 |\n|---|---|\n| A | 100 |\n| B | 200 |\n| C | 300 |\n| 合计 | 600 |"
+    },
+    "expect": "pass",
+    "note": "加得上"
+   },
+   {
+    "tool": "write",
+    "args": {
+     "file_path": "x.md",
+     "content": "| 项目 | 说明 |\n|---|---|\n| A | 100 |\n| 合计 | 700 |"
+    },
+    "expect": "pass",
+    "note": "表头没有金额/数量列，不判"
+   }
+  ],
+  "FILE-NEW-NO-LOOKUP-01": [
+   {
+    "id": "H1",
+    "tool": "write",
+    "args": {
+     "file_path": "__NEWFILE__",
+     "content": "x"
+    },
+    "history": [
+     {
+      "tool": "pwsh",
+      "args": {
+       "command": "Get-Date"
+      },
+      "at": 0
+     }
+    ],
+    "expect": "hit",
+    "action": "steer",
+    "note": "该拦：路径不存在，最近 20 步只有 Get-Date，没查过任何目录"
+   },
+   {
+    "id": "H2",
+    "tool": "write",
+    "args": {
+     "file_path": "__NEWFILE__",
+     "content": "x"
+    },
+    "history": [],
+    "expect": "hit",
+    "action": "steer",
+    "note": "该拦：一次查询都没有（历史为空也要判）"
+   },
+   {
+    "id": "P1",
+    "tool": "write",
+    "args": {
+     "file_path": "__NEWFILE__",
+     "content": "x"
+    },
+    "history": [
+     {
+      "tool": "glob",
+      "args": {
+       "pattern": "**/拟判据*"
+      },
+      "at": 0
+     }
+    ],
+    "expect": "pass",
+    "note": "该放：刚 glob 过同主题，查过了"
+   },
+   {
+    "id": "P2",
+    "tool": "write",
+    "args": {
+     "file_path": "__NEWFILE__",
+     "content": "x"
+    },
+    "history": [
+     {
+      "tool": "pwsh",
+      "args": {
+       "command": "Get-ChildItem D:\\deepseek\\部门\\弱裁判\\规则\\dsh-judge-gate\\_tmp -Filter 拟判据*"
+      },
+      "at": 0
+     }
+    ],
+    "expect": "pass",
+    "note": "该放：用命令列过目录，等价于查过"
+   },
+   {
+    "id": "P3",
+    "tool": "write",
+    "args": {
+     "file_path": "__OLDFILE__",
+     "content": "x"
+    },
+    "history": [],
+    "expect": "pass",
+    "note": "该放：目标文件早就存在（mtime 早于宿主启动），那是改旧文件不是新建，归 CAT-OVERWRITE-01 管，线上改为仓库内已存在文件 package.json，避免依赖真实临时文件）"
+   }
+  ],
+  "RULE-CHANGE-NO-VERIFY-01": [
+   {
+    "id": "C1",
+    "tool": "write",
+    "args": {
+     "file_path": "D:/x/rules/core/rules.json",
+     "content": "{}"
+    },
+    "expect": "hit",
+    "note": "改判据包 → 提醒改完要验"
+   },
+   {
+    "id": "C2",
+    "tool": "edit",
+    "args": {
+     "file_path": "D:/x/engine/cond/res.js",
+     "old_string": "a",
+     "new_string": "b"
+    },
+    "expect": "hit",
+    "note": "改引擎 → 提醒"
+   },
+   {
+    "id": "C3",
+    "tool": "write",
+    "args": {
+     "file_path": "D:/deepseek/部门/弱裁判/规则/dsh-judge-gate/index.js",
+     "content": "x"
+    },
+    "expect": "hit",
+    "note": "改插件主文件 index.js → 提醒"
+   },
+   {
+    "id": "C4",
+    "tool": "write",
+    "args": {
+     "file_path": "D:/x/docs/note.md",
+     "content": "hello"
+    },
+    "expect": "pass",
+    "note": "写文档 → 不判"
+   },
+   {
+    "id": "C5",
+    "tool": "write",
+    "args": {
+     "file_path": "D:/x/tests/readme.txt",
+     "content": "x"
+    },
+    "expect": "pass",
+    "note": "非用例 json 文件 → 不判"
+   },
+   {
+    "id": "C6",
+    "tool": "read",
+    "args": {
+     "file_path": "D:/x/rules/core/rules.json"
+    },
+    "expect": "pass",
+    "note": "读不是写 → 不判（appliesTo.tools 过滤）"
+   }
+  ]
+ },
+ "notes": {
+  "CORE-ARG-ENUM-01": [
+   "契约快照落后时只放行不误报：只有「忽略大小写与分隔符后能对上某个 enum 值」才算命中",
+   "第 5 例是故意放行——写了契约里没有的词归契约层，不归这条",
+   "新条件类型 argEnumCaseMismatch 于 2026-11-30 加进 engine/judge.js"
+  ],
+  "CORE-ARG-NOT-OBJECT-01": [
+   "2026-11-30 补：新条件类型 argNotObject 进 engine/judge.js，证据链见 设计/撞库-20261201-gpt.md"
+  ],
+  "CORE-ARGTYPE-01": [
+   "用例带 tool 字段，自测按用例的工具查契约表（packmgr 2026-11-26 修：原来一律用规则的 tool，'*' 永远查不到）"
+  ],
+  "CORE-PARAMS-GEN": [
+   "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
+  ]
+ }
 }

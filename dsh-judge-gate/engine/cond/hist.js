@@ -43,9 +43,15 @@ module.exports = function (H) {
 
   noCallSince(p, ctx) {
     const hist = histOf(ctx);
-    if (!hist.length) return false;
     const tools = (p.tools || [p.tool]).filter(Boolean);
     if (!tools.length) return false;
+    // 2026-12-03 七期：sessionWide=true 时按「本会话调过没有」判，不再只看最近 within 次。
+    // 抽检里 2 条 READ-NO-TOOL 全是跨轮读过文件、窗口外，属于「判不了」被当成「没读」。
+    if (p.sessionWide) {
+      const st = pick(ctx, 'sessionTools');
+      if (Array.isArray(st)) return !st.some((t) => tools.some((x) => (x.endsWith('*') ? String(t).startsWith(x.slice(0, -1)) : t === x)));
+    }
+    if (!hist.length) return false;
     return !recentHistory(p.within || 20, hist).some(h => tools.includes(h.tool));
   },
 
@@ -249,10 +255,18 @@ module.exports = function (H) {
     // 原先 read 一下 rules.json 也算「改过规则」，于是接下来 30 次调用（含 read/compress）
     // 全被提醒，一天 118 次——判据把「看过」当成「改过」。
     const afterToolRe = p.afterTool ? new RegExp(p.afterTool) : null;
+    // writeIn（2026-12-04 加）：开义务的那次调用必须真的「写」。
+    // 不加这个，`& $py gen_C1_v2.py`（只是执行脚本）会因为命令里有 .py 被当成「写过这个文件」，
+    // 于是接下来八步全被提醒「没回读」——回放里 3,802 次命中，抽样一看大半是这种。
+    const writeInRe = p.writeIn ? new RegExp(p.writeIn) : null;
     let openAt = -1;
     for (let i = 0; i < arr.length; i += 1) {
       if (afterToolRe && !afterToolRe.test(String(arr[i] && arr[i].tool || ''))) continue;
-      if (afterRe.test(histText(arr[i]))) openAt = i;
+      if (!afterRe.test(histText(arr[i]))) continue;
+      // write 类工具本身就是在写文件，不必再验证命令里有没有写的关键词；只有 shell 类才要验。
+      const isFileTool = /^(write|edit|multi_edit|apply_patch)$/.test(String(arr[i] && arr[i].tool || ''));
+      if (writeInRe && !isFileTool && !writeInRe.test(histText(arr[i]))) continue;
+      openAt = i;
     }
     if (openAt < 0) return false;
     // sameFile（2026-11-28）：then 必须落在「同一个文件」上。

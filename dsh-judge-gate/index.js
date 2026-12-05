@@ -34,7 +34,7 @@
 
 import { createRequire } from 'node:module';
 import { spawn } from 'node:child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, watchFile, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { homedir, tmpdir } from 'node:os';
@@ -47,6 +47,10 @@ export const name = 'judge-gate';
 // dsh-cite:16、dsh-ffmpeg:17），只有我们没写。实测现象是「模块被 import、apply 从未调用」，
 // 与「依赖声明缺失导致宿主不去实例化」完全吻合，故先补齐再验。
 export const inject = ['tools'];
+
+// 夹具用：热加载与各个桶的计数。只在测试里读，生产路径不碰它。
+// （有了它才能在重启之前证明「改文件→规则真的换了」，而不是等重启后才发现没生效）
+export const __testHooks = { reload: null, counts: null, logLines: [] };
 
 // ── 包内零件位置：一切相对本文件，不认任何本机绝对路径 ─────────────────
 const SELF_PATH = fileURLToPath(import.meta.url);
@@ -474,6 +478,83 @@ export function apply(ctx, config) {
   //   供人回头看有没有反复出现而没人管的形态。它不判、不拦、不改任何判定结果；
   //   调用处整段包 try，它自己抛错也不牵连下面那 33 条。
   const LIVEMINE = createRequire(import.meta.url)(join(ENGINE_DIR, 'live.js'));
+// 2026-12-04：承诺账本（engine/promise-ledger.js）——挂账塞回第一句要用，读写失败一律当空账。
+let promiseLedger = null;
+try { promiseLedger = createRequire(import.meta.url)(join(ENGINE_DIR, 'promise-ledger.js')); } catch { promiseLedger = null; }
+const pushBackAt = new Map();
+const pushDebugged = new Set();
+const pushBlocked = new Set();
+// 2026-12-04：提示档要靠事后这趟车回到模型。guard 只回字符串（=拦），
+// 提示原来只落账本，模型看不见——一千多次提示等于白报。这里按 callId 暂存，post-execute 里发出去。
+const pendingNotices = new Map();
+// 会话事件 / 轮收口的处理函数引用：attach 先于函数定义执行，所以用模块级 ref 中转。
+let onSessionEventRef = null;
+let onTurnStoppingRef = null;
+// ── 提醒去重（2026-12-04，用户定）──────────────────────────────────────────
+// 起因：同一条判据在条件没变前会反复触发，J14 八分钟喊了 40 次，喊到后面就是背景噪音。
+// 用户否掉了「每 N 轮喊一次」那种拍脑袋的间隔，定的是：按「判据 + 撞在哪个对象上」记账，
+// 同一笔账没结之前不再重复送达。实测今天 47 条提醒按这个键去重只剩 12 条（74% 是重复）。
+// 对象指纹：写文件看路径末两段，命令看里面第一个绝对路径，都没有就退回工具名。
+const noticeSent = new Map();
+// 2026-12-04：事件去重表（根 ctx 与 agent ctx 双挂时，同一事件只处理一次）
+const seenEvents = new Map();
+const reworkSent = new Set();
+// 2026-12-04：会话 → agent 句柄。turn/end 的回调只给会话名，轮末要把话塞回去（agent.steer）
+// 必须先有这张表；attach 时写入，超过 200 条整表清空（长跑不涨内存）。
+const agentBySession = new Map();
+// 2026-12-05：返工队列的键统一去掉 `session-` 前缀。
+// assistant/message 里的会话名与 tool:pre 里的 pSid 形态不一（一个带前缀一个不带），
+// 以前入队用 sid0、出队用 pSid，键对不上＝排了队永远送不出去。
+function qkey(sid) { return String(sid || '').replace(/^session-/, ''); }
+// 2026-12-05：句柄查找统一走这里。会话名有三种形态（`session-<uuid>`、裸 uuid、带前缀的自动化会话名），
+// 以前只在需要的时候 agentBySession.get(sid)，键形态对不上就当没有——01:33 那条
+// 「没拿到 agent 句柄，无法同轮返工：VALUE-NO-SOURCE-01」就是这么来的（attach 明明存过）。
+function agentOfSid(sid) {
+  if (!sid) return null;
+  try {
+    const s = String(sid);
+    const bare = s.replace(/^session-/, '');
+    const direct = agentBySession.get(s) || agentBySession.get(bare);
+    if (direct) return direct;
+    for (const [k, v] of agentBySession) {
+      const ks = String(k);
+      if (ks === s || ks === bare || ks.endsWith(bare) || ks.includes(bare)) return v;
+    }
+  } catch { /* 查不到就当没有句柄 */ }
+  return null;
+}
+// 2026-12-04：会话 → 待送达的返工话术。turn/end 里排队，下一次 tool:pre 拼进 notes 送达模型。
+// 这条通道不依赖 turn-stopping（本宿主不触发），也不依赖 agent.steer 是否可用。
+const reworkQueue = new Map();
+// 2026-12-05：夹具要能看见「话有没有进队列」。steer 那条路 12-05 实测送不到（子代理答「没有」），
+// 队列才是真通道，所以投递链断言改成看队列长度，这里把读取口子挂在 __testHooks 上。
+__testHooks.queuePeek = (sid) => (reworkQueue.get(qkey(String(sid))) || []).length;
+__testHooks.queueList = (sid) => (reworkQueue.get(qkey(String(sid))) || []).slice();
+// 结账闸对模型的提示（[挂账] 上回挂的账还没结）2026-12-04 起关闭：账照记，话不说。
+// 回放证据：结账提示喊过之后模型回头补账的极少（见设计\双闸反事实结论-20261204.md 第十一节），
+// 这半边的价值只剩「账本记准」，提示本身是噪音。要恢复把它改成 true 即可。
+const PUSH_BACK_NOTICE = false;
+const NOTICE_SENT_MAX = 800;
+function noticeSig(tool, args) {
+  const a = args && typeof args === 'object' ? args : {};
+  const p = String(a.file_path || a.path || a.pattern || a.url || a.query || '');
+  if (p) return p.replace(/\//g, '\\').split('\\').slice(-2).join('\\');
+  const c = String(a.command || a.content || '');
+  if (c) {
+    const m = c.match(/[A-Za-z]:\\[^\s"'|;>)]+/);
+    if (m) return m[0].split('\\').slice(-2).join('\\');
+    return c.replace(/\s+/g, ' ').trim().slice(0, 40);
+  }
+  return String(tool || '?');
+}
+// true＝这笔账已经喊过，跳过这次送达
+function noticeDup(sid, id, sig) {
+  const k = String(sid || '-') + '|' + String(id || '?') + '|' + String(sig || '-');
+  if (noticeSent.has(k)) return true;
+  noticeSent.set(k, Date.now());
+  if (noticeSent.size > NOTICE_SENT_MAX) noticeSent.clear();
+  return false;
+}
   const HIST_DIR = process.env.DSH_JUDGE_HISTORY_DIR || join(dirname(MARKS_FILE), 'history');
   // 会话 id 从宿主对象上顺着找，找不到就退回环境变量，再找不到就共用一个文件——
   // 退化了也还能用，只是不同会话的历史会混在一起（日志里能看见文件名，不会悄悄发生）。
@@ -625,19 +706,66 @@ export function apply(ctx, config) {
             source: { kind: 'judge-gate', form: 'notice', summary: '弱裁判·事后 ' + (v.id || '判据') },
           });
         }
+        // 事前那一下的提示档随结果一起回到模型（否则提示只落账本，模型永远看不见）
+        try {
+          const pid = exec && exec.callId;
+          const pn2 = pid ? pendingNotices.get(pid) : null;
+          if (pn2) {
+            pendingNotices.delete(pid);
+            // 2026-12-04：提醒真送进对话时留一行——「提醒有没有用」只能按送达/未送达分组比，
+            // 以前只写拦截.tsv，事后分不出这句话模型到底看没看见。
+            try {
+              const sid2 = (exec && (exec.sessionId || exec.threadId || (exec.agent && (exec.agent.sessionId || exec.agent.id)))) || '';
+              const dir2 = process.env.DSH_JUDGE_DATA || join(SELF_DIR, 'data');
+              mkdirSync(dir2, { recursive: true });
+              appendFileSync(join(dir2, 'notices.jsonl'), JSON.stringify({
+                at: Date.now(), session: String(sid2), callId: String(pid), text: String(pn2).slice(0, 2000),
+              }) + '\n', 'utf8');
+            } catch { /* 记不上不影响送达 */ }
+            ctxs.push({
+              id: randomUUID(),
+              role: 'user',
+              content: [{ type: 'text', text: '[弱裁判·提醒] ' + pn2 }],
+              source: { kind: 'judge-gate', form: 'notice', summary: '弱裁判·提醒' },
+            });
+          }
+        } catch { /* 提示送不出去不影响结果 */ }
         const normalized = ctxs.map((item) => asSessionMessage(item, '弱裁判·事后')).filter(Boolean);
         if (normalized.length === 0) return base;
         return { ...base, additionalContexts: normalized };
       } catch (e) {
+        // 夹具排错用：DSH_JUDGE_FIXTURE_DEBUG=1 时把异常打出来，平时静默
+        if (process.env.DSH_JUDGE_FIXTURE_DEBUG) console.error('[judge-gate][post] ' + (e && e.stack ? e.stack : e));
         return decision;   // 事后判据自己出错绝不牵连这次调用
       }
     };
+    // 2026-12-04：会话事件与轮收口都要能挂到「agent 自己的 ctx」上。
+    // 根 ctx 上挂的那份只在部分宿主形态里收得到事件（实测重启后跑几轮就哑了），
+    // agent.ctx 才是事件真正的发出地——attach 里两个都挂，谁收到都只判一次。
+    // 两个 ref 在模块作用域声明（apply 外层那块不是同一个词法域，放这儿会 ReferenceError）。
     const attach = (agent) => {
       try {
         const actx = agent && agent.ctx;
         if (!actx || typeof actx.on !== 'function' || actx === ctx) return;
+        // 2026-12-04：把 agent 句柄按会话存下来。turn:end 里只有一个字符串会话名，没有 agent，
+        // 想在轮末把话塞回去（agent.steer）就必须从这张表里取——这是「同轮返工」唯一能用的把手。
+        // 2026-12-05：三种键形态全都存一遍（agent.session 有时是对象、sessionId 是裸 uuid、
+        // sidOf 出来带前缀），只存一种会出现「表里有货、钥匙不对」——实测 01:03 存的是裸 uuid。
+        try {
+          if (agentBySession.size > 600) agentBySession.clear();
+          const rawS = agent && (agent.session || agent.sessionId);
+          const keys = [sidOf(rawS), sidOf(agent && agent.sessionId), sidOf(agent && agent.session && agent.session.id), String(rawS || '')];
+          const kept = [];
+          for (const k of keys) { const ks = String(k || ''); if (ks) { agentBySession.set(ks, agent); kept.push(ks); } }
+          if (process.env.DSH_JUDGE_DEBUG) console.error('[attach-keys] ' + JSON.stringify(kept));
+        } catch { /* 存不下不影响事件 */ }
         actx.on('tools/result', onResult);
         actx.on('tools/post-execute', onPost);
+        actx.on('session/event', (p1, p2) => { try { if (onSessionEventRef) onSessionEventRef(p1, p2); } catch { /* 单个 agent 出错不牵连 */ } });
+        actx.on('agent/turn-stopping', async (p) => {
+          try { if (onTurnStoppingRef) await onTurnStoppingRef(p && p.agent ? p : { agent, turn: p && p.turn }); } catch { /* 复核失败不能挡住收口 */ }
+        });
+        log([nowStamp(), 'plugin', 'attach', '调试', '会话事件已挂到 agent ctx：' + String(sidOf(agent && agent.session || agent && agent.sessionId) || '?').slice(0, 44), 0]);
       } catch { /* 单个 agent 挂不上不影响别的 */ }
     };
     // 软注入：agents 服务在时回调才跑；宿主没有这个服务时整段静默，闸照常工作。
@@ -658,6 +786,9 @@ export function apply(ctx, config) {
     } catch (err2) {
       ctx.logger?.warn?.(`[judge-gate] 事后判据没挂上：${err2 && err2.message ? err2.message : err2}（闸照常工作）`);
     }
+    // 2026-12-03 四期：落盘前判据的注册挪到 fsWriteRules 赋值之后（见下方「fs 位点判据组」块）。
+    // 原来挂在这里会踩两个坑：① fsWriteRules 是后面才声明的 let，这里取到的是 TDZ 报错（被 catch 吞掉，
+    // 钩子根本没挂上）；② 即便不报错，denyAt 捕获的是空数组引用，之后重新赋值也不会生效。
   }
 
   // ── 规则引擎（2026-11-24 起是额定判定者，不再是旁路）：插件与便携包同一个引擎、
@@ -676,35 +807,486 @@ export function apply(ctx, config) {
   // 回复级判据（when:"reply"）：话已经发出去了，宿主这一侧拦不了，只做记账；
   // 真正的拦发生在发话之前——CLI `weakreferee-cli.js reply --text <草稿>`。
   let judgeReply = null;
+  // 2026-12-03 一期：上一次工具结果的快照。工具结果先产生、回复文本后产生，
+  // 回复级判据要判「工具报错了却说完成」，必须能在 reply 阶段回看这份结果。
+  let lastToolResult = null;
+  // 2026-12-03 十一期：本轮工具调用次数。CLAIM-NO-EVIDENCE 原来只判「说了完成词、没写证据词」，
+  // 抽检 8 条 7 误：讲方案、报进度、引旧账都会被判成空口宣称。真正能机器判的形态是
+  // 「这一轮一个工具都没调，却说自己做完了」——没有工具调用就没有证据来源，这条不会误伤。
+  let turnToolCount = 0;
+  let turnToolTurn = null;
+  // 2026-12-04：缺勤型信号——本轮有没有派过子代理、动过几个不同文件（轮末判「大活没派」用）
+  let turnAgentUsed = false;
+  const turnFiles = new Set();
+  // 2026-12-04：接活提醒——派工判断必须响在开工前，不是轮末算账。
+  // startChecked 保证每个会话只判一次（第一条回复）；startReminded 记下已提醒的会话，
+  // 轮末那条 PREF-DISPATCH-MISSED-01 就不再补一遍（同一件事一轮只能响一次）。
+  const startChecked = new Set();
+  const startReminded = new Set();
+  // 2026-12-03 五期：回复级判据的证据池。
+  // 原来只喂 lastResult 一格，回复里九成数字来自本轮更早的结果或上一轮，判据只能判成「编造」——
+  // 回放 2304 次命中、抽 8 条全误。这里留最近 12 条工具结果（30 分钟、1.2 万字上限），
+  // 每条只存尾 3000 字（结果的结论/数字一般在尾部），拼成一段给 reply 判据当证据。
+  const EVIDENCE_TTL_MS = 30 * 60 * 1000;
+  const EVIDENCE_MAX_CHARS = 12000;
+  const EVIDENCE_KEEP = 12;
+  const recentEvidence = [];
+  let recentEvidenceChars = 0;
+  // 2026-12-03 七期：会话级证据与工具集。抽检里 NUMBER 的误报全来自「数字在更早轮次出现过」，
+  // READ-NO-TOOL 的误报全是「跨轮读过、窗口外」。这两样都只能按会话累积，不能只看最近 12 条。
+  const SESSION_EVIDENCE_MAX = 30000;
+  const sessionEvidence = new Map();   // sid -> 累积文本（尾 3 万字）
+  const sessionTools = new Map();      // sid -> Set(工具名)
+  let lastSid = 'unknown';             // tool/post 钩子拿不到 session，用最近一次会话号
+  const seTextOf = (sid) => sessionEvidence.get(String(sid || lastSid)) || '';
+  const seToolsOf = (sid) => Array.from(sessionTools.get(String(sid || lastSid)) || []);
+  const pushEvidence = (tool, txt) => {
+    try {
+      const text = String(txt || '');
+      if (!text) return;
+      if (turnToolTurn !== String(lastSid)) { turnToolTurn = String(lastSid); turnToolCount = 0; }
+      turnToolCount += 1;
+      const keep = text.length > 3000 ? text.slice(-3000) : text;
+      recentEvidence.push({ at: Date.now(), tool: String(tool || '?'), text: keep });
+      recentEvidenceChars += keep.length;
+      while (recentEvidence.length > EVIDENCE_KEEP || recentEvidenceChars > EVIDENCE_MAX_CHARS) {
+        const d = recentEvidence.shift();
+        if (!d) break;
+        recentEvidenceChars -= d.text.length;
+      }
+      const sid = String(lastSid);
+      let acc = (sessionEvidence.get(sid) || '') + '\n' + (text.length > 2000 ? text.slice(-2000) : text);
+      if (acc.length > SESSION_EVIDENCE_MAX) acc = acc.slice(-SESSION_EVIDENCE_MAX);
+      sessionEvidence.set(sid, acc);
+      const ts = sessionTools.get(sid) || new Set();
+      ts.add(String(tool || '?'));
+      sessionTools.set(sid, ts);
+    } catch { /* 证据池坏了不影响判定 */ }
+  };
+  const evidenceText = () => {
+    const now = Date.now();
+    try {
+      return recentEvidence.filter((e) => now - e.at <= EVIDENCE_TTL_MS).map((e) => e.text).join('\n');
+    } catch { return ''; }
+  };
   // 声明必须与 judgeReply 同级（在外层）：装载段的 try 在外层作用域里给 judgePost 赋值，
   // 若把它声明进 activate（内层），那次赋值就是 ReferenceError，被 catch 静默吃掉，
   // 表现为「钩子挂上了、日志证明 onPost 被调用，但 judgePost 永远是 null」。
   let judgePost = null;
+  // 2026-12-03 二期：承诺账本的四个外层变量
+  //   judgeTurnEnd —— 装载段赋值，turn:end 事件里调（结算 + 过期，judge.js 的 judgeTurnEnd）
+  //   openSeen     —— 开口去重表：`${session}|${ruleId}` -> 上次开口的 turn（同一判据同一轮最多开口一次）
+  //   lastTurn     —— session -> 最近一次 turn 号（宿主 turn/start、turn/end 都给；工具闸不知道自己在第几轮）
+  //   turnReply / turnUser —— 本轮模型说的话 / 最近一条用户消息（结算时判「有没有补上」「用户是不是说不用做了」）
+  let judgeTurnEnd = null;
+  // 2026-12-03 四期：fs 位点判据。宿主确实提供了 fs/write-intent 与 fs/edit-intent 两个
+  // waterfall（见 @deepseek-ai/dsh-tool-cordis 的 api-catalog.js），只是本插件此前没注册。
+  // handler 抛带 code 的 Error 即拒绝这次写入——工具层按 error.code 分支，不看消息文本。
+  let judgeFsIntent = null;
+  let fsWriteRules = [];
+  let fsEditRules = [];
+  const openSeen = new Map();
+  const lastTurn = new Map();
+  const turnReply = new Map();
+  // 本轮最后一条回复（单独存一份）：同轮返工要重写的是「这一句」，不是整轮的流水
+  const turnLast = new Map();
+  const turnUser = new Map();
+  // 用户消息取文本：UserMessage.content 可能是字符串，也可能是 [{type:'text',text}] 块
+  const userTextOf = (m) => {
+    try {
+      const c = m && m.content;
+      if (typeof c === 'string') return c;
+      if (Array.isArray(c)) return c.map((b) => (b && typeof b.text === 'string' ? b.text : '')).join('\n');
+    } catch { /* 取不到就当空 */ }
+    return '';
+  };
   const onSessionEvent = (session, event) => {
     try {
-      if (!event || event.type !== 'assistant/message') return;
+      if (!event) return;
+      const sid0 = sidOf(session);
+      // 2026-12-04：同一事件被挂了两遍（根 ctx 与 agent ctx 各一遍），一次判定变两次、
+      // 返工发两条、账本记双份。这里按「会话|类型|轮|文本指纹|1.5 秒桶」只处理第一次。
+      const evd = event.data || {};
+      const evTxt = String(evd.text || (evd.message && JSON.stringify(evd.message.content || '')) || '').slice(0, 400);
+      let evHash = 0;
+      for (let ei = 0; ei < evTxt.length; ei++) evHash = (evHash * 31 + evTxt.charCodeAt(ei)) | 0;
+      const evKey = sid0 + '|' + event.type + '|' + (Number.isInteger(evd.turn) ? evd.turn : '-') + '|' + evHash + '|' + Math.floor(Date.now() / 1500);
+      if (seenEvents.has(evKey)) return;
+      seenEvents.set(evKey, 1);
+      if (seenEvents.size > 4000) seenEvents.clear();
+      // 轮次边界（二期）：账本的「第几轮」直接取宿主给的号——自己数轮次迟早和宿主对不上，
+      // 而「同一判据同一轮最多开口一次」全靠这个号。
+      if (event.type === 'turn/start') {
+        const t = event.data && event.data.turn;
+        if (Number.isInteger(t)) { lastTurn.set(sid0, t); turnReply.delete(sid0); }
+        turnToolCount = 0;
+        turnToolTurn = sid0;
+        turnAgentUsed = false;
+        turnFiles.clear();
+        return;
+      }
+      if (event.type === 'user/message') {
+        const txt = userTextOf(event.data);
+        if (txt) turnUser.set(sid0, txt.length > 4000 ? txt.slice(-4000) : txt);
+        return;
+      }
+      if (event.type === 'turn/end') {
+        const t = event.data && event.data.turn;
+        if (Number.isInteger(t)) lastTurn.set(sid0, t);
+        const rb = turnReply.get(sid0);
+        const replyText = rb && rb.turn === t ? rb.text : '';
+        const userText = turnUser.get(sid0) || '';
+        if (judgeTurnEnd) {
+          try {
+            // judgeTurnEnd 返回的是对象 { hits, skipped, settled, expired }，不是数组——
+            // 2026-12-03 前这里直接 for...of 它，抛 TypeError 被下面 catch 吞掉，
+            // 生产里轮末结算一次都没报出来过（回放 3816 次结算才查出来）。
+            const te = judgeTurnEnd({ session: sid0, turn: Number.isInteger(t) ? t : (lastTurn.get(sid0) || 0), replyText, userText });
+            const expiredHits = ((te && te.hits) || []).filter((h) => h && h.by === 'expired');
+            for (const h of expiredHits) {
+              log([nowStamp(), 'plugin', 'turn:end', '提示', oneLine('[弱裁判·轮末] ' + (h.ruleId || '?') + '：' + (h.message || '到期未兑现'), 220), 0]);
+            }
+            // 一行调试账：证明这半截真跑了（0 结算 0 过期也要留痕，否则下次还是不知道它有没有活）
+            log([nowStamp(), 'plugin', 'turn:end', '调试', '轮末结算 settled=' + ((te && te.settled && te.settled.length) || 0) + ' expired=' + ((te && te.expired && te.expired.length) || 0), 0]);
+          } catch (e) { log([nowStamp(), 'plugin', 'turn:end', '异常', oneLine('轮末结算失败：' + String((e && e.message) || e), 160), 0]); }
+        }
+        // 2026-12-04：缺勤型判据 PREF-DISPATCH-MISSED-01——「大活没派」。
+        // 该派没派是「没发生的事」，工具前位点看不见，只能轮末按结果算：
+        // 这一轮调了 40 次以上工具、动过 5 个以上不同文件、一次子代理都没派 → 提醒。
+        // 阈值取的是 232 个历史会话回放（2817 轮）：40工具+5文件 命中 112 轮 = 4.0%，
+        // 30工具+3文件 是 209 轮 7.4%，20 工具 是 11.0%——再低就成噪声。
+        try {
+          if (turnToolCount >= 40 && turnFiles.size >= 5 && !turnAgentUsed && !startReminded.has(sid0)) {
+            log([nowStamp(), 'plugin', 'turn:end', '提示', oneLine('[弱裁判·轮末] PREF-DISPATCH-MISSED-01：这一轮调了 ' + turnToolCount + ' 次工具、动了 ' + turnFiles.size + ' 个文件，一次子代理都没派——先过派工三判据（体量够 / 能并行 / 验收一句话写死），能拆的下次拆出去'), 0]);
+          }
+        } catch { /* 统计失败不影响结算 */ }
+        // 2026-12-04：同轮返工改挂在 turn/end 上。实测 agent/turn-stopping 在本宿主一次都没触发过
+        // （gate.tsv 里 turn:stop 零行），而 turn/end 每轮都到；agent 句柄从 attach 时存的表里取。
+        try { turnEndRework(sid0, Number.isInteger(t) ? t : (lastTurn.get(sid0) || 0), turnReply.get(sid0) ? String((turnReply.get(sid0) || {}).text || '') : ''); } catch { /* 返工失败不影响轮末 */ }
+        turnReply.delete(sid0);
+        turnToolCount = 0;
+        turnAgentUsed = false;
+        turnFiles.clear();
+        return;
+      }
+      if (event.type !== 'assistant/message') return;
       const msg = event.data && event.data.message;
       const blocks = (msg && msg.content) || [];
       let text = '';
       for (const b of blocks) if (b && b.type === 'text' && typeof b.text === 'string') text += b.text;
       if (!text) return;
       const sid = sidOf(session);
+      lastSid = sid;
       const list = claims.get(sid) || [];
       list.push({ text: text.length > 4000 ? text.slice(-4000) : text, at: Date.now() });
       claims.set(sid, list.slice(-3));
+      // 本轮回复累加（turn:end 结算时「这一轮有没有补上」看的就是它）
+      const t2 = event.data && event.data.turn;
+      if (Number.isInteger(t2)) {
+        const prev = turnReply.get(sid);
+        turnReply.set(sid, { turn: t2, text: (prev && prev.turn === t2 ? prev.text : '') + text });
+        // 同轮返工复核读的是「最后这一句」，不是整轮流水——整轮流水里还带着「我先查一下」这类话，
+        // 拿它判「有没有补来源」会把别的段落的措辞算进来。
+        turnLast.set(sid, { turn: t2, text });
+      }
       // 回复级判据在这里只记账：用户已经看到这句话了，改不了。
       if (judgeReply) {
         try {
-          for (const h of judgeReply(text).slice(0, 3)) {
+          // 2026-12-04：把用户这一句也带上——「接的是不是整批活」这类判据要看用户说了什么，
+          // 不带的话 ctx.userText 恒空、regexHit in:"userText" 永远 miss。
+          const hs1 = judgeReply(text, { session, turn: Number.isInteger(t2) ? t2 : (lastTurn.get(sid0) || 0), sessionEvidence: seTextOf(sid), sessionTools: seToolsOf(sid), userText: turnUser.get(sid0) || '' }).slice(0, 3);
+          try { turnJudged.add(sid0 + '|' + (Number.isInteger(t2) ? t2 : (lastTurn.get(sid0) || 0))); } catch { /* 记账失败不影响判定 */ }
+          for (const h of hs1) {
             log([nowStamp(), 'plugin', 'reply', '提示', oneLine('[回复级·已发出] ' + (h.message || h.id), 120), 0]);
           }
+          // ── 同轮返工的兜底（2026-12-04）────────────────────────────
+          // 轮收口事件 agent/turn-stopping 在本宿主一次都没触发过（日志零命中），
+          // 所以不等收口：回复刚产生、还没结束这一轮，就把「这数没来源」塞回去让它重写。
+          // steer 之后模型会在同一轮里再跑一步，用户看到的是改过之后的版本。
+          try {
+            // 2026-12-05：句柄三条来源。原来只读 session.agent，实测这个字段经常是空的，
+            // 读不到就 break，整段兜底等于没跑（01:33 那条日志就是它）。attach 存的表也必须查。
+            const ag = (session && (session.agent || (session.ctx && session.ctx.agent))) || agentOfSid(sid0) || null;
+            const canSteer = !!(ag && typeof ag.steer === 'function');
+            const tn = Number.isInteger(t2) ? t2 : (lastTurn.get(sid0) || 0);
+            for (const h of hs1) {
+              if (!h || !h.ruleId || !h.promiseId) continue;   // 只有会挂账的（双闸判据）才返工
+              const r1 = (RULES.settle || []).find((x) => x && x.id === h.ruleId) || (RULES.reply || []).find((x) => x && x.id === h.ruleId);
+              if (!r1) continue;
+              const kD = sid0 + '|' + tn + '|' + h.ruleId;
+              if (reworkDone.has(kD)) { continue; }
+              const kT = sid0 + '|' + tn;
+              if ((reworkTurn.get(kT) || 0) >= REWORK_PER_TURN) {
+                try { promiseLedger.expire(h.promiseId); } catch { /* 记账失败不影响本轮 */ }
+                log([nowStamp(), 'plugin', 'rework', '提示', oneLine('超限放行：本轮已返工 ' + REWORK_PER_TURN + ' 次，不再塞回（' + h.ruleId + '）'), 0]);
+                continue;
+              }
+              reworkDone.set(kD, Date.now());
+              // 2026-12-05：这一笔账已经返过工了，按「账 id」也记一笔。轮末兜底段与 turn:stop 段
+              // 查的就是 acc.id；只用 sid|turn|ruleId 记，它们认不出来，同一笔账会被再返工一次
+              // （实测子代理上下文里出现 [弱裁判·提醒][弱裁判·返工][弱裁判·返工] 叠三层的怪串）。
+              try { reworkDone.set(String(h.promiseId), 1); } catch { /* 账 id 记不上不影响本轮 */ }
+              reworkTurn.set(kT, (reworkTurn.get(kT) || 0) + 1);
+              const st1 = (r1.settle && typeof r1.settle === 'object') ? r1.settle : {};
+              const txt = reworkTextOf(r1, st1);
+              const oneMsg = makeSteerMessage(txt);
+              // 塞得进去就当场塞；塞不进去不放弃，进队列等下一次工具调用前送达（turnEndRework 同一条通道）。
+              const plain = String((oneMsg && oneMsg.content && oneMsg.content[0] && oneMsg.content[0].text) || txt || '');
+              // 2026-12-05：塞进去了就不要再入队。两条路同时走 = 模型同一句话看到两遍
+              // （队列那条会在下一次工具调用前再拼成 [弱裁判·提醒] 送一次）。
+              // 2026-12-05 实测（第 6、7 次模拟对照）：agent.steer 塞进去的话，这一轮结束就读不到了
+              // （第 7 次子代理答「没有」，账本却记着「已塞回」）；真正能送达的是这条队列——
+              // 下一次工具调用前由 tool:pre 注入。两条同时走会让同一句出现两遍（第 6 次子代理上下文里
+              // [弱裁判·提醒][弱裁判·返工][弱裁判·返工] 三层叠串就是这么来的）。故只走队列：
+              // 要改它就得动手，动手前一定经过 tool:pre。
+              try {
+                const old = reworkQueue.get(qkey(sid0)) || [];
+                // 同一笔账不许在队列里躺两条：内联段（回复刚产生）与轮末段（turn/end）都会入队，
+                // 两段的账 id 对不上时同一句话会送两遍（夹具实测队列 2 条、文本完全相同）。
+                if (old.length < 3 && !old.some((s) => String(s).indexOf(h.ruleId) >= 0)) {
+                  reworkQueue.set(qkey(sid0), old.concat([plain.slice(0, 300)]));
+                }
+              } catch { /* 队列写不进去只影响送达 */ }
+              log([nowStamp(), 'plugin', 'rework', '提示', oneLine('[同轮返工·已入队，下一次工具调用前送达] ' + h.ruleId + '：' + txt.slice(0, 100), 160), 0]);
+            }
+          } catch (e3) { log([nowStamp(), 'plugin', 'rework', '异常', oneLine('返工失败：' + String((e3 && e3.message) || e3), 160), 0]); }
         } catch { /* 记账失败不影响宿主 */ }
+      }
+      // 2026-12-04：接活提醒 PREF-DISPATCH-AT-START-01——判断必须落在开工前。
+      // 口径来自 公司制\派工规则.md：接活第一步量体量，第一个回复先报三样
+      // （几个文件 / 能不能拆 / 验收能不能一句话写死），三样一报，派不派自然有答案。
+      // 只在会话第一条回复判一次；用户首条消息不足 80 字（追问、判断题）不判；
+      // 子代理工单会话不判（执行员不派工）。回放 232 会话：57 个「长需求非工单」会话里 45 个开头没报（79%）。
+      try {
+        if (!startChecked.has(sid)) {
+          startChecked.add(sid);
+          const uFirst = (turnUser.get(sid0) || '').replace(/\s/g, '');
+          const isOrder = /本岗资源|工单|执行员|你负责/.test(uFirst);
+          const said = /(派|拆|子代理|自己干|我自己|体量|验收|几个文件)/.test(text);
+          if (!isOrder && uFirst.length >= 80 && !said) {
+            log([nowStamp(), 'plugin', 'reply', '提示', oneLine('[弱裁判·接活] PREF-DISPATCH-AT-START-01：开头没报体量——几个文件 / 能不能拆 / 验收能不能一句话写死；三样一报完，派不派自然有答案（能拆的下次拆出去）'), 0]);
+            startReminded.add(sid);
+          }
+        }
+      } catch { /* 提醒失败不影响宿主 */ }
+      // 2026-12-03 七期：自己说过的话也进会话证据——下一轮引用「上一轮说过的数」不算编造。
+      {
+        const prevAcc = sessionEvidence.get(sid) || '';
+        const addTxt = text.length > 2000 ? text.slice(-2000) : text;
+        sessionEvidence.set(sid, (prevAcc + '\n' + addTxt).slice(-SESSION_EVIDENCE_MAX));
       }
     } catch { /* 订阅不能拖垮宿主 */ }
   };
   try { ctx.on('session/event', onSessionEvent); } catch { }
+  onSessionEventRef = onSessionEvent;   // attach 里挂到 agent ctx 的那份也指向它
   let shadowJudge = null;
   let engineRuleCount = 0;
+  // 2026-12-04 热加载：判据数组放桶里，改完 rules.json 就地换桶，不必重启宿主。
+  const RULES = { pre: [], reply: [], post: [], settle: [] };
+  // ── 双闸同轮闭环（2026-12-04 用户定）────────────────────────────────
+  // 语义：第一闸在回复发出时提醒；第二闸在「这一轮要关」之前复核，没核实就把话塞回去重写，
+  //       返工完这一轮才关。问题不许带到下一轮（带过去等于已经输出过一份错数据）。
+  // 宿主口子：agent/turn-stopping（serial）——轮要关之前等监听器，监听器里 agent.steer 一句
+  //       回去，机器会重读收件箱再跑一步，轮不关。见 dsh-tool-cordis/lib/types/api-catalog.js。
+  const REWORK_LIMIT = 1;       // 同一判据同一轮最多返工几次
+  const REWORK_PER_TURN = 2;    // 一轮总共最多返工几次
+  const REWORK_BUDGET_MS = 50;  // 复核时间预算：超了就放过，不许因为核账拖慢每一轮
+  const reworkDone = new Map(); // session|turn|ruleId -> 次数
+  const reworkTurn = new Map(); // session|turn -> 本轮已返工次数
+  const turnJudged = new Set(); // session|turn：这一轮已过回复级判定（消息事件判过 或 收口补判过）
+  let steerFactory = null;      // createUserMessage，取不到就手搓消息对象
+  const makeSteerMessage = (text) => {
+    const content = [{ type: 'text', text }];
+    const source = { kind: 'weakreferee-rework' };
+    if (steerFactory) { try { return steerFactory({ content, source }); } catch { /* 落到手搓 */ } }
+    // 2026-12-05：宿主侧 createUserMessage 在本机解析不到（profile 的 node_modules 里没有
+    // @deepseek-ai/dsh-llm，ERR_MODULE_NOT_FOUND），steerFactory 一直是 null，一直在走手搓分支。
+    // 而 UserMessage 是 MessageBase，必须带 id（id/content/source 三件）；手搓消息缺 id 时
+    // agent.steer 不报错、账本还写「已塞回」，但模型上下文里看不到那句话——第五次模拟实测如此。
+    // 这里照宿主 createMessage 的同一做法补 id（{...input, id: randomUUID()}），让话真能被读到。
+    try { return { id: randomUUID(), role: 'user', content, source }; } catch { return null; }
+  };
+  // 返工话术：一句话、带口径、不给选择题。用判据自己的 fix 打底，没有就退回 message。
+  const reworkTextOf = (r, st) => {
+    // 光写「待核」不算交代（回放里 7/17 就是这样被回来的）——要求指向出处，或说清怎么查。
+  const tail = '要么指向具体出处（哪个文件第几行／哪个页面／哪次调用），要么写「这个数待核」并一句话说清从哪能拿到。改完再给我。';
+    const body = oneLine(st.fix || r.fix || st.message || r.message || '这条还没交代清楚', 200);
+    return '[弱裁判·返工] ' + (r.id || '?') + '：' + body + '\n' + tail;
+  };
+  // 2026-12-04：turn/end 兜底返工。turn-stopping 在本宿主从不触发，回复消息事件也时有时无，
+  // 所以把「判一次 + 塞回去重写」搬到每轮必到的 turn/end 上：判完若发现带 open.action==='steer'
+  // 的活账，就用 attach 存下的 agent 句柄 steer。同一 (会话|轮) 只做一次。
+  // 已叫过、还没改的账：认账放行（记成超限），绝不无限返工。turn-stopping 与 turn/end 两条路共用。
+  const releaseExhausted = (sid) => {
+    let n = 0;
+    try {
+      const open = promiseLedger.listOpen(sid) || [];
+      if (process.env.DSH_JUDGE_DEBUG) console.error('[release] sid=' + sid + ' open=' + open.length + ' keys=' + JSON.stringify([...reworkDone.keys()]));
+      for (const acc of open) {
+        if ((reworkDone.get(acc.id) || 0) < REWORK_LIMIT) continue;
+        try { promiseLedger.expire(acc.id); } catch { continue; }
+        n++;
+        log([nowStamp(), 'plugin', 'turn:stop', '提示', oneLine('[双闸·超限放行] ' + acc.ruleId + '：' + String(acc.text || '').slice(0, 60), 200), 0]);
+      }
+    } catch { /* 放行失败不牵连 */ }
+    return n;
+  };
+  const turnEndRework = (sid, turn, replyText) => {
+    try {
+      if (!promiseLedger || !replyText || String(replyText).trim().length < 10) return 0;
+      const tk = sid + '|' + turn;
+      if ((reworkTurn.get(tk) || 0) > REWORK_PER_TURN) return 0;
+      const judgedKey = sid + '|' + turn;
+      if (!turnJudged.has(judgedKey) && typeof judgeReply === 'function') {
+        turnJudged.add(judgedKey);
+        try { judgeReply(replyText, { session: sid, turn, userText: turnUser.get(sid) || '' }); } catch { /* 判不了就只记账 */ }
+      }
+      const accs = promiseLedger.listOpen(sid) || [];
+      if (!accs.length) return 0;
+      const agent = agentOfSid(sid) || null;
+      // 2026-12-05：轮末返工为什么没动静，长期没有一行日志可查（线上只见到「没拿到句柄」）。
+      // 三个数就够了：有没有回复文本、有没有未结账、句柄找没找到。
+      if (process.env.DSH_JUDGE_DEBUG) console.error('[te-rework] sid=' + sid + ' turn=' + turn + ' replyLen=' + String(replyText || '').length + ' open=' + accs.length + ' agent=' + !!agent + ' settleRules=' + ((RULES && RULES.settle && RULES.settle.length) || 0));
+      let steered = 0;
+      for (const acc of accs) {
+        const r = (RULES.settle || []).find((x) => x && x.id === acc.ruleId);
+        const openAction = (r && r.open && r.open.action) || (r && r.action) || '';
+        if (openAction !== 'steer') continue;
+        // 上限按「这一笔账」算，不按轮算：同一笔账叫过一次还没改，下一次轮末就认账放行。
+        const byJudge = acc.id;
+        if ((reworkDone.get(byJudge) || 0) >= REWORK_LIMIT) {
+          // 已经叫过一次还没改：认账放行，账上记成超限（绝不无限返工）
+          try { promiseLedger.expire(acc.id); } catch { /* 单笔失败不牵连 */ }
+          log([nowStamp(), 'plugin', 'turn:end', '提示', oneLine('[双闸·超限放行] ' + acc.ruleId + '：' + String(acc.text || '').slice(0, 60), 200), 0]);
+          continue;
+        }
+        const st = (r && r.settle && typeof r.settle === 'object') ? r.settle : {};
+        const msg = makeSteerMessage(reworkTextOf(r || { id: acc.ruleId }, st));
+        if (!msg) continue;
+        // 先试真塞回去（宿主支持才有效），无论成不成都把话放进队列——下一次工具调用前一定送达。
+        // 2026-12-05：与回复事件里的那段同一口径——只入队，不调 steer（steer 的话这一轮结束即读不到）。
+        try {
+          const old = reworkQueue.get(qkey(sid)) || [];
+          const ptxt = String(msg && (msg.content && msg.content[0] && msg.content[0].text) || '').slice(0, 300);
+          // 与内联段同一去重口径：同一 ruleId 已在队列里就不再入队。
+          if (old.length < 3 && !old.some((s) => String(s).indexOf(acc.ruleId) >= 0)) {
+            reworkQueue.set(qkey(sid), old.concat([ptxt]));
+          }
+        } catch { /* 队列写不进去只影响送达 */ }
+        reworkDone.set(byJudge, (reworkDone.get(byJudge) || 0) + 1);
+        reworkTurn.set(tk, (reworkTurn.get(tk) || 0) + 1);
+        steered++;
+        log([nowStamp(), 'plugin', 'turn:end', '提示', oneLine('[双闸·轮末返工·已入队，下一次工具调用前送达] ' + acc.ruleId + '：' + String(acc.text || '').slice(0, 60), 200), 0]);
+      }
+      return steered;
+    } catch { return 0; }
+  };
+  try {
+    const onTurnStopping = async ({ agent, turn }) => {
+      try {
+        if (!agent || !promiseLedger) return;
+        if (process.env.DSH_JUDGE_DEBUG) console.error('[rework][t1] agent=' + !!agent + ' ledger=' + !!promiseLedger + ' settleRules=' + ((RULES && RULES.settle && RULES.settle.length) || 0));
+        const rules = (RULES && RULES.settle) || [];
+        if (!rules.length) return;
+        const sidEarly = sidOf(agent && agent.session);
+        // 每次收口先把「已叫过还没改」的账放行掉——这一步与是否重复处理无关，必须最先做，
+        // 否则账会永远挂着（2026-12-04 夹具里就是这个坑：第二遍走 early return，放行被跳过）。
+        try { const n0 = releaseExhausted(sidEarly); if (process.env.DSH_JUDGE_DEBUG) console.error('[release-call] n=' + n0); } catch (e) { if (process.env.DSH_JUDGE_DEBUG) console.error('[release-err] ' + String((e && e.message) || e)); }
+        const sid = sidOf(agent && agent.session);
+        const last = turnLast.get(sid);
+        const replyText = last && last.turn === turn ? last.text : '';
+        if (process.env.DSH_JUDGE_DEBUG) console.error('[rework][t2] sid=' + sid + ' last=' + JSON.stringify(last && { t: last.turn, n: (last.text || '').length }) + ' turn=' + turn);
+        if (!replyText || replyText.length < 10) return;
+        const tk = sid + '|' + turn;
+        // 2026-12-04：两个 ctx 都挂了同一个监听，不加这道锁会同一轮返工两次、发两条。
+        // 键＝会话|轮，处理过的下一轮不再拦（同一轮只让第一次挂上的那个干活）。
+        if (reworkSent.has(tk)) { try { releaseExhausted(sid); } catch { /* 放行失败不影响 */ } return; }
+        reworkSent.add(tk);
+        if (reworkSent.size > 4000) reworkSent.clear();
+        const used0 = reworkTurn.get(tk) || 0;
+        let accs = [];
+        // 2026-12-04 事件簇判法（StructMem 的 event-level binding 落到本插件上）：
+        // 回复级判据原来挂在「每来一条 assistant 消息」的事件上，实测这句会漏（16:05 那句带着数字
+        // 的回复压根没进判定）。收口前补一次「整轮判」：这一轮的用户话 + 本轮最后一句回复一起判，
+        // 判完再走下面的复核。判过就记一笔，避免与消息事件那次重复挂账（open 本身也按轮幂等）。
+        try {
+          const judgedKey = sid + '|' + turn;
+          if (!turnJudged.has(judgedKey) && typeof judgeReply === 'function') {
+            turnJudged.add(judgedKey);
+            const uTxt = turnUser.get(sid) || '';
+            judgeReply(replyText, { session, turn, userText: uTxt });
+            log([nowStamp(), 'plugin', 'turn:stop', '调试', oneLine('收口补判：本轮消息事件没到判定，按整轮补判一次（' + String(replyText.length) + ' 字）', 140), 0]);
+          }
+        } catch { /* 补判失败不影响复核 */ }
+        try { accs = promiseLedger.listOpen(sid) || []; } catch { accs = []; }
+        if (!accs.length) {
+          if (process.env.DSH_JUDGE_DEBUG) console.error('[rework][t3] listOpen(' + sid + ')=0 全量=' + JSON.stringify((function () { try { return (promiseLedger.listOpen() || []).map((a) => a.session + '/' + a.ruleId); } catch (e) { return 'ERR:' + e.message; } })()));
+          return;
+        }
+        if (process.env.DSH_JUDGE_DEBUG) console.error('[rework]', 'sid=' + sid, 'turn=' + turn, 'rules=' + rules.length, 'accs=' + accs.length, 'text=' + replyText.slice(0, 30));
+        const t0 = Date.now();
+        let steered = 0;
+        for (const acc of accs) {
+          if (process.env.DSH_JUDGE_DEBUG) console.error('[loop] acc.id=' + String(acc.id) + ' rule=' + acc.ruleId + ' done=' + JSON.stringify([...reworkDone.entries()]));
+          const r0 = rules.find((x) => x && x.id === acc.ruleId);
+          if (r0 && (reworkDone.get(acc.id) || 0) >= REWORK_LIMIT) {
+            // 放行不受时间预算限制：这一步只是写一行账，很快，而且必须做（否则账永远挂着）
+            try { promiseLedger.expire(acc.id); } catch { /* 单笔失败不牵连 */ }
+            log([nowStamp(), 'plugin', 'turn:stop', '提示', oneLine('[双闸·超限放行] ' + acc.ruleId + '：' + String(acc.text || ''), 200), 0]);
+            continue;
+          }
+          if (Date.now() - t0 > REWORK_BUDGET_MS) break;
+          const r = rules.find((x) => x && x.id === acc.ruleId);
+          if (!r) continue;
+          const byJudge = acc.id;
+          const st = r.settle && typeof r.settle === 'object' ? r.settle : {};
+          // 已经返工过一次：认账放行（绝不无限返工），账上标 exhausted
+          if ((reworkDone.get(byJudge) || 0) >= REWORK_LIMIT) {
+            try { promiseLedger.expire(acc.id); } catch { /* 单笔失败不牵连 */ }
+            log([nowStamp(), 'plugin', 'turn:stop', '提示', oneLine('[双闸·超限放行] ' + r.id + '：' + String(acc.text || ''), 200), 0]);
+            continue;
+          }
+          let ok = false;
+          if (st.evidence) {
+            try { ok = new RegExp(st.evidence, 'i').test(replyText); } catch { ok = false; }
+          }
+          if (ok) {
+            try { promiseLedger.settle(acc.id, 'evidence'); } catch { /* 同轮结清 */ }
+            log([nowStamp(), 'plugin', 'turn:stop', '调试', oneLine('[双闸·同轮结清] ' + r.id, 120), 0]);
+            continue;
+          }
+          if (used0 + steered >= REWORK_PER_TURN) break;
+          // 2026-12-05：这里原来调 agent.steer，实测塞进去的话这一轮结束就读不到（第 7 次模拟：
+          // 账本记「已塞回」，子代理答「没有」）。改成与另外两段同一口径——只入队，下一次 tool:pre 送达。
+          const msg = makeSteerMessage(reworkTextOf(r, st));
+          if (!msg) break;
+          try {
+            const old = reworkQueue.get(qkey(sid)) || [];
+            const ptxt = String((msg.content && msg.content[0] && msg.content[0].text) || '').slice(0, 300);
+            if (ptxt && old.length < 3 && !old.some((s) => String(s).indexOf(r.id) >= 0)) {
+              reworkQueue.set(qkey(sid), old.concat([ptxt]));
+            }
+          } catch (e) { log([nowStamp(), 'plugin', 'turn:stop', '异常', oneLine('入队失败：' + String((e && e.message) || e), 160), 0]); }
+          steered++;
+          reworkDone.set(byJudge, 1);
+          reworkTurn.set(tk, used0 + steered);
+          log([nowStamp(), 'plugin', 'turn:stop', '提示', oneLine('[双闸·同轮返工·已入队] ' + r.id + '：' + String(acc.text || ''), 200), 0]);
+        }
+      } catch { /* 复核失败不能挡住这一轮收口 */ }
+    };
+    // 两处都挂：根 ctx（部分宿主形态收得到）与 agent ctx（attach 里挂，事件真正的发出地）。
+    onTurnStoppingRef = onTurnStopping;
+    try { ctx.on('agent/turn-stopping', onTurnStopping); } catch { /* 宿主没有这个事件就只靠 agent ctx */ }
+  } catch { /* 宿主没有这个事件就退回旧行为 */ }
+  // 顺手把 createUserMessage 拿到：宿主包能解析就用官方的，解析不到就用手搓对象兜住。
+  try {
+    import('@deepseek-ai/dsh-llm').then((m) => { if (m && typeof m.createUserMessage === 'function') steerFactory = m.createUserMessage; }).catch(() => { });
+  } catch { /* 老宿主没这个包 */ }
+  let reloadRules = null;
+  // 2026-12-04：代码热加载（用户定「别来回重启」）。判定逻辑与参数表改完即生效，
+  // 只有改 event 接线（本文件）才需要重启。
+  let hotCodeRefresh = null;
+  let watchFiles = [];
   const DATA_DIR = process.env.DSH_JUDGE_DATA || join(SELF_DIR, 'data');
   const PACK_DIRS = {
     core: join(SELF_DIR, 'rules', 'core'),
@@ -716,6 +1298,68 @@ export function apply(ctx, config) {
       const REQ = createRequire(import.meta.url);
       const JE = REQ(join(ENGINE_DIR, 'judge.js'));
       const EX = REQ(join(ENGINE_DIR, 'expand.js'));
+      // ── 代码热加载（2026-12-04）──────────────────────────────────────────
+      // 只认「纯函数」这几个：判一句话违不违规、展开判据、看命令形态。它们不存状态，
+      // 重新 require 一遍就等于换了脑子。带状态的（history/ledger/promise-ledger/hitlog/
+      // packmgr/probation/live）一律不碰——换掉它们等于把内存里的游标和缓存清零。
+      // 做法不是换引用，而是把新模块的导出【原地覆盖】到旧对象上：index.js 里所有
+      // `JE.judgeEx(...)` 这类调用点都不用改一行。
+      const HOT_FILES = [
+        join(ENGINE_DIR, 'cmd-shape.js'),
+        join(ENGINE_DIR, 'scan.js'),
+        join(ENGINE_DIR, 'schema.js'),
+        join(ENGINE_DIR, 'action-override.js'),
+        join(ENGINE_DIR, 'expand.js'),
+        join(ENGINE_DIR, 'judge.js'),
+      ];
+      const HOT_ORIGIN = new Map();
+      for (const f of HOT_FILES) { try { HOT_ORIGIN.set(f, REQ(f)); } catch { /* 缺文件不影响别的 */ } }
+      const stampOf = () => {
+        let s = '';
+        for (const f of HOT_FILES) { try { s += statSync(f).mtimeMs + ';'; } catch { s += '0;'; } }
+        try { s += statSync(opts.paramcheckPath).mtimeMs; } catch { s += '0'; }
+        return s;
+      };
+      // 第一次调用只建基线不重载：Windows 上 statSync 偶尔会因占用/杀软扫盘瞬时失败，
+      // 那一次读出来的 '0' 会让基线跟真实 mtime 对不上，于是开局就白换一次脑子。
+      let hotStamp = null;
+      if (process.env.DSH_JUDGE_NO_HOTCODE !== '1') {
+        hotCodeRefresh = () => {
+          let st;
+          try { st = stampOf(); } catch { return false; }
+          if (hotStamp === null) { hotStamp = st; return false; }
+          if (st === hotStamp) return false;
+          const prev = hotStamp;
+          hotStamp = st;
+          const REQ2 = createRequire(import.meta.url);
+          try {
+            // 先删缓存再按依赖顺序 require：cmd-shape/scan/schema 是 judge 的下游，
+            // 顺序反了 judge 会拿到旧的子模块。
+            for (const f of HOT_FILES) { try { delete REQ2.cache[REQ2.resolve(f)]; } catch { /* 没解析到就跳过 */ } }
+            for (const f of HOT_FILES) {
+              const fresh = REQ2(f);
+              const box = HOT_ORIGIN.get(f);       // JE / EX 就是这两个对象本身
+              if (!box || box === fresh) continue;
+              for (const k of Object.keys(fresh)) { try { box[k] = fresh[k]; } catch { /* 只读导出跳过 */ } }
+            }
+            // 参数表：check/checkText 是解构出来的函数引用，得手动换
+            try {
+              delete REQ2.cache[REQ2.resolve(opts.paramcheckPath)];
+              const pc2 = REQ2(opts.paramcheckPath);
+              if (typeof pc2.check === 'function') check = pc2.check;
+              checkText = typeof pc2.checkText === 'function' ? pc2.checkText : null;
+            } catch { /* 参数表读不了就先用旧的 */ }
+            // 展开要重跑一次：新的 expand/judge 换上去之后，RULES 里存的还是旧函数结果
+            if (typeof reloadRules === 'function') reloadRules();
+            log([nowStamp(), 'plugin', 'hotcode', '调试', '代码热加载：引擎与参数表已换新（判据重新展开）', 0]);
+            return prev !== st;
+          } catch (e5) {
+            log([nowStamp(), 'plugin', 'hotcode', '错误', oneLine('代码热加载失败，继续用旧代码：' + String((e5 && e5.message) || e5), 160), 0]);
+            return false;
+          }
+        };
+        ctx.logger?.info?.('[judge-gate] 代码热加载已开：改 engine/{judge,expand,cmd-shape,scan,schema,action-override}.js 或 lib/paramcheck.js 不用重启');
+      }
       let packs = (process.env.DSH_JUDGE_PACKS || '').split(',').map((s) => s.trim()).filter(Boolean);
       let only = (process.env.DSH_JUDGE_RULES || '').split(',').map((s) => s.trim()).filter(Boolean);
       if (!packs.length && !only.length) {
@@ -751,20 +1395,70 @@ export function apply(ctx, config) {
         ruleList = ruleList.filter((r) => only.includes(r.id) || only.includes(r.legacyJudge));
       }
       const ex = EX.expandAll(ruleList, { dir: LIB_DIR });
-      const pre = ex.rules.filter((r) => (r.when || 'tool:pre') === 'tool:pre');
-      engineRuleCount = pre.length;
+      // 带 at 的判据归对应位点跑（fs/write-intent、fs/edit-intent、llm/stream），
+      // 不再在 tool:pre 重复跑一遍——否则同一条判据两个位点各开一次口。
+      RULES.pre = ex.rules.filter((r) => (r.when || 'tool:pre') === 'tool:pre' && !r.at);
+      engineRuleCount = RULES.pre.length;
       {
-        const replyR = ex.rules.filter((r) => (r.when || '') === 'reply');
-        if (replyR.length) {
-          judgeReply = (txt) => {
-            const e2 = JE.judgeEx({ when: 'reply', tool: '*', replyText: String(txt || '') }, replyR);
+        RULES.reply = ex.rules.filter((r) => (r.when || '') === 'reply');
+        {
+          judgeReply = (txt, extra) => {
+            // 2026-12-04：带调用历史。回复级判据大多数声明 needs:["history"]（要对照「最近有没有真跑过、
+            // 有没有读过文件」），这里不传的话引擎一律判「跳过」——线上回复级判据因此从来没有真命中过，
+            // 也就从来没有开出过一笔账（宿主 data 目录里 promise-ledger.jsonl 一直不存在就是这个原因）。
+            let hist2 = null;
+            // 会话名可能以三种形态到这里：id 字符串、agent 对象、或者干脆是 undefined。
+            // 历史文件名是 safeName(原始 id) 算出来的，名字差一个字符就读不到（safeName 末尾带 sha1 后缀），
+            // 所以这里逐个候选试一遍，谁读得到用谁——线上就是这样一直读空、回复级判据全部跳过的。
+            try {
+              const cands = [];
+              const raw0 = extra && extra.session;
+              try { cands.push(sessionOf(raw0 || lastSid)); } catch { /* 取不到就跳过 */ }
+              if (typeof raw0 === 'string') cands.push(raw0);
+              if (process.env.DSH_SESSION_ID) cands.push(process.env.DSH_SESSION_ID);
+              if (lastSid) { try { cands.push(sessionOf(lastSid)); } catch { /* 同上 */ } if (typeof lastSid === 'string') cands.push(lastSid); }
+              for (const c of cands) {
+                if (!c) continue;
+                const got = HS.recent(HIST_DIR, c, 20);
+                if (got && got.length) { hist2 = got; break; }
+              }
+            } catch { hist2 = null; }
+            const e2 = JE.judgeEx(Object.assign({
+              when: 'reply', tool: '*', replyText: String(txt || ''),
+              lastResult: lastToolResult, turnEvidence: evidenceText(),
+              turnTools: turnToolCount, history: hist2 || undefined,
+            }, extra || {}), RULES.reply);
             const hs = (e2 && e2.hits) || [];
+            // 2026-12-04 排查：回复级判据为什么在真机上不开口——每进一次就留一行证据
+            // （字数 / 历史条数 / 判据数 / 命中数 / 跳过原因）。设 DSH_JUDGE_NO_REPLYLOG=1 可关掉。
+            if (process.env.DSH_JUDGE_NO_REPLYLOG !== '1') {
+              try {
+                const sk2 = (e2 && e2.skipped) || [];
+                const why = sk2.slice(0, 4).map((s) => (s.ruleId || '?') + ':' + (s.reason || s.needs || '')).join('|');
+                log([nowStamp(), 'plugin', 'replydbg', '调试', oneLine('reply 判定 字数=' + String(txt || '').length
+                  + ' 历史=' + ((hist2 && hist2.length) || 0) + '/' + RULES.reply.length + '条 命中=' + hs.length
+                  + (why ? ' 跳过=' + why : ''), 240), 0]);
+              } catch { /* 日志失败不影响判定 */ }
+            }
             const byId2 = new Map();
-            for (const r of replyR) if (r && r.id) byId2.set(r.id, r);
+            for (const r of RULES.reply) if (r && r.id) byId2.set(r.id, r);
+            // 2026-12-04：命中之后要真挂账。原来这里是「算出命中 → 直接 return」，账根本没开过——
+            // 同轮返工那段拿 h.promiseId 判断，promiseId 恒空，所以返工一次都不会发生。
+            // 事件簇按「会话#轮」记，关系（首次/复发）由 promise-ledger 自己算。
+            const sid2 = sessionOf((extra && extra.session) || lastSid);
+            const tn2 = Number.isInteger(extra && extra.turn) ? extra.turn : (lastTurn.get(sid2) || 0);
             return hs.map((h) => {
               const rid = h.ruleId || (h.rule && h.rule.id) || '?';
               const rr = h.rule || byId2.get(rid) || null;
-              return { id: rid, message: h.message || (rr && rr.message) || '' };
+              let promiseId = '';
+              if (rr && rr.open && promiseLedger) {
+                try {
+                  const r2 = promiseLedger.open(rid, { session: sid2, turn: tn2 }, String(txt || ''),
+                    { action: (rr.open && rr.open.action) || 'warn' });
+                  if (r2 && r2.id) promiseId = r2.id;
+                } catch { /* 开账失败不影响这次提示 */ }
+              }
+              return { id: rid, ruleId: rid, promiseId, message: h.message || (rr && rr.message) || '' };
             });
           };
         }
@@ -772,9 +1466,30 @@ export function apply(ctx, config) {
       // 引擎接上了：告诉参数表「别自作主张判了」——它退成 JSON 容错 + 备份 + J14。
       // 2026-11-24 六条裁定之一：同一件事只能有一个判定者，两套并存就是两套标准。
       {
-        const postR = ex.rules.filter((r) => (r.when || '') === 'tool:post');
-        if (postR.length) {
+        RULES.post = ex.rules.filter((r) => (r.when || '') === 'tool:post');
+        {
           judgePost = (exec, result, txt) => {
+            // 2026-12-03 一期：先记结果快照，再判本批 tool:post 判据。
+            // 顺序不能反：回复级判据读的是「已经发生过的结果」，post 判据自己只看本次。
+            lastToolResult = {
+              tool: String((exec && exec.name) || ''),
+              isError: !!(result && result.isError === true),
+              text: String(txt || '').slice(0, 2000),
+              at: Date.now(),
+            };
+            // 同一条结果也进证据池：回复级判据要能回看本轮更早的结果（不只是最后一格）
+            pushEvidence((exec && exec.name) || '', txt);
+            // 2026-12-04：缺勤型判据要的两样只有钩子这里拿得到——工具名（是不是派了子代理）
+            // 与写类工具的目标路径（这一轮动了几个不同文件）。轮末拿它们算「大活有没有派」。
+            try {
+              const tname = String((exec && exec.name) || '');
+              if (/^(agent|subagent|task)/i.test(tname)) turnAgentUsed = true;
+              if (/^(write|edit)$/i.test(tname)) {
+                const a2 = (exec && exec.arguments) || {};
+                const fp2 = String(a2.file_path || a2.path || a2.filePath || '');
+                if (fp2) turnFiles.add(fp2.toLowerCase());
+              }
+            } catch { /* 统计失败不影响判据 */ }
             try {
               const e3 = JE.judgeEx({
                 when: 'tool:post',
@@ -782,7 +1497,7 @@ export function apply(ctx, config) {
                 args: (exec && exec.arguments) || {},
                 resultText: String(txt || ''),
                 result,
-              }, postR);
+              }, RULES.post);
               const hs = ((e3 && e3.hits) || []).filter((h) => !h.error);
               if (!hs.length) return null;
               const h = hs[0];
@@ -792,6 +1507,147 @@ export function apply(ctx, config) {
             } catch { return null; }
           };
         }
+      }
+      {
+        // 2026-12-03 四期：fs 位点判据组。判据里写 at:"fs/write-intent" / "fs/edit-intent"
+        // 的进这里，由 onFsWriteIntent / onFsEditIntent 在落盘前跑。
+        fsWriteRules = ex.rules.filter((r) => (r.at || '') === 'fs/write-intent');
+        fsEditRules = ex.rules.filter((r) => (r.at || '') === 'fs/edit-intent');
+        if (fsWriteRules.length || fsEditRules.length) {
+          // 落盘前判据的 handler：拿 getter 而不是数组，避免闭包捕获空数组
+          const denyAt = (getList, at) => (target) => {
+            const list = getList();
+            if (!judgeFsIntent || !list || !list.length) return undefined;
+            let h = null;
+            try { h = judgeFsIntent(list, at, target); } catch { return undefined; }
+            if (!h) return undefined;
+            const rid = h.ruleId || (h.rule && h.rule.id) || '?';
+            const rr = h.rule || null;
+            const txt = h.message || (rr && rr.message) || '弱裁判：这次写入不通过';
+            try { log([nowStamp(), 'plugin', at, '拦下', oneLine('[' + rid + '] ' + txt, 220), 0]); } catch { /* 记账失败不影响拦 */ }
+            const e = new Error(txt);
+            e.code = 'FS_NOT_OBSERVED';
+            throw e;
+          };
+          judgeFsIntent = (list, at, target) => {
+            const tp = String((target && (target.displayPath || target.path || target.targetKey)) || '').replace(/\\/g, '/');
+            // 2026-12-03：tool 必须报真实工具名（write / edit），不能写 'fs'——
+            // 判据的 appliesTo 写的是 {tool:"write"}，报 'fs' 会被 appliesTo 过滤掉，命中恒空。
+            const toolName = at === 'fs/edit-intent' ? 'edit' : 'write';
+            const e5 = JE.judgeEx({ when: at, at, tool: toolName, args: { file_path: tp }, file_path: tp }, list);
+            const hs = ((e5 && e5.hits) || []).filter((h) => !h.error);
+            return hs[0] || null;
+          };
+          // 钩子直接挂，不包 ctx.effect：cordis 的 effect 是「副作用登记」，回调里的注册
+          // 在真实宿主里不会像 mock 那样当场执行（第四轮实测：包了 effect 后钩子一次都没被调到）
+          //
+          // ⚠ 2026-12-03 实测结论：本机 profile 的 bundles 里没有 @deepseek-ai/dsh-tool-fs，
+          //   也没有 dsh-fs-observation-policy，write/edit 工具是 @deepseek-ai/dsh-base 内置的，
+          //   它不发 fs/write-intent 事件——所以这两行在本机永不触发（不是 bug，是环境没有这个事件源）。
+          //   要这个位点生效：装 dsh-tool-fs（会跟 base 的 write 工具撞名，需先决定留哪个）。
+          //   在此之前，判据一律走 tool:pre，判的是同一件事，只是时机早一步。
+          try {
+            if (typeof ctx.on === 'function') {
+              // 必须注册到 root：cordis 的 waterfall 只沿「调用方 ctx 及其祖先」分发，
+              // 插件自己 ctx 注册的监听，宿主的工具插件（另一个子 ctx）根本调不到
+              // （2026-12-03 用真实 cordis 实测：root.on + 子 ctx 调=收到；插件 ctx.on + 别个 ctx 调=收不到）
+              const ev = ctx && ctx.root ? ctx.root : ctx;
+              // prepend: true 是关键。cordis 的 waterfall 是「第一个 listener 不调 next 就定局」，
+              // 官方 dsh-fs-observation-policy 先注册（lib/index.js 注释自述 listener 签名为
+              // (target, actor, next) 且它不调 next），会挡住后面所有 listener。插到队首要先判。
+              const fsOpts = { prepend: true };
+              ev.on('fs/write-intent', denyAt(() => fsWriteRules, 'fs/write-intent'), fsOpts);
+              ev.on('fs/edit-intent', denyAt(() => fsEditRules, 'fs/edit-intent'), fsOpts);
+            }
+          } catch (err4) {
+            ctx.logger?.warn?.('[judge-gate] 落盘前判据没挂上：' + (err4 && err4.message ? err4.message : err4) + '（闸照常工作）');
+          }
+        }
+      }
+      {
+        // 承诺账本（2026-12-03 二期）：结算名单是「所有带 settle 的判据」，不按 when 过滤——
+        // 挂账可能发生在 tool:pre / reply / tool:post 任一阶段，只按 when 取会漏掉一半的账。
+        RULES.settle = ex.rules.filter((r) => r && r.settle);
+        {
+          judgeTurnEnd = (ev) => {
+            const e4 = JE.judgeEx({
+              when: 'turn:end',
+              tool: '*',
+              session: ev && ev.session,
+              turn: ev && ev.turn,
+              replyText: ev && ev.replyText,
+              userText: ev && ev.userText,
+              history: (() => { try { return HS.recent(HIST_DIR, sessionOf(ev && ev.session), 20) || []; } catch { return []; } })(),
+            }, RULES.settle);
+            return (e4 && e4.hits) || [];
+          };
+        }
+      }
+      // 2026-12-04 热加载：改了 rules.json 不必重启宿主（用户口径：改判据是最日常的活，
+      // 每次都要重启机器就不叫工具了）。只重读规则，不重挂监听、不清账本——
+      // 账本与历史是数据，不该随规则一起换；改错了解析失败就留着旧桶继续跑。
+      reloadRules = () => {
+        try {
+          // 先自己把每个 rules.json 读一遍：引擎遇到坏包是「跳过这个包」，
+          // 直接换桶会让那个包的判据整体消失（等于闸被静默关掉一角）。
+          // 改错了宁可不换——旧规则继续跑，账本记一笔。
+          const bad = [];
+          for (const f4 of watchFiles) {
+            try { JSON.parse(readFileSync(f4, 'utf8')); } catch (e4) { bad.push(f4 + ' → ' + (e4 && e4.message)); }
+          }
+          if (bad.length) throw new Error('有包读不出来，不换规则：' + bad.join('；'));
+          const rs1 = JE.load(dirs, JE.ENV);
+          let list1 = rs1.rules;
+          if (only.length) list1 = list1.filter((r) => only.includes(r.id) || only.includes(r.legacyJudge));
+          const ex1 = EX.expandAll(list1, { dir: LIB_DIR });
+          RULES.pre = ex1.rules.filter((r) => (r.when || 'tool:pre') === 'tool:pre' && !r.at);
+          RULES.reply = ex1.rules.filter((r) => (r.when || '') === 'reply');
+          RULES.post = ex1.rules.filter((r) => (r.when || '') === 'tool:post');
+          RULES.settle = ex1.rules.filter((r) => r && r.settle);
+          fsWriteRules = ex1.rules.filter((r) => (r.at || '') === 'fs/write-intent');
+          fsEditRules = ex1.rules.filter((r) => (r.at || '') === 'fs/edit-intent');
+          engineRuleCount = RULES.pre.length;
+          if (engineRuleCount > 0) process.env.DSH_JUDGE_ENGINE_PRIMARY = '1';
+          log([nowStamp(), 'plugin', 'reload', '调试',
+            '热加载：原始 ' + list1.length + ' 条｜tool:pre ' + RULES.pre.length + '｜reply ' + RULES.reply.length
+            + '｜post ' + RULES.post.length + '｜双闸 ' + RULES.settle.length], 0);
+          return true;
+        } catch (e1) {
+          ctx.logger?.warn?.('[judge-gate] 热加载失败，继续用旧规则：' + (e1 && e1.message ? e1.message : e1));
+          log([nowStamp(), 'plugin', 'reload', '错误', '热加载失败：' + (e1 && e1.message ? e1.message : e1)], 0);
+          return false;
+        }
+      };
+      {
+        // 盯每个包的 rules.json（间隔两秒轮询 mtime，Windows 上比 fs.watch 稳，
+        // 编辑器「先写临时文件再改名」的保存方式也能看到）。自定义包也算——mine 改得最勤。
+        const files = [];
+        for (const d of dirs) files.push(join(d, 'rules.json'));
+        try {
+          for (const d of readdirSync(CUSTOM_ROOT)) {
+            const f2 = join(CUSTOM_ROOT, d, 'rules.json');
+            if (existsSync(f2)) files.push(f2);
+          }
+        } catch { /* 没有自建包 */ }
+        watchFiles = files;
+        let timer = null;
+        for (const f3 of files) {
+          try {
+            watchFile(f3, { interval: 2000 }, (cur, prev) => {
+              if (!prev || cur.mtimeMs === prev.mtimeMs) return;
+              if (timer) clearTimeout(timer);
+              timer = setTimeout(() => { timer = null; reloadRules(); }, 300);
+            });
+          } catch { /* 盯不住的包不影响别的包 */ }
+        }
+        ctx.logger?.info?.('[judge-gate] 热加载已开：盯 ' + files.length + ' 个 rules.json，改完两秒内生效');
+        try {
+          __testHooks.reload = reloadRules;
+          __testHooks.counts = () => ({
+            pre: RULES.pre.length, reply: RULES.reply.length,
+            post: RULES.post.length, settle: RULES.settle.length,
+          });
+        } catch { /* 夹具钩子挂不上不影响闸 */ }
       }
       if (engineRuleCount > 0) process.env.DSH_JUDGE_ENGINE_PRIMARY = '1';
       else delete process.env.DSH_JUDGE_ENGINE_PRIMARY;
@@ -811,11 +1667,28 @@ export function apply(ctx, config) {
             if (Date.now() - list2[i].at <= 15 * 60 * 1000) { replyText = list2[i].text; break; }
           }
         } catch { replyText = undefined; }
+        const sid3 = sessionOf(call && call.session);
+        // 工具闸自己不知道在第几轮：轮号取最后一次 turn/start 或 turn/end 给的号（拿不到就是 0）
+        const turnNo = Number.isInteger(call && call.turn) ? call.turn : (lastTurn.get(sid3) || 0);
         const call2 = Object.assign({}, call);
         if (hist) call2.history = hist;
         if (replyText) call2.replyText = replyText;
-        const ex = JE.judgeEx(call2, pre);
-        const hits = (ex && ex.hits) || [];
+        call2.turn = turnNo;
+        const ex = JE.judgeEx(call2, RULES.pre);
+        // 开口去重（2026-12-03 二期）：同一判据同一轮最多开口一次。
+        // block 不去重——拦人必须每次拦，否则同一轮第二次踩同一条就静悄悄过去了。
+        let hits = (ex && ex.hits) || [];
+        const kept = [];
+        for (const h of hits) {
+          if (h && h.open && h.action !== 'block') {
+            const k = sid3 + '|' + (h.ruleId || '?');
+            if (openSeen.get(k) === turnNo) continue;
+            openSeen.set(k, turnNo);
+            if (openSeen.size > 2000) openSeen.clear();
+          }
+          kept.push(h);
+        }
+        hits = kept;
         const skipped = (ex && ex.skipped) || [];
         const v = JE.adjudicate(hits);
         // 2026-12-01 修（用户实测反馈：理由写着 A，真正拦我的是 B）：
@@ -830,7 +1703,7 @@ export function apply(ctx, config) {
         // 于是账本第 5 列只剩「[J3] EDIT-NO-VERIFY-01：」后面空白——判据说不出为什么拦。
         // 这里按 id 回查本次实际装上的判据（pre 是数组），把写给人看的那句话补回来。
         const byId = new Map();
-        for (const r of pre) if (r && r.id) byId.set(r.id, r);
+        for (const r of RULES.pre) if (r && r.id) byId.set(r.id, r);
         const ruleOf = (h) => h.rule || byId.get(h.ruleId || (h.rule && h.rule.id)) || null;
         const idOf = (h) => h.ruleId || (h.rule && h.rule.id) || '?';
         const ids = top.map(idOf);
@@ -919,6 +1792,8 @@ export function apply(ctx, config) {
   let announcedBroken = false;
 
   ctx.tools.guard((exec) => {
+    // 代码热加载：判定逻辑/参数表改过就先换脑子（statSync 几个文件，微秒级）
+    try { if (hotCodeRefresh) hotCodeRefresh(); } catch { /* 换不成就用旧的 */ }
     // 判据没载进来：只拦第一次，把原因原样交给模型，之后放行——不让配置问题把活卡死，
     // 也不让它安静地装成「都通过了」。
     if (!check) {
@@ -982,12 +1857,25 @@ export function apply(ctx, config) {
         notes = r.notes || '';
         // 文本判据（J8/J9/J10）：J3 已经拦下就不再叠；「提示」只把理由记进日志、不改判定列
         if (status !== '拦下' && checkText) {
-          const r2 = checkText(exec.name, badJson ? null : args);
+          let r2 = checkText(exec.name, badJson ? null : args);
+          // 2026-12-04：J14 同一会话同一档位只说一次。它原来不看喊过没有，
+          // 条件（近一小时没查过）在查之前一直成立，于是每次动正式位置都再喊一遍，
+          // 实测八分钟喊了 40 次——喊成背景噪音，等于没喊。拦下的文案不参与去重。
+          if (r2 && r2.status !== '拦下' && r2.judge === 'J14' && r2.notes) {
+            const lbl = (String(r2.notes).match(/「([^」]+)」/) || [null, 'J14'])[1];
+            if (noticeDup(sessionOf(exec), 'J14', lbl)) r2 = null;
+          }
           if (r2 && r2.notes) {
             notes = notes ? `${notes}；${r2.notes}` : r2.notes;
             if (r2.status === '拦下') {
               status = '拦下';
               judge = r2.judge || 'J3';
+            } else if (status === '通过') {
+              // 2026-12-04：J14 这类「只提示」的文本判据原来只把文字拼进 notes，status 仍是「通过」，
+              // 而提示只在 status==='提示' 时才挂到 callId 上送回模型——于是 J14 单个命中时一句也发不出去，
+              // 只有恰好同时撞上别的引擎提示才搭车露一次脸。这正是「喊了等于没喊」的一半原因。
+              status = '提示';
+              if (r2.judge) judge = r2.judge;
             }
           }
         }
@@ -1002,14 +1890,22 @@ export function apply(ctx, config) {
             // 只提示不拦的判据（warn/steer）命中后也要说出来，否则「写了判据人看不见」，
             // 和没装一样。状态记「提示」，不动拦不拦。
             if (es && (es.action === 'warn' || es.action === 'steer') && es.ids && es.ids.length) {
-              const wids = es.ids.join(',');
+              // 2026-12-04：按「判据 + 撞在哪个对象」记账，同一笔账没结之前不再重复送达。
+              // 原来同一个文件连改五次就喊五次，五次说的是同一句话。
+              const nSid = sessionOf(exec);
+              const nSig = noticeSig(exec.name, args);
+              const liveIds = es.ids.filter((id) => !noticeDup(nSid, id, nSig));
+              const liveOthers = (es.others || []).filter((o) => !noticeDup(nSid, o.id, nSig));
+              if (liveIds.length) {
+              const wids = liveIds.join(',');
               // 2026-12-01：把更轻的那几条命中一起说出来，免得改完一条又撞下一条
-              const wExtra = (es.others || []).length
-                ? `；同时命中 ${es.others.map((o) => o.id).join('、')}`
+              const wExtra = liveOthers.length
+                ? `；同时命中 ${liveOthers.map((o) => o.id).join('、')}`
                 : '';
               const wwhy = (es.fix ? `${wids}：${es.message || ''}（${es.fix}）` : `${wids}：${es.message || ''}`) + wExtra;
               notes = notes ? notes + '；' + wwhy : wwhy;
               if (status === '通过') status = '提示';
+              }
             }
             if (es && es.action === 'block') {
               const ids = (es.ids || []).join(',');
@@ -1026,11 +1922,71 @@ export function apply(ctx, config) {
                 notes = why;
               }
             }
-          } catch { /* 引擎判错不牵连参数表：宁可漏一次，不可把工具卡死 */ }
+          } catch (e) { if (process.env.DSH_JUDGE_DEBUG) console.error('[engine-catch]', (e && e.message) || e); /* 引擎判错不牵连参数表：宁可漏一次，不可把工具卡死 */ }
         }
       }
-      // A3b：不管结果事件到不到，这一下一定跑得到——小本子的「事实」由闸自己记。
-      // ok 先写 null（还不知道成没成），结果事件到了由 onResult 回填；回填不到就是 null，
+      // 2026-12-04：挂账塞回——设计底本（双闸与账本设计-20261203.md 第 117 行）要求
+      // 「轮末记账、下一轮开头把『你上轮说要做 A 但没做』塞回去」。没有这一句，
+      // 账本只是账本，模型下一轮根本不知道还欠着账。每会话三分钟最多塞一次，只列前三条。
+      try {
+        const pSid = sessionOf(exec);
+        const pNow = Date.now();
+        const pLast = pushBackAt.get(pSid) || 0;
+        // 每会话记一行调试账：塞回没生效时，先看这里判是不是会话名对不上（一次一条，不刷屏）
+        if (!pushDebugged.has(pSid)) {
+          pushDebugged.add(pSid);
+          log([nowStamp(), 'plugin', 'tool:pre', '调试', '挂账塞回会话名=' + String(pSid).slice(0, 40) + ' 全量未结=' + ((promiseLedger && (promiseLedger.listOpen() || []).length) || 0), 0]);
+        }
+        // 2026-12-04 用户定：结账闸不再对模型说话——账照样记（结清/过期都落盘），
+        // 但「上回挂的账还没结」这句不再注入。理由：实测结账提示喊了之后模型回头补账的极少，
+        // 它现在的价值只剩「把账记准」，价值在账本不在提示；留着提示只是噪音。
+        // 2026-12-04：轮末返工改走「下一次工具调用前把话塞回去」这条稳妥通道。
+        // 原因：agent.steer 依赖 turn-stopping，而 turn-stopping 在本宿主从未触发；tool:pre 每次都到。
+        try {
+          const rq = reworkQueue.get(qkey(pSid));
+          if (rq && rq.length) {
+            reworkQueue.delete(qkey(pSid));
+            const rk = rq.slice(0, 2).join('；');
+            // 2026-12-05：队列条目本身已经带「[弱裁判·返工] 」前缀（reworkTextOf 生成的），
+            // 这里再套一层就会变成 [弱裁判·返工] [弱裁判·返工] … 的叠串。只补不加前缀。
+            notes = notes ? (rk + '；' + notes) : rk;
+            if (status === '通过') status = '提示';
+            log([nowStamp(), 'plugin', 'tool:pre', '提示', oneLine('[双闸·返工送达] ' + rk, 200), 0]);
+          }
+        } catch { /* 送达失败不影响判定 */ }
+        // 2026-12-05：这层 if 以前是 `PUSH_BACK_NOTICE && …`——一个叫「提示」的开关
+        // 把 block 档的拦截也一起关掉了（夹具 tools\fixture-guard.mjs 两条 FAIL 抓到的就是它）。
+        // 现在拆开：block 照拦（拦一次后降级成提示），warn 档仍按 12-04 的决策不对模型说话。
+        if (promiseLedger && pNow - pLast > 3 * 60 * 1000) {
+          // 会话名两处写法不一（env 带 session- 前缀、exec.sessionId 可能不带），比较前统一去前缀，
+          // 否则挂账永远塞不回去（2026-12-04 实测：造了挂账但工具结果里没有 [挂账]）。
+          const bare = (s) => String(s || '').replace(/^session-/, '');
+          const accs = (promiseLedger.listOpen(pSid) || []).length
+            ? promiseLedger.listOpen(pSid)
+            : (promiseLedger.listOpen() || []).filter((a) => bare(a.session) === bare(pSid));
+          if (accs.length) {
+            const head = accs.slice(0, 3).map((a) => (a.ruleId || '?') + '（' + String(a.text || '').replace(/\s+/g, ' ').slice(0, 40) + '）').join('；');
+            const more = accs.length > 3 ? ` 等 ${accs.length} 笔` : '';
+            const pn = '[挂账] 上回挂的账还没结：' + head + more + '——要么补上，要么明说「这个不做了」';
+            // 结闸力度是 block 的账，先真拦这一下（提示只落账本，模型看不见，等于没塞）；
+            // 拦过一次就降级成提示，免得同一笔账把活卡死。
+            const blk = accs.filter((a) => a.action === 'block' && !pushBlocked.has(a.id));
+            if (blk.length) {
+              blk.forEach((a) => pushBlocked.add(a.id));
+              pushBackAt.set(pSid, pNow);
+              status = '拦下';
+              judge = blk[0].ruleId || judge;
+              notes = pn;
+              log([nowStamp(), 'plugin', 'tool:pre', '拦下', oneLine('[双闸·挂账拦截] ' + pn, 200), 0]);
+            } else if (PUSH_BACK_NOTICE) {
+              pushBackAt.set(pSid, pNow);
+              notes = notes ? notes + '；' + pn : pn;
+              if (status === '通过') status = '提示';
+            }
+          }
+        }
+      } catch { /* 塞不回去不影响判定 */ }
+      // A3b：不管结果事件到不到，这一下一定跑得到——小本子的「事实」由闸自己记。      // ok 先写 null（还不知道成没成），结果事件到了由 onResult 回填；回填不到就是 null，
       // 跨调用判据看见 null 就只好按「未知」处理，不假装成功。
       try {
         probeExecKeys(exec);
@@ -1059,11 +2015,23 @@ export function apply(ctx, config) {
       }
     }
     log([nowStamp(), 'plugin', exec.name || '?', status, oneLine(tag ? `[${tag}] ${notes}` : notes, 220), ms]); // 2026-11-28：60 字会切掉后面的引擎命中，放到 220
+    if (process.env.DSH_JUDGE_DEBUG) console.error('[guard]', exec.name, status, '|', oneLine(notes, 200));
     if (j14Hit) noteJ14(exec, j14Hit);
     if (j6Hit) noteJ6(exec, j6Hit);
 
     // 对照日志（2026-11-24 起不再需要）：引擎已经从旁路升成额定判定者，
     // 主判定列里的结果就是引擎的结果，不再另写一份「一致性」对照。
+
+    // 提示档：拦不住，但得让模型看见——挂到这次调用的 callId 上，post-execute 里当会话消息发出去
+    if (status === '提示' && notes) {
+      try {
+        const nid = callIdOf(exec);
+        if (nid) {
+          pendingNotices.set(nid, notes);
+          if (pendingNotices.size > 200) pendingNotices.clear();
+        }
+      } catch { /* 塞不进去不影响判定 */ }
+    }
 
     if (status === '拦下' && opts.enforce) {
       return `[弱裁判·判据${judge}] ${notes}（拦在发送前，改完再发）`;
@@ -1117,3 +2085,4 @@ export function apply(ctx, config) {
   ctx.logger?.info?.(
     `[judge-gate] 已挂上：${opts.enforce ? '拦下即拒' : '影子模式（只记不拦）'}，判据 ${opts.paramcheckPath}，日志 ${logPath || '（无可用落点）'}`);
 }
+

@@ -28,6 +28,17 @@
 
 ## 验一句
 
+```bash
+node tools/fixture-guard.mjs      # 假宿主夹具：不重启就验事前守卫会不会拦（空账放行 / block 账拦一次 / 拦过降级 / warn 账不拦 / 提示回到模型）
+node tools/fixture-hotreload.mjs  # 热加载夹具：改 rules.json → 规则真的换了；写坏了 → 整批不换、旧规则继续跑
+```
+
+它用真的 `ctx.tools.guard` 注册回调，拿假 `exec` 直接调，账本落在临时目录。改完守卫、重启之前先跑这一条——很多问题只在这里才看得见，别等到重启后。
+
+## 改判据不用重启
+
+插件盯着每个包的 `rules.json`（含 `data/custom/*/rules.json`），改完两秒内生效。换规则前会先把每个文件解析一遍：哪个包写坏了就整批不换，旧规则继续跑，账本记一行「热加载失败」——一个逗号不会把闸静默关掉一角。改 `index.js`（引擎与钩子）仍要重启。
+
 ```
 node "%USERPROFILE%\weakreferee-rules\dsh-judge-gate\check.cjs" pwsh "command=Out-File D:\a.ps1 -InputObject 中文"
 ```
@@ -45,6 +56,18 @@ node "%USERPROFILE%\weakreferee-rules\dsh-judge-gate\check.cjs" pwsh "command=Ou
 「结果」四档：`拦下`（调用被拒，模型会改写重试）、`提示`（只提醒，照常执行——影子期与 warn 档都落这里）、`通过`（判了没命中）、`未验`（判据要现场条件，比如文件在不在，当场判不了，不算通过）。
 
 想统计「某条判据撞了多少次」，按说明列里的判据号数行，别只看结果列——影子期命中落在「通过」里。
+
+## 今天响了什么：一条命令
+
+```bash
+node tools/hits.cjs                    # 今天，前 5 条，带各自最近一次原话
+node tools/hits.cjs --days 3 --n 10    # 最近三天
+node tools/hits.cjs --rule PREF-NO-STRAY-BAK-01   # 单条判据的全部原话（--full 不截断）
+node tools/hits.cjs --status 拦下      # 只看拦下的
+node tools/hits.cjs --all              # 全部列出来
+```
+
+它只读账本，不改任何东西；先给总数（提示 / 拦下分开），再按次数排序列出判据、每次命中的说明原文。账本在别的路径时用 `--tsv <路径>`。
 
 ---
 

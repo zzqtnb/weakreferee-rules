@@ -18,6 +18,22 @@
         "result": { "isError": false },
         "expect": "pass",
         "note": "读日志时正文里有 Error，不在开头，不算"
+      },
+      {
+        "tool": "pwsh",
+        "args": { "command": "node selftest.cjs" },
+        "resultText": "跑用例\n第 1 组：找不到驱动器 这个标签是故意打印的\nPASS 12 项",
+        "result": { "isError": false },
+        "expect": "pass",
+        "note": "报错词只出现在中途一行，不是首行（2026-12-03 误报抽检）"
+      },
+      {
+        "tool": "pwsh",
+        "args": { "command": "Get-Content data\\post-hook.log" },
+        "resultText": "2026-12-03 10:00:01\tpwsh\t-\tready\tok\n2026-12-03 10:00:02\tpwsh\t-\tready\tok\n2026-12-03 10:00:03\tpwsh\t-\tready\tAccess is denied.",
+        "result": { "isError": false },
+        "expect": "pass",
+        "note": "读日志：首行是时间戳与正常记录，报错词在后面几行"
       }
     ],
     "POST-EMPTY-OUTPUT-01": [

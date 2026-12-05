@@ -18,8 +18,14 @@ const path = require('path');
 const ROOT = path.resolve(__dirname, '..');
 
 // 2026-12-02 补 reply：回复级判据在 index.js:757 按 (r.when||'')==='reply' 取用，引擎已支持
-const WHEN = ['session:start', 'turn:start', 'completion:pre', 'tool:pre', 'tool:post', 'file:post', 'turn:end', 'session:end', 'reply'];
+// 2026-12-03 四期：后三个是位点格式预留。宿主当前只给两类挂点——guard（工具执行前，同步拒绝）
+// 与 session/event（turn/start、user/message、turn/end）；llm/stream（回复发出前）与 fs/*-intent
+// （落盘前）要宿主侧新增钩子才有，判据可以先用 at 声明，引擎未接之前不生效。
+const WHEN = ['session:start', 'turn:start', 'completion:pre', 'tool:pre', 'tool:post', 'file:post', 'turn:end', 'session:end', 'reply', 'llm/stream', 'fs/write-intent', 'fs/edit-intent'];
 const ACTION = ['block', 'warn', 'steer', 'default'];
+// 2026-12-03 二期：承诺账本两字段的动作枚举。open/settle 只允许这三档——
+// 'default' 是参数表的老档位，账本不认（写进来会静默变成 warn，等于白写）。
+const OPEN_ACTION = ['block', 'warn', 'steer'];
 const KIND = ['core', 'platform', 'model', 'host', 'scene', 'cross-call'];
 const SEVERITY = ['S', 'A', 'B', 'C'];
 const CONDITION = [
@@ -33,7 +39,17 @@ const CONDITION = [
   'claimCmdUnbacked', 'obligationPending',
   // 2026-12-02 补：引擎当天新增的判定基础（结果面 res.js / 同步态 sync.js / 命令结构 cmd.js / 集合与区间）
   'resultIsError', 'resultHeadHit', 'resultLen', 'syncState', 'syncStatus',
-  'fpRepeat', 'switchAfterFail', 'rmRecursiveVar', 'gitForce', 'iexDanger', 'inSet', 'numericRange',
+  'lastResultIsError', 'replyClaimsSuccess', 'replyClaimsNumberNotInResult', 'replyIgnoresResult', 'hasOpenPromise',
+  'fpRepeat', 'switchAfterFail', 'rmRecursiveVar', 'gitForce', 'iexDanger', 'inSet', 'numericRange', 'replyFirstSentenceHits',
+  // 2026-12-03 一期：回复级判据回看「上一次工具结果」用
+  'lastResultIsError', 'replyClaimsSuccess',
+  // 2026-12-04 值类与自洽类（res.js 的 replyLen / turnToolCalls / replyNumberNoSource / resultSecretReal，
+  // args.js 的 mathMismatch / dateOrder / partSum / totalMismatch）——白名单落在引擎后面，
+  // 照 README 自己跑自查的人就会撞一片红，所以引擎新增条件时这里要同一批跟上。
+  'replyLen', 'turnToolCalls', 'replyNumberNoSource', 'resultSecretReal',
+  'mathMismatch', 'dateOrder', 'partSum', 'totalMismatch',
+  // 2026-12-04 同批新增：结构化出处标记（res.js 的 citedNumberMark）与宽表判定（tableTooWide）
+  'citedNumberMark', 'tableTooWide',
 ];
 
 const problems = [];
@@ -94,6 +110,86 @@ function evidenceOf(packName) {
   return map;
 }
 
+/* 承诺账本两字段（2026-12-03 二期）。设计底本：弱裁判/设计/双闸与账本设计-20261203.md 第二、三节。
+ * 卡在装机这一侧，是因为写错在引擎里不会报错：within 写成 "2" 会变成 NaN 比较、
+ * 账永远不过期；evidence 写坏正则被引擎 catch 掉，账永远结算不了——两种都只会静默空转。 */
+function checkPromise(where, r) {
+  if (r.open !== undefined) {
+    if (!r.open || typeof r.open !== 'object' || Array.isArray(r.open)) {
+      err(where, 'open 必须是对象 { action, message }');
+    } else {
+      if (r.open.action !== undefined && !OPEN_ACTION.includes(r.open.action)) {
+        err(where, `open.action 不合法：${r.open.action}（只允许 block/warn/steer）`);
+      }
+      if (r.open.message !== undefined) {
+        if (typeof r.open.message !== 'string' || !r.open.message.trim()) err(where, 'open.message 必须是非空字符串');
+        else scanBanned(where, 'open.message', r.open.message);
+      }
+      if (r.open.fix !== undefined && (typeof r.open.fix !== 'string' || !r.open.fix.trim())) {
+        err(where, 'open.fix 必须是非空字符串');
+      }
+    }
+  }
+  if (r.settle === undefined) return;
+  if (!r.settle || typeof r.settle !== 'object' || Array.isArray(r.settle)) {
+    err(where, 'settle 必须是对象 { action, message, within, evidence|settleAfter }');
+    return;
+  }
+  if (r.settle.action !== undefined && !OPEN_ACTION.includes(r.settle.action)) {
+    err(where, `settle.action 不合法：${r.settle.action}（只允许 block/warn/steer，缺省 warn）`);
+  }
+  if (r.settle.message !== undefined) {
+    if (typeof r.settle.message !== 'string' || !r.settle.message.trim()) err(where, 'settle.message 必须是非空字符串');
+    else scanBanned(where, 'settle.message', r.settle.message);
+  }
+  if (r.settle.fix !== undefined && (typeof r.settle.fix !== 'string' || !r.settle.fix.trim())) {
+    err(where, 'settle.fix 必须是非空字符串');
+  }
+  // within：允许补上的轮数，缺省 1。只收正整数——0 会让账在开口那一轮就过期，小数/字符串全是 NaN 比较。
+  if (r.settle.within !== undefined && !(Number.isInteger(r.settle.within) && r.settle.within > 0)) {
+    err(where, `settle.within 必须是正整数：${JSON.stringify(r.settle.within)}`);
+  }
+  if (r.settle.evidence !== undefined) {
+    if (typeof r.settle.evidence !== 'string' || !r.settle.evidence) {
+      err(where, 'settle.evidence 必须是非空正则字符串');
+    } else if (r.settle.evidence.length > 500) {
+      err(where, `settle.evidence 正则超过 500 字符（${r.settle.evidence.length}），每轮都要编译它`);
+    } else {
+      try { new RegExp(r.settle.evidence); } catch (e) { err(where, `settle.evidence 编译失败：${e.message}`); }
+    }
+  }
+  if (r.settle.settleAfter !== undefined) {
+    const sa = r.settle.settleAfter;
+    if (!sa || typeof sa !== 'object' || Array.isArray(sa)) {
+      err(where, 'settle.settleAfter 必须是对象 { tool, argMatch }');
+    } else {
+      if (sa.tool !== undefined && (typeof sa.tool !== 'string' || !sa.tool)) err(where, 'settle.settleAfter.tool 必须是非空字符串');
+      if (sa.argMatch !== undefined) {
+        if (typeof sa.argMatch !== 'string' || !sa.argMatch) err(where, 'settle.settleAfter.argMatch 必须是非空正则字符串');
+        else { try { new RegExp(sa.argMatch); } catch (e) { err(where, `settle.settleAfter.argMatch 编译失败：${e.message}`); } }
+      }
+      if (sa.tool === undefined && sa.argMatch === undefined) err(where, 'settle.settleAfter 至少要给 tool 或 argMatch');
+    }
+  }
+  // 四条销账路一条都没写：只剩 within 超期一条路，墙钟式过期容易把「已经做到但没说」的账误伤
+  if (r.settle.evidence === undefined && r.settle.settleAfter === undefined) {
+    notices.push(`${where}: settle 只写了超期（没有 evidence / settleAfter），账只能靠超期过期`);
+  }
+  if (r.open === undefined) {
+    notices.push(`${where}: 有 settle 但没 open——账本只在带 open 的判据命中时挂账，这条结算永远不会触发`);
+  }
+}
+
+// 用例期望归一（二期）：字符串 pass=期望放行；对象 { hit:false } 也算放行
+function expectHitOf(c) {
+  const exp = c && c.expect;
+  if (exp && typeof exp === 'object') {
+    if (exp.hit === false || exp.hit === undefined) return 'pass';
+    return 'hit';
+  }
+  return (exp || 'pass') === 'pass' ? 'pass' : 'hit';
+}
+
 function checkRule(packName, r, seen, tests) {
   const where = `${packName}/${r.id || '(无 id)'}`;
   if (!r.id) { err(where, '缺 id'); return; }
@@ -103,9 +199,14 @@ function checkRule(packName, r, seen, tests) {
 
   if (!r.title || String(r.title).length < 4) err(where, '缺 title 或太短');
   if (r.when && !WHEN.includes(r.when)) err(where, `when 不是合法时点：${r.when}`);
-  if (!ACTION.includes(r.action)) err(where, `action 不合法：${r.action}`);
+  // 带 open 的判据可以不写顶层 action：动作档位由 open.action 定（二期）
+  const openActionOk = r.open && typeof r.open === 'object' && OPEN_ACTION.includes(r.open.action);
+  if (!ACTION.includes(r.action) && !openActionOk) err(where, `action 不合法：${r.action}`);
   if (r.severity && !SEVERITY.includes(r.severity)) err(where, `severity 不合法：${r.severity}`);
   if (r.reversible !== undefined && typeof r.reversible !== 'boolean') err(where, 'reversible 必须是布尔');
+
+  // 承诺账本两字段（2026-12-03 二期，设计底本第三、五节）：open 管「开口怎么说」，settle 管「怎么结」
+  checkPromise(where, r);
 
   // 2026-11-30 起必填：scope（一句适用面）、message、fix——生成器规则也不例外
   if (!r.scope) err(where, '缺 scope（contract / behavior / environment / preference）');
@@ -140,14 +241,38 @@ function checkRule(packName, r, seen, tests) {
     if (tests.needFs && tests.needFs.includes(r.id)) {
       notices.push(`${where}: needFs，用例依赖真实文件，走 _selftest-anchor.cjs`);
     }
-    const hasHit = cases.some((c) => (c.expect || 'pass') !== 'pass');
-    const hasPass = cases.some((c) => (c.expect || 'pass') === 'pass');
+    const hasHit = cases.some((c) => (expectHitOf(c) !== 'pass'));
+    const hasPass = cases.some((c) => (expectHitOf(c) === 'pass'));
     if (!hasHit) err(where, '用例缺「该拦」的一条');
     if (!hasPass) err(where, '用例缺「不该拦」的一条（只测该拦会写出什么都拦的规矩）');
     cases.forEach((c, i) => {
       if (!c.args || typeof c.args !== 'object') err(`${where}.tests[${i}]`, 'args 必须是对象');
-      if (!['block', 'pass', 'hit', 'warn', 'steer'].includes(c.expect)) {
+      const exp = c.expect === undefined ? 'pass' : c.expect;
+      if (exp && typeof exp === 'object') {
+        // 2026-12-03 二期：对象形态 { hit, action }——要断言「命中后动作是哪一档」时用
+        if (exp.hit !== undefined && typeof exp.hit !== 'boolean' && !['pass', 'hit', 'block', 'warn', 'steer'].includes(exp.hit)) {
+          err(`${where}.tests[${i}]`, `expect.hit 不合法：${JSON.stringify(exp.hit)}`);
+        }
+        if (exp.action !== undefined && !OPEN_ACTION.includes(exp.action)) {
+          err(`${where}.tests[${i}]`, `expect.action 不合法：${exp.action}（只允许 block/warn/steer）`);
+        }
+      } else if (!['block', 'pass', 'hit', 'warn', 'steer'].includes(exp)) {
         err(`${where}.tests[${i}]`, `expect 不合法：${c.expect}（只断言拦不拦：pass=期望放行，其余=期望命中，与判据档位无关）`);
+      }
+      // 账本断言（二期）：expectOpen 断言「命中后挂了账、动作档位对」；expectSettle 断言下一轮结算/过期结果
+      if (c.expectOpen !== undefined && c.expectOpen !== false) {
+        if (typeof c.expectOpen !== 'object' || Array.isArray(c.expectOpen)) err(`${where}.tests[${i}]`, 'expectOpen 只能是 false 或 { action }');
+        else if (c.expectOpen.action !== undefined && !OPEN_ACTION.includes(c.expectOpen.action)) {
+          err(`${where}.tests[${i}]`, `expectOpen.action 不合法：${c.expectOpen.action}`);
+        }
+      }
+      if (c.expectSettle !== undefined) {
+        const es = c.expectSettle;
+        if (!es || typeof es !== 'object' || Array.isArray(es)) err(`${where}.tests[${i}]`, 'expectSettle 必须是对象 { state, action? }');
+        else {
+          if (!['settled', 'expired'].includes(es.state)) err(`${where}.tests[${i}]`, `expectSettle.state 只能是 settled 或 expired：${es.state}`);
+          if (es.action !== undefined && !OPEN_ACTION.includes(es.action)) err(`${where}.tests[${i}]`, `expectSettle.action 不合法：${es.action}`);
+        }
       }
     });
   }

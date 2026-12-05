@@ -59,9 +59,23 @@ module.exports = function (H) {
   // 那个函数在文件不存在时返回 false，取反后会把「文件根本没有」也算成命中。
   fileExistsBefore(p, ctx) {
     try {
-      const fp = String(expandEnv(pick(ctx, 'args.' + (p.key || 'file_path'))));
-      if (!fp) return false;
-      return fs.statSync(fp).mtimeMs < processStartMs();
+      const raw = String(expandEnv(pick(ctx, 'args.' + (p.key || 'file_path'))));
+      if (!raw) return false;
+      if (!path.isAbsolute(raw)) {
+        // 2026-12-05 修：相对路径以前直接交给 fs.statSync，按宿主进程 cwd 解析，
+        // 绝大多数会话传的是相对于工作区的路径 → 永远 stat 失败 → 「新建文件没查目录」误报。
+        // 现在按「宿主 cwd + ctx.cwd（若引擎给了）」两个根试；两个根都解析不到时按「存在」处理：
+        // 宁可漏一次提醒，也不要把看不见的路径一律报成新建。
+        const roots = [process.cwd()];
+        if (ctx && ctx.cwd) roots.push(String(ctx.cwd));
+        let st = null;
+        for (const r of roots) {
+          try { st = fs.statSync(path.resolve(r, raw)); break; } catch { /* 换下一个根 */ }
+        }
+        if (!st) return true;
+        return st.mtimeMs < processStartMs();
+      }
+      return fs.statSync(raw).mtimeMs < processStartMs();
     } catch { return false; }
   },
 

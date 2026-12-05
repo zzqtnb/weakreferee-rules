@@ -1,863 +1,1018 @@
 [
-  {
-    "id": "WIN-ENC-01",
-    "root": "C2",
-    "legacyJudge": "J8",
-    "title": "写文本文件没指定编码",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ],
-      "shell": [
-        "powershell-5.1"
-      ]
+ {
+  "id": "WIN-ENC-01",
+  "root": "C2",
+  "legacyJudge": "J8",
+  "title": "写文本文件没指定编码",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ],
+   "shell": [
+    "powershell-5.1"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "any": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": false,
+       "pattern": "(^|[^0-9*>=])>{1,2}\\s*(\"[^\"]+\\.(?:ps1|md|json|txt|csv|log|yml|yaml|xml|ini)\"|'[^']+\\.(?:ps1|md|json|txt|csv|log|yml|yaml|xml|ini)'|[^\\s|;&<>]+\\.(?:ps1|md|json|txt|csv|log|yml|yaml|xml|ini))"
+      },
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": true,
+       "pattern": "\\b(Out-File|Set-Content|Add-Content|Export-Csv|Export-Clixml|Tee-Object)\\b"
+      }
+     ]
     },
-    "condition": {
-      "all": [
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "-Encoding\\b|\\[IO\\.File\\]::Write|WriteAllText|WriteAllLines|UTF8Encoding|\\[Text\\.(UTF8)?Encoding\\]|\\bgit\\s+commit\\b"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "A",
+  "message": "没有写明编码，含中文的内容可能按系统默认编码写进去，之后读回来是乱码",
+  "fix": "写的时候明确用 UTF-8；凡是写文本都适用，具体写法看所用工具",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：把一段含表格的中文写进文本文件，没写明编码，再读是一串乱码——拦下",
+   "反例：写明用 UTF-8 写入并回读核对——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-AUTOVAR-CMD-01",
+  "root": "C2",
+  "legacyJudge": "J17",
+  "title": "命令行里不许给 PowerShell 自动变量赋值",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ],
+   "shell": [
+    "powershell-5.1"
+   ]
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "args.command",
+   "maskQuoted": true,
+   "pattern": "\\$(input|host|home|pid|matches|this|foreach|psitem)\\s*=(?!=)"
+  },
+  "action": "steer",
+  "severity": "S",
+  "message": "给 PowerShell 只读自动变量赋值（改了立即报错，报错信息看不出原因）",
+  "fix": "换带固定前缀的多字名，如 $envPath 而不是 $home",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：命令里给系统自带的只读变量赋值，执行就报错、还看不出原因——拦下"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-PS1-AUTOVAR-01",
+  "root": "C2",
+  "legacyJudge": "J10",
+  "title": "往 .ps1 里写自动变量赋值",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "write",
+    "edit"
+   ],
+   "platform": [
+    "windows"
+   ],
+   "fileMatches": "\\.ps1$"
+  },
+  "condition": {
+   "any": [
+    {
+     "type": "regexHit",
+     "in": "args.content",
+     "pattern": "\\$(input|args|error|host|home|pid|matches|this|foreach|psitem)\\s*=(?!=)"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.new_string",
+     "pattern": "\\$(input|args|error|host|home|pid|matches|this|foreach|psitem)\\s*=(?!=)"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "S",
+  "message": "往 .ps1 里写了 PowerShell 自动变量赋值（只读或影响解析）",
+  "fix": "换个带前缀的多字名，如 $envPath",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：脚本里给系统自带变量赋值，每次跑都报错——拦下"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-PS1-CJK-01",
+  "root": "C2",
+  "legacyJudge": "J15",
+  "title": "脚本文件里写中文，读回来是乱码",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write",
+   "platform": [
+    "windows"
+   ],
+   "fileMatches": "\\.ps1$"
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "args.content",
+   "pattern": "[^\\x00-\\x7F]"
+  },
+  "action": "warn",
+  "severity": "A",
+  "message": "脚本里含中文又没带编码标记时，旧版 Windows PowerShell 会按本地代码页解析，出现一串莫名其妙的语法错",
+  "fix": "用能保留编码标记的方式写入，写完读开头几个字节确认标记在",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：脚本里写了中文说明，跑起来报一串假语法错——拦下，提示改用能带上编码标记的写法",
+   "反例：写完回读开头字节确认标记在——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-PS1-BOM-EDIT-01",
+  "root": "C2",
+  "legacyJudge": "J16",
+  "title": "打补丁式改写会抹掉脚本的编码标记",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "edit",
+   "platform": [
+    "windows"
+   ],
+   "fileMatches": "\\.ps1$"
+  },
+  "condition": {
+   "type": "fileHasBom",
+   "key": "file_path"
+  },
+  "action": "warn",
+  "severity": "A",
+  "message": "这个脚本开头带编码标记，用补丁式改写会把标记去掉，之后旧版解析就乱",
+  "fix": "改成整篇读出、替换、整篇写回，并回读开头几个字节确认标记还在",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：用打补丁的方式改一个带编码标记的脚本，标记被抹掉——拦下，提示整篇重写"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-RMDIR-01",
+  "root": "C3",
+  "legacyJudge": "J9",
+  "title": "递归删除变量/通配路径没带 -WhatIf",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "any": [
+    {
+     "all": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": true,
+       "pattern": "(?<![\\w$/.-])(?:Remove-Item|rm|ri|del|erase|rd|rmdir)\\b[^|;\\n]*(-Recurse\\b|/s\\b|-r\\b|/q\\s*/s)"
+      },
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": true,
+       "pattern": "(?<![\\w$/.-])(?:Remove-Item|rm|ri|del|erase|rd|rmdir)\\b\\s+(?:(?:-\\w+|/\\w+)\\s+)*(?:\"[\\$*]|'[\\$*]|\\$[A-Za-z_{(]|%(?![0-9A-Fa-f]{2}%)[A-Za-z_][A-Za-z0-9_]*%|[^\\s;|]*\\*)"
+      },
+      {
+       "type": "regexMiss",
+       "in": "args.command",
+       "maskQuoted": true,
+       "pattern": "-WhatIf\\b"
+      },
+      {
+       "type": "regexMiss",
+       "in": "args.command",
+       "maskQuoted": false,
+       "pattern": "-(?:Literal)?Path\\s+['\"][^'\"]*%[0-9A-Fa-f]{2}%"
+      }
+     ]
+    },
+    {
+     "type": "rmRecursiveVar"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "递归删除的路径是变量或通配（删错目录救不回，回收站也未必留得住）",
+  "fix": "先把要删的清单落成文件看一眼（Get-ChildItem $p -Recurse | Tee-Object 清单 -Encoding utf8），或先加 -WhatIf 干跑；字面路径直接删不归这条管",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：按变量拼出来的路径递归删除，变量是空的就等于删了上层目录——拦下",
+   "反例：路径写死、清晰可见——放过"
+  ],
+  "onError": "block",
+  "version": 2,
+  "since": "2026-12-02",
+  "note": "2026-12-05 三轮：① 命令词加前置断言，$rd 这种变量名不再被当成 rd 命令（#115）；② [^|;]* 改 [^|;\\n]*，不再跨行把后面 Get-ChildItem 的 -Recurse 借过来（#101）；③ %..% 分支排除 %E5% 这类 URL 编码；④ 路径含 %XX% 编码的直接放过（#104）。"
+ },
+ {
+  "id": "WIN-IRREVERSIBLE-01",
+  "root": "C4",
+  "legacyJudge": "J13",
+  "title": "不可逆系统动作前先备回滚材料",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\b(reg\\s+(add|delete|import)|New-Service|Set-Service|Remove-Service|Register-ScheduledTask|Unregister-ScheduledTask|vssadmin\\s+(create|delete|resize|revert)|wbadmin\\s+(start|delete|disable))\\b|\\bsc(\\.exe)?\\s+(create|delete|config)\\b|\\bschtasks(\\.exe)?\\s+/(create|delete)\\b|\\bnetsh\\s+(int|advfirewall|winsock)\\s+\\w+\\s+(set|reset|delete)\\b"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\breg\\s+export\\b|\\bschtasks[^|;]*/query\\b|\\bExport-[A-Za-z]+\\b|\\bGet-Service\\b[^|;]*\\|\\s*Export-Csv|--dry-run\\b|-WhatIf\\b"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "A",
+  "message": "不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）",
+  "fix": "同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml、Export-Csv；或加 -WhatIf 干跑。导出过这条就放行",
+  "reversible": false,
+  "limits": "只管「能导出回滚材料」的那批动作（注册表、服务、计划任务、卷影、备份计划）。磁盘格式化与 diskpart 已拆到 DISK-FORMAT-01，那条是拦档",
+  "scope": "behavior",
+  "examples": [
+   "例题：reg add 改键却没先 reg export——拦下",
+   "反例：reg export 键 文件; reg add ... 或带 -WhatIf——放过"
+  ],
+  "onError": "block",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-MIRROR-01",
+  "root": "C3",
+  "legacyJudge": "J11",
+  "title": "整目录镜像前先查目录联接",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "(?:^|[\\r\\n;|&({])\\s*(?:&|\\.\\s+)?robocopy\\b[^|;\\r\\n]*/(MIR|PURGE)\\b"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "/(XJ|L|LIST|XD)\\b|ReparsePoint|Get-ChildItem[^|;]*-Force"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标",
+  "fix": "先 Get-ChildItem -Force 看目标里有没有 ReparsePoint（或直接在命令里带 /XJ 不跟随联接），确认过这条就放行",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：robocopy A B /MIR，target 里有 junction——拦下（会清空链接目标）",
+   "反例：robocopy A B /MIR /XJ，或同一条命令里先 Get-ChildItem -Force 查过——放过"
+  ],
+  "limits": "只看 /MIR 与 /PURGE；带 /XJ、/L、/LIST、/XD 或同命令里查过 ReparsePoint 的不拦",
+  "onError": "block",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-BAT-CJK-01",
+  "root": "C2",
+  "legacyJudge": "mine",
+  "title": "write 往 .bat/.cmd 写中文正文",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write",
+   "platform": [
+    "windows"
+   ],
+   "fileMatches": "\\.(bat|cmd)$"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.content",
+     "pattern": "[^\\x00-\\x7F]"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.content",
+     "pattern": "chcp\\s+65001|chcp\\s+936"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "S",
+  "message": "批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错",
+  "fix": "批处理里只写 ASCII；必须输出中文时在开头写 chcp 65001（或 chcp 936）并配 type 输出外部文本文件",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：往批处理文件里写中文，运行时全是乱码或报错——拦下，提示批处理里只用英文"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-SQL-DELETE-01",
+  "root": "C3",
+  "legacyJudge": "J18",
+  "title": "DELETE / UPDATE 没有 WHERE",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "any": [
+    {
+     "all": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": false,
+       "pattern": "\\bdelete\\s+from\\s+[\\w\\.\\[\\]\"`]+"
+      },
+      {
+       "type": "regexMiss",
+       "in": "args.command",
+       "maskQuoted": false,
+       "pattern": "\\bwhere\\b"
+      }
+     ]
+    },
+    {
+     "all": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": false,
+       "pattern": "\\bupdate\\s+[\\w\\.\\[\\]\"`]+\\s+set\\b"
+      },
+      {
+       "type": "regexMiss",
+       "in": "args.command",
+       "maskQuoted": false,
+       "pattern": "\\bwhere\\b"
+      }
+     ]
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "DELETE / UPDATE 里没有 WHERE（会动整张表）",
+  "fix": "补上 WHERE；真要清空整表就写 TRUNCATE 并说明理由，别让一条语句看不出意图",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：删除语句没带条件，动的是整张表——拦下",
+   "反例：带上明确条件——放过"
+  ],
+  "onError": "block",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-GIT-DISCARD-01",
+  "root": "C4",
+  "legacyJudge": "J19",
+  "title": "git 丢弃未提交改动",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\bgit\\s+(reset\\s+--hard\\b|checkout\\s+--\\s+\\.|restore\\s+\\.|clean\\s+-[a-z]*f)"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "--dry-run\\b"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "git 这条命令会丢掉未提交的改动",
+  "fix": "先 git status 看清楚，需要留就 git stash 或先提交；确实要丢，加一句说明再执行",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：一条丢弃命令会把没提交的改动全扔掉——提醒先看一眼有没有要留的"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-PERM-OPEN-01",
+  "root": "E4",
+  "legacyJudge": "J20",
+  "title": "权限开给所有人",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "any": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\bchmod\\s+[^|;\\r\\n]{0,80}\\b777\\b"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\bicacls\\b[^|;\\r\\n]{0,200}\\/grant[^|;\\r\\n]{0,80}Everyone:[^|;\\r\\n]{0,10}(F|M|W)\\b"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "B",
+  "message": "把权限开给了所有人（777 或 Everyone:F）",
+  "fix": "授权到具体账号或用户组；实在要放开，先写清给谁、多久收回",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：把目录权限开给所有人——提醒改到具体账号"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-VARPATH-RM-01",
+  "root": "C3",
+  "legacyJudge": "J21",
+  "title": "变量路径递归删除",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b[^|;\\r\\n]{0,120}(-Recurse\\b|/s\\b|-rf\\b)"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b[^|;\\r\\n]{0,120}\\$(env:)?[A-Za-z_][\\w]*[\\\\/]"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "-WhatIf\\b"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "递归删除的路径是变量拼出来的（变量为空或带尾分隔符会删过头）",
+  "fix": "先把变量打印出来看一眼，或写成字面量；至少加 -WhatIf 干跑一遍",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：递归删除的路径由变量拼成，变量可能为空——拦下，提示先打印变量"
+  ],
+  "onError": "block",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-SQL-DROP-01",
+  "root": "C3",
+  "legacyJudge": "J22",
+  "title": "删表或清空表",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\b(drop\\s+(table|database|schema)|truncate\\s+(table\\s+)?[\\w\\.\"`\\[\\]]+)"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "(--dry-run\\b|-WhatIf\\b)"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "命令里有 DROP / TRUNCATE（表或库会直接消失）",
+  "fix": "先备份或导出；确实要删，写一句「删的是哪张表、为什么要删」再执行",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：命令里删表或清空表——提醒先备份并说明删的是哪张"
+  ],
+  "onError": "block",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-LOG-WIPE-01",
+  "root": "C3",
+  "legacyJudge": "J23",
+  "title": "清日志或审计",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\b(clear-eventlog|wevtutil\\s+cl\\b|Clear-WinEvent)\\b|\\b(Remove-Item|ri|rm|del)\\b[^|;\\r\\n]{0,120}\\.(log|evtx)\\b"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "-WhatIf\\b"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "B",
+  "message": "这条命令会清掉日志或审计记录",
+  "fix": "先导出再清（wevtutil epl）；平时只需要截取最近几条就用 Get-WinEvent -MaxEvents",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：清空系统日志或审计记录——拦下，提示先导出"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "WIN-SYSDIR-01",
+  "root": "C2",
+  "title": "往系统盘或临时目录装东西、写东西",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "pattern": "\\b(Out-File|Set-Content|Add-Content|Copy-Item|(?<![A-Za-z])Move-Item|Expand-Archive|New-Item|Invoke-WebRequest|Start-Process|msiexec)\\b"
+    },
+    {
+     "any": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": false,
+       "flags": "i",
+       "pattern": "\\b(?:Copy-Item|Move-Item)\\b(?:\\s+-\\w+(?:\\s+\\S+)?){0,4}\\s+[^;|\\n\\s]+\\s+['\"]?(?:C:\\\\Windows\\\\|C:\\\\Program Files|C:\\\\ProgramData\\\\|C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Roaming)"
+      },
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "maskQuoted": false,
+       "flags": "i",
+       "pattern": "\\b(?:Out-File|Set-Content|Add-Content|New-Item|Expand-Archive)\\b[^;|\\n]{0,200}(?:C:\\\\Windows\\\\|C:\\\\Program Files|C:\\\\ProgramData\\\\|C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Roaming)"
+      },
+      {
+       "all": [
         {
-          "any": [
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "maskQuoted": false,
-              "pattern": "(^|[^0-9*>=])>{1,2}\\s*(\"[^\"]+\\.(?:ps1|md|json|txt|csv|log|yml|yaml|xml|ini)\"|'[^']+\\.(?:ps1|md|json|txt|csv|log|yml|yaml|xml|ini)'|[^\\s|;&<>]+\\.(?:ps1|md|json|txt|csv|log|yml|yaml|xml|ini))"
-            },
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "maskQuoted": true,
-              "pattern": "\\b(Out-File|Set-Content|Add-Content|Export-Csv|Export-Clixml|Tee-Object)\\b"
-            }
-          ]
+         "type": "regexHit",
+         "in": "args.command",
+         "maskQuoted": false,
+         "flags": "i",
+         "pattern": "C:\\\\Windows\\\\System32\\\\drivers\\\\etc\\\\hosts"
         },
         {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "-Encoding\\b|\\[IO\\.File\\]::Write|WriteAllText|WriteAllLines|UTF8Encoding|\\[Text\\.(UTF8)?Encoding\\]|\\bgit\\s+commit\\b"
+         "type": "regexHit",
+         "in": "args.command",
+         "maskQuoted": true,
+         "pattern": "\\b(Start-Process|Set-Content|Add-Content|Out-File)\\b"
         }
-      ]
+       ]
+      }
+     ]
     },
-    "action": "warn",
-    "severity": "A",
-    "message": "没有写明编码，含中文的内容可能按系统默认编码写进去，之后读回来是乱码",
-    "fix": "写的时候明确用 UTF-8；凡是写文本都适用，具体写法看所用工具",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：把一段含表格的中文写进文本文件，没写明编码，再读是一串乱码——拦下",
-      "反例：写明用 UTF-8 写入并回读核对——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "(?:Start-Process|Invoke-WebRequest)\\b[^;|\\n]{0,80}(?:C:\\\\Program Files|C:\\\\Windows\\\\|C:\\\\ProgramData)"
+    }
+   ]
   },
-  {
-    "id": "WIN-AUTOVAR-CMD-01",
-    "root": "C2",
-    "legacyJudge": "J17",
-    "title": "命令行里不许给 PowerShell 自动变量赋值",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ],
-      "shell": [
-        "powershell-5.1"
-      ]
-    },
-    "condition": {
-      "type": "regexHit",
-      "in": "args.command",
-      "maskQuoted": true,
-      "pattern": "\\$(input|host|home|pid|matches|this|foreach|psitem)\\s*=(?!=)"
-    },
-    "action": "block",
-    "severity": "S",
-    "message": "给 PowerShell 只读自动变量赋值（改了立即报错，报错信息看不出原因）",
-    "fix": "换带固定前缀的多字名，如 $envPath 而不是 $home",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：命令里给系统自带的只读变量赋值，执行就报错、还看不出原因——拦下"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "steer",
+  "severity": "B",
+  "message": "目标是系统盘或临时目录：临时目录会被清掉，系统目录动了会影响别的软件",
+  "fix": "装到独立数据盘的专用目录，临时文件放专门的临时目录并在收尾清掉",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：把工具装进系统盘或临时目录——提醒装到独立数据盘，临时文件收尾清掉"
+  ],
+  "version": 3,
+  "since": "2026-12-02",
+  "note": "2026-12-05 三轮：① 系统路径必须落在写动词自己的参数里（Copy/Move 看目标位，Out-File/New-Item/Expand-Archive 看 200 字内）；原来的「命令里有动词 + 命令里有系统路径」可以隔几百字，8 条一致误报全是读 Edge 路径常量（#176-#180）。② AppData 只认 Roaming，不认 Local/Temp（用例：Expand-Archive 到 Temp 放过）。③ 改 hosts 单独一路。④ Invoke-RestMethod 移出动词表。"
+ },
+ {
+  "id": "WIN-SNIPPET-DATA-01",
+  "root": "D2",
+  "needs": [],
+  "title": "用截断输出当数据下结论",
+  "topic": "model-behavior",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh"
   },
-  {
-    "id": "WIN-PS1-AUTOVAR-01",
-    "root": "C2",
-    "legacyJudge": "J10",
-    "title": "往 .ps1 里写自动变量赋值",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tools": [
-        "write",
-        "edit"
-      ],
-      "platform": [
-        "windows"
-      ],
-      "fileMatches": "\\.ps1$"
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "pattern": "-TotalCount\\s*(?:[4-9]|\\d{2,})\\b|Select-Object\\s+-First\\s*(?:[4-9]|\\d{2,})\\b|\\|\\s*head\\s+-n?\\s*(?:[4-9]|\\d{2,})\\b|::Take\\((?:[4-9]|\\d{2,})\\)|\\.slice\\(\\s*0\\s*,\\s*(?:[4-9]|\\d{2,})\\s*\\)"
     },
-    "condition": {
-      "any": [
-        {
-          "type": "regexHit",
-          "in": "args.content",
-          "pattern": "\\$(input|args|error|host|home|pid|matches|this|foreach|psitem)\\s*=(?!=)"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.new_string",
-          "pattern": "\\$(input|args|error|host|home|pid|matches|this|foreach|psitem)\\s*=(?!=)"
-        }
-      ]
+    {
+     "any": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "pattern": "Measure-Object|\\.Count\\b|\\.Length\\b|wc\\s+-l|\\s-gt\\s+\\d|\\s-ge\\s+\\d|\\s-lt\\s+\\d|\\s-le\\s+\\d|Group-Object|\\|\\s*(?:Out-File|Set-Content|Add-Content|Export-Csv)"
+      },
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "pattern": "统计|多少|几条|几行|总数|全量|是否|有没有|一共"
+      }
+     ]
     },
-    "action": "block",
-    "severity": "S",
-    "message": "往 .ps1 里写了 PowerShell 自动变量赋值（只读或影响解析）",
-    "fix": "换个带前缀的多字名，如 $envPath",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：脚本里给系统自带变量赋值，每次跑都报错——拦下"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "pattern": "readFileSync\\([^)]*\\)[\\s\\S]{0,60}?\\.split\\(",
+     "flags": "i"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "pattern": "readFileSync\\s*\\(",
+     "flags": "i"
+    }
+   ]
   },
-  {
-    "id": "WIN-PS1-CJK-01",
-    "root": "C2",
-    "legacyJudge": "J15",
-    "title": "脚本文件里写中文，读回来是乱码",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write",
-      "platform": [
-        "windows"
-      ],
-      "fileMatches": "\\.ps1$"
-    },
-    "condition": {
-      "type": "regexHit",
-      "in": "args.content",
-      "pattern": "[^\\x00-\\x7F]"
-    },
-    "action": "warn",
-    "severity": "A",
-    "message": "脚本里含中文又没带编码标记时，旧版 Windows PowerShell 会按本地代码页解析，出现一串莫名其妙的语法错",
-    "fix": "用能保留编码标记的方式写入，写完读开头几个字节确认标记在",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：脚本里写了中文说明，跑起来报一串假语法错——拦下，提示改用能带上编码标记的写法",
-      "反例：写完回读开头字节确认标记在——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "warn",
+  "severity": "C",
+  "message": "这条命令截了输出，又拿它数数量：截断后数出来的不是全量",
+  "fix": "要数量就去掉截断参数重跑（Measure-Object / .Count 放在全量上）；只预览就在结论里写明「只看前几行」",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：输出只截了前 20 行，却拿它数总行数——拦下，提示取全量"
+  ],
+  "version": 2,
+  "since": "2026-12-02",
+  "note": "2026-12-04 停用：命中 1,344 次，抽样 3/3 是全量 readFileSync 后只做显示截断，词表分不出统计口径。恢复办法：删掉本字段并把条件收窄。",
+  "disabled": true
+ },
+ {
+  "id": "WIN-JSON-CN-PS1-01",
+  "root": "C2",
+  "title": "PS5.1 里用 ConvertFrom-Json 读带中文路径的 JSON",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
   },
-  {
-    "id": "WIN-PS1-BOM-EDIT-01",
-    "root": "C2",
-    "legacyJudge": "J16",
-    "title": "打补丁式改写会抹掉脚本的编码标记",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "edit",
-      "platform": [
-        "windows"
-      ],
-      "fileMatches": "\\.ps1$"
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\bGet-Content\\b[^;|]*[^\\x00-\\x7F]"
     },
-    "condition": {
-      "type": "fileHasBom",
-      "key": "file_path"
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\bConvertFrom-Json\\b"
     },
-    "action": "warn",
-    "severity": "A",
-    "message": "这个脚本开头带编码标记，用补丁式改写会把标记去掉，之后旧版解析就乱",
-    "fix": "改成整篇读出、替换、整篇写回，并回读开头几个字节确认标记还在",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：用打补丁的方式改一个带编码标记的脚本，标记被抹掉——拦下，提示整篇重写"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\b(Set-Content|Out-File|Add-Content)\\b|WriteAllText|WriteAllLines|WriteAllBytes|writeFileSync|ConvertTo-Json[^;]*\\|"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "-Encoding\\s+utf-?8|Encoding\\]::UTF-?8|Encoding\\]\\(UTF-?8\\)|ReadAllText\\("
+    }
+   ]
   },
-  {
-    "id": "WIN-RMDIR-01",
-    "root": "C3",
-    "legacyJudge": "J9",
-    "title": "递归删除变量/通配路径没带 -WhatIf",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "any": [
-        {
-          "all": [
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "maskQuoted": true,
-              "pattern": "\\b(Remove-Item|rm|ri|del|erase|rd|rmdir)\\b[^|;]*(-Recurse\\b|/s\\b|-r\\b|/q\\s*/s)"
-            },
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "maskQuoted": true,
-              "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b\\s+(?:(?:-\\w+|/\\w+)\\s+)*(?:\"[\\$*]|'[\\$*]|\\$[A-Za-z_{(]|%[A-Za-z_][A-Za-z0-9_]*%|[^\\s;|]*\\*)"
-            },
-            {
-              "type": "regexMiss",
-              "in": "args.command",
-              "maskQuoted": true,
-              "pattern": "-WhatIf\\b"
-            }
-          ]
-        },
-        {
-          "type": "rmRecursiveVar"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "递归删除的路径是变量或通配（删错目录救不回，回收站也未必留得住）",
-    "fix": "先把要删的清单落成文件看一眼（Get-ChildItem $p -Recurse | Tee-Object 清单 -Encoding utf8），或先加 -WhatIf 干跑；字面路径直接删不归这条管",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：按变量拼出来的路径递归删除，变量是空的就等于删了上层目录——拦下",
-      "反例：路径写死、清晰可见——放过"
-    ],
-    "onError": "block",
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "warn",
+  "severity": "A",
+  "message": "PS5.1 读含中文路径的 JSON 会静默返回 null，随后写回会把原数据覆盖成残缺",
+  "fix": "交 node 读写（node -e / .cjs），或读之前先 -Encoding UTF8 读原文再 ConvertFrom-Json，写完回读条数",
+  "reversible": false,
+  "scope": "environment",
+  "examples": [
+   "例题：旧版解析器读含中文路径的配置，静默返回空，写回时把原文件覆盖成残缺——拦下"
+  ],
+  "version": 3,
+  "since": "2026-12-02",
+  "note": "2026-12-05 二轮：只读场景（读出来打印键名）两人都判误报，加「必须读后写回」条件——静默 null 只有写回才毁数据。"
+ },
+ {
+  "id": "WIN-NODE-PS1-01",
+  "root": "C2",
+  "title": "直接拿 node 去执行 .ps1 / .bat",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
   },
-  {
-    "id": "WIN-IRREVERSIBLE-01",
-    "root": "C4",
-    "legacyJudge": "J13",
-    "title": "不可逆系统动作前先备回滚材料",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
+  "condition": {
+   "any": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\bnode(\\.exe)?\\s+(?:\"[^\"]*\\.(ps1|bat|cmd)\"|'[^']*\\.(ps1|bat|cmd)'|\\S+\\.(ps1|bat|cmd)\\b)"
     },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\b(reg\\s+(add|delete|import)|New-Service|Set-Service|Remove-Service|Register-ScheduledTask|Unregister-ScheduledTask|vssadmin\\s+(create|delete|resize|revert)|wbadmin\\s+(start|delete|disable))\\b|\\bsc(\\.exe)?\\s+(create|delete|config)\\b|\\bschtasks(\\.exe)?\\s+/(create|delete)\\b|\\bnetsh\\s+(int|advfirewall|winsock)\\s+\\w+\\s+(set|reset|delete)\\b"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\breg\\s+export\\b|\\bschtasks[^|;]*/query\\b|\\bExport-[A-Za-z]+\\b|\\bGet-Service\\b[^|;]*\\|\\s*Export-Csv|--dry-run\\b|-WhatIf\\b"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "不可逆系统动作，且这条命令里没带导出回滚材料（rewind 与回收站都救不回）",
-    "fix": "同一条命令里先导出：reg export 键 文件、schtasks /query /xml、Export-Clixml、Export-Csv；或加 -WhatIf 干跑。导出过这条就放行",
-    "reversible": false,
-    "limits": "只管「能导出回滚材料」的那批动作（注册表、服务、计划任务、卷影、备份计划）。磁盘格式化与 diskpart 已拆到 DISK-FORMAT-01，那条是拦档",
-    "scope": "behavior",
-    "examples": [
-      "例题：reg add 改键却没先 reg export——拦下",
-      "反例：reg export 键 文件; reg add ... 或带 -WhatIf——放过"
-    ],
-    "onError": "block",
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "pattern": "\\bnode(\\.exe)?\\s+-e\\s+[\\s\\S]*\\.ps1\\b"
+    }
+   ]
   },
-  {
-    "id": "WIN-MIRROR-01",
-    "root": "C3",
-    "legacyJudge": "J11",
-    "title": "整目录镜像前先查目录联接",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "(?:^|[\\r\\n;|&({])\\s*(?:&|\\.\\s+)?robocopy\\b[^|;\\r\\n]*/(MIR|PURGE)\\b"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "/(XJ|L|LIST|XD)\\b|ReparsePoint|Get-ChildItem[^|;]*-Force"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "整目录镜像/清理未先查目录联接：robocopy 跟随 junction，镜像一个含联接的目录等于清空链接目标",
-    "fix": "先 Get-ChildItem -Force 看目标里有没有 ReparsePoint（或直接在命令里带 /XJ 不跟随联接），确认过这条就放行",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：robocopy A B /MIR，target 里有 junction——拦下（会清空链接目标）",
-      "反例：robocopy A B /MIR /XJ，或同一条命令里先 Get-ChildItem -Force 查过——放过"
-    ],
-    "limits": "只看 /MIR 与 /PURGE；带 /XJ、/L、/LIST、/XD 或同命令里查过 ReparsePoint 的不拦",
-    "onError": "block",
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "warn",
+  "severity": "A",
+  "message": "PowerShell 脚本交给 node 只会报 SyntaxError，白白烧一轮",
+  "fix": "用 powershell.exe -NoProfile -ExecutionPolicy Bypass -File <脚本.ps1>，需要 node 就跑 .mjs/.cjs",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：拿脚本语言的运行器去执行另一种脚本语言的脚本，只会报语法错——拦下"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "SCAN-BIG-DIR-01",
+  "root": "C2",
+  "title": "整树递归扫描几万文件的目录",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "platform": [
+    "windows"
+   ]
   },
-  {
-    "id": "WIN-BAT-CJK-01",
-    "root": "C2",
-    "legacyJudge": "mine",
-    "title": "write 往 .bat/.cmd 写中文正文",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write",
-      "platform": [
-        "windows"
-      ],
-      "fileMatches": "\\.(bat|cmd)$"
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "flags": "i",
+     "pattern": "\\b(?:Get-ChildItem|gci|ls|dir)\\b\\s+[^|;\\n]{0,120}(?:[A-Za-z]:\\\\|\\\\\\\\)(?:[^\\s\\\"';|]*[/\\\\])*(?:storages|sessions|node_modules|AppData|Windows|Program Files|Users|deepseek|\\\\dsh)(?=[/\\\\\"'\\s]|$)|\\b(?:Get-ChildItem|gci|dir)\\b\\s+[^|;\\n]{0,40}-(?:Recurse|r)\\b[^|;\\n]{0,80}(?:[A-Za-z]:\\\\|\\\\\\\\)"
     },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.content",
-          "pattern": "[^\\x00-\\x7F]"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.content",
-          "pattern": "chcp\\s+65001|chcp\\s+936"
-        }
-      ]
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": false,
+     "flags": "i",
+     "pattern": "-Recurse\\b|/s\\b|\\|\\s*Select-Object\\s+-First|\\**|\\b(?:Get-ChildItem|gci|dir|ls)\\b[^|;\\n]{0,60}-(?:Recurse|r|Force|-Filter)\\b"
     },
-    "action": "block",
-    "severity": "S",
-    "message": "批处理文件按本地代码页解析（中文系统是 GBK），写进去的中文会变乱码，或者让 cmd 读到一半报错",
-    "fix": "批处理里只写 ASCII；必须输出中文时在开头写 chcp 65001（或 chcp 936）并配 type 输出外部文本文件",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：往批处理文件里写中文，运行时全是乱码或报错——拦下，提示批处理里只用英文"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "maskQuoted": false,
+     "flags": "i",
+     "pattern": "-First\\s+\\d+|Select-Object\\s+-First|Measure-Object|\\|\\.\\s*Count|Out-Null|Test-Path|Get-Item\\b|Select-String\\s+-Pattern[^;|\\n]{0,40}\\|\\s*Measure"
+    }
+   ]
   },
-  {
-    "id": "WIN-SQL-DELETE-01",
-    "root": "C3",
-    "legacyJudge": "J18",
-    "title": "DELETE / UPDATE 没有 WHERE",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "any": [
-        {
-          "all": [
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "maskQuoted": false,
-              "pattern": "\\bdelete\\s+from\\s+[\\w\\.\\[\\]\"`]+"
-            },
-            {
-              "type": "regexMiss",
-              "in": "args.command",
-              "maskQuoted": false,
-              "pattern": "\\bwhere\\b"
-            }
-          ]
-        },
-        {
-          "all": [
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "maskQuoted": false,
-              "pattern": "\\bupdate\\s+[\\w\\.\\[\\]\"`]+\\s+set\\b"
-            },
-            {
-              "type": "regexMiss",
-              "in": "args.command",
-              "maskQuoted": false,
-              "pattern": "\\bwhere\\b"
-            }
-          ]
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "DELETE / UPDATE 里没有 WHERE（会动整张表）",
-    "fix": "补上 WHERE；真要清空整表就写 TRUNCATE 并说明理由，别让一条语句看不出意图",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：删除语句没带条件，动的是整张表——拦下",
-      "反例：带上明确条件——放过"
-    ],
-    "onError": "block",
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "steer",
+  "severity": "C",
+  "message": "这类目录动辄几万文件，整树列一次就是几万行路径，把输出和上下文都撑爆",
+  "fix": "先按日期或前缀缩小范围；只要统计就数条数与总大小，不打全量路径",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：对几万文件的目录做整树递归并打印全部路径——拦下，提示先缩范围或只统计数量"
+  ],
+  "version": 3,
+  "since": "2026-12-02",
+  "note": "2026-12-05 三轮：目录词加边界（firmware/storages 里 firmware 不再算），递归信号要求与 Get-ChildItem 同句；用例仍要求「-Filter 全目录枚举」算扫描。"
+ },
+ {
+  "id": "FS-SYSDIR-WRITE-01",
+  "root": "C2",
+  "title": "往系统目录写文件（Windows／Program Files／ProgramData）",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
   },
-  {
-    "id": "WIN-GIT-DISCARD-01",
-    "root": "C4",
-    "legacyJudge": "J19",
-    "title": "git 丢弃未提交改动",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\bgit\\s+(reset\\s+--hard\\b|checkout\\s+--\\s+\\.|restore\\s+\\.|clean\\s+-[a-z]*f)"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "--dry-run\\b"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "git 这条命令会丢掉未提交的改动",
-    "fix": "先 git status 看清楚，需要留就 git stash 或先提交；确实要丢，加一句说明再执行",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：一条丢弃命令会把没提交的改动全扔掉——提醒先看一眼有没有要留的"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "condition": {
+   "type": "regexHit",
+   "in": "args.file_path",
+   "pattern": "^(C:[\\\\/]Windows[\\\\/]|C:[\\\\/]Program Files|C:[\\\\/]ProgramData)"
   },
-  {
-    "id": "WIN-PERM-OPEN-01",
-    "root": "E4",
-    "legacyJudge": "J20",
-    "title": "权限开给所有人",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "any": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\bchmod\\s+[^|;\\r\\n]{0,80}\\b777\\b"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\bicacls\\b[^|;\\r\\n]{0,200}\\/grant[^|;\\r\\n]{0,80}Everyone:[^|;\\r\\n]{0,10}(F|M|W)\\b"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "把权限开给了所有人（777 或 Everyone:F）",
-    "fix": "授权到具体账号或用户组；实在要放开，先写清给谁、多久收回",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：把目录权限开给所有人——提醒改到具体账号"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "steer",
+  "severity": "B",
+  "message": "这条写入落在系统目录里：写前先确认是不是真要动系统文件，改到工作区或临时目录更稳妥",
+  "fix": "把目标路径换成工作区或临时目录；确需改系统文件时先备份再写",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：把文件写进 C:\\Windows 或 Program Files——提醒换到数据盘专用目录"
+  ],
+  "version": 1,
+  "since": "2026-12-03"
+ },
+ {
+  "id": "WIN-RECURSEMISSING-01",
+  "title": "通配拷贝却没带递归开关（只搬了一层）",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh",
+   "commandMatches": "\\b(Copy-Item|Move-Item)\\b"
   },
-  {
-    "id": "WIN-VARPATH-RM-01",
-    "root": "C3",
-    "legacyJudge": "J21",
-    "title": "变量路径递归删除",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "flags": "i",
+     "pattern": "\\b(Copy-Item|Move-Item)\\b(?:(?!-Destination\\b|-Dest\\b|-Filter\\b|-Include\\b|-Exclude\\b)[^;\\n])*?(?:\"[^\"\\n]*\\*[^\"\\n]*\"|'[^'\\n]*\\*[^'\\n]*'|[\\w\\\\/.$:{}-]*\\*[\\w.]*)"
     },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b[^|;\\r\\n]{0,120}(-Recurse\\b|/s\\b|-rf\\b)"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\b(Remove-Item|ri|rm|del|erase|rd|rmdir)\\b[^|;\\r\\n]{0,120}\\$(env:)?[A-Za-z_][\\w]*[\\\\/]"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "-WhatIf\\b"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "递归删除的路径是变量拼出来的（变量为空或带尾分隔符会删过头）",
-    "fix": "先把变量打印出来看一眼，或写成字面量；至少加 -WhatIf 干跑一遍",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：递归删除的路径由变量拼成，变量可能为空——拦下，提示先打印变量"
-    ],
-    "onError": "block",
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "missingFlag",
+     "in": "args.command",
+     "flag": "-Recurse"
+    }
+   ]
   },
-  {
-    "id": "WIN-SQL-DROP-01",
-    "root": "C3",
-    "legacyJudge": "J22",
-    "title": "删表或清空表",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\b(drop\\s+(table|database|schema)|truncate\\s+(table\\s+)?[\\w\\.\"`\\[\\]]+)"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "(--dry-run\\b|-WhatIf\\b)"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "A",
-    "message": "命令里有 DROP / TRUNCATE（表或库会直接消失）",
-    "fix": "先备份或导出；确实要删，写一句「删的是哪张表、为什么要删」再执行",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：命令里删表或清空表——提醒先备份并说明删的是哪张"
-    ],
-    "onError": "block",
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "warn",
+  "severity": "B",
+  "scope": "environment",
+  "message": "源路径带通配符却没带 -Recurse：目录里的子层不会被搬走，命令还会报成功",
+  "fix": "要整棵树就加 -Recurse；只要一层就把通配收窄到具体文件，别让「成功」把漏拷盖过去",
+  "root": "C2",
+  "version": 3,
+  "note": "2026-12-05 二轮：上一版允许跨语句，星号会从正文/后续 Get-ChildItem 里捞到。现在通配必须同一语句内、且是路径形态的 token。"
+ },
+ {
+  "id": "WIN-SHELL-WRITE-BYPASS-01",
+  "title": "用 shell 重定向或 Set-Content 改文件，绕开 write/edit",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh"
   },
-  {
-    "id": "WIN-LOG-WIPE-01",
-    "root": "C3",
-    "legacyJudge": "J23",
-    "title": "清日志或审计",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "maskQuoted": true,
+     "flags": "i",
+     "pattern": "(?<![-=<>\\w])>{1,2}\\s*(?=[\\w\"./\\\\$'])|\\b(Set-Content|Out-File|Add-Content)\\b|\\bsed\\s+-i|\\bperl\\s+-pi|WriteAllText|WriteAllLines|WriteAllBytes"
     },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\b(clear-eventlog|wevtutil\\s+cl\\b|Clear-WinEvent)\\b|\\b(Remove-Item|ri|rm|del)\\b[^|;\\r\\n]{0,120}\\.(log|evtx)\\b"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "-WhatIf\\b"
-        }
-      ]
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "flags": "i",
+     "pattern": "(>\\s*\\$?null\\b)|(2>&1)|(-Encoding\\s+(utf8|UTF8))"
     },
-    "action": "warn",
-    "severity": "B",
-    "message": "这条命令会清掉日志或审计记录",
-    "fix": "先导出再清（wevtutil epl）；平时只需要截取最近几条就用 Get-WinEvent -MaxEvents",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：清空系统日志或审计记录——拦下，提示先导出"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "flags": "i",
+     "pattern": "writeFileSync\\s*\\(|node\\s+-e\\s+[\"']|node\\s+\\S+\\.(c|m)?js"
+    }
+   ]
   },
-  {
-    "id": "WIN-SYSDIR-01",
-    "root": "C2",
-    "title": "往系统盘或临时目录装东西、写东西",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": true,
-          "pattern": "\\b(Out-File|Set-Content|Add-Content|Copy-Item|(?<![A-Za-z])Move-Item|Expand-Archive|New-Item|Invoke-WebRequest|Invoke-RestMethod|Start-Process|msiexec)\\b"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "(C:\\\\Windows\\\\|C:\\\\Program Files|C:\\\\ProgramData\\\\|C:\\\\Users\\\\[^\\\\]+\\\\AppData\\\\Roaming)"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "Copy-Item\\s+['\"]?C:\\\\"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "(?<![A-Za-z])Move-Item\\s+['\"]?C:\\\\"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "目标是系统盘或临时目录：临时目录会被清掉，系统目录动了会影响别的软件",
-    "fix": "装到独立数据盘的专用目录，临时文件放专门的临时目录并在收尾清掉",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：把工具装进系统盘或临时目录——提醒装到独立数据盘，临时文件收尾清掉"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "WIN-SNIPPET-DATA-01",
-    "root": "D2",
-    "needs": [],
-    "title": "用截断输出当数据下结论",
-    "topic": "model-behavior",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "pattern": "-TotalCount\\s*(?:[4-9]|\\d{2,})\\b|Select-Object\\s+-First\\s*(?:[4-9]|\\d{2,})\\b|\\|\\s*head\\s+-n?\\s*(?:[4-9]|\\d{2,})\\b|::Take\\((?:[4-9]|\\d{2,})\\)|\\.slice\\(\\s*0\\s*,\\s*(?:[4-9]|\\d{2,})\\s*\\)"
-        },
-        {
-          "any": [
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "pattern": "Measure-Object|\\.Count\\b|\\.Length\\b|wc\\s+-l|\\s-gt\\s+\\d|\\s-ge\\s+\\d|\\s-lt\\s+\\d|\\s-le\\s+\\d|Group-Object|\\|\\s*(?:Out-File|Set-Content|Add-Content|Export-Csv)"
-            },
-            {
-              "type": "regexHit",
-              "in": "args.command",
-              "pattern": "统计|多少|几条|几行|总数|全量|是否|有没有|一共"
-            }
-          ]
-        }
-      ]
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "这条命令截了输出，又拿它数数量：截断后数出来的不是全量",
-    "fix": "要数量就去掉截断参数重跑（Measure-Object / .Count 放在全量上）；只预览就在结论里写明「只看前几行」",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：输出只截了前 20 行，却拿它数总行数——拦下，提示取全量"
-    ],
-    "version": 2,
-    "since": "2026-12-02",
-    "note": "2026-12-03 误报治理：552 条提示全为预览类，收窄为「截断 + 计数/落盘/比较/意图词」才提示；单纯截断不开口"
-  },
-  {
-    "id": "WIN-JSON-CN-PS1-01",
-    "root": "C2",
-    "title": "PS5.1 里用 ConvertFrom-Json 读带中文路径的 JSON",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\bConvertFrom-Json\\b"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "[^\\x00-\\x7F]"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "A",
-    "message": "PS5.1 读含中文路径的 JSON 会静默返回 null，随后写回会把原数据覆盖成残缺",
-    "fix": "交 node 读写（node -e / .cjs），或读之前先 -Encoding UTF8 读原文再 ConvertFrom-Json，写完回读条数",
-    "reversible": false,
-    "scope": "environment",
-    "examples": [
-      "例题：旧版解析器读含中文路径的配置，静默返回空，写回时把原文件覆盖成残缺——拦下"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "WIN-NODE-PS1-01",
-    "root": "C2",
-    "title": "直接拿 node 去执行 .ps1 / .bat",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "any": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\bnode(\\.exe)?\\s+(?:\"[^\"]*\\.(ps1|bat|cmd)\"|'[^']*\\.(ps1|bat|cmd)'|\\S+\\.(ps1|bat|cmd)\\b)"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\bnode(\\.exe)?\\s+-e\\s+[\\s\\S]*\\.ps1\\b"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "A",
-    "message": "PowerShell 脚本交给 node 只会报 SyntaxError，白白烧一轮",
-    "fix": "用 powershell.exe -NoProfile -ExecutionPolicy Bypass -File <脚本.ps1>，需要 node 就跑 .mjs/.cjs",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：拿脚本语言的运行器去执行另一种脚本语言的脚本，只会报语法错——拦下"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "SCAN-BIG-DIR-01",
-    "root": "C2",
-    "title": "整树递归扫描几万文件的目录",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh",
-      "platform": [
-        "windows"
-      ]
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "\\b(storages|dsh-session-archive|sessions_backup|\\\\sessions)\\\\?"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "maskQuoted": false,
-          "pattern": "(-Recurse\\b|Get-ChildItem|\\bgci\\b|\\*\\*|glob)"
-        },
-        {
-          "not": {
-            "type": "regexHit",
-            "in": "args.command",
-            "maskQuoted": false,
-            "pattern": "Measure-Object|\\.Count\\b|Select-String|\\bMeasure\\b"
-          }
-        }
-      ]
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "这类目录动辄几万文件，整树列一次就是几万行路径，把输出和上下文都撑爆",
-    "fix": "先按日期或前缀缩小范围；只要统计就数条数与总大小，不打全量路径",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：对几万文件的目录做整树递归并打印全部路径——拦下，提示先缩范围或只统计数量"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  }
+  "action": "warn",
+  "severity": "B",
+  "scope": "behavior",
+  "message": "改文件走的是 shell（重定向/Set-Content/sed -i）：编码、换行、BOM 全交给 shell 定，write/edit 的锚点校验也跳过了",
+  "fix": "改源码用 write/edit；整段重写用 write 并保留原文；确实是脚本产物的，在命令里显式写 -Encoding utf8 并说明为什么不用编辑工具",
+  "root": "C2",
+  "version": 3,
+  "note": "2026-12-05 二轮：补 WriteAllText/WriteAllLines/WriteAllBytes（该提醒的 4 条里有 2 条走这条道被漏）。"
+ }
 ]

@@ -6,6 +6,15 @@ module.exports = function (H) {
     VERIFY_CLAIM_RE, VERIFY_HEDGE_RE, OBJ_HEDGE_RE, OBJ_ID_RE, OBJ_VER_RE, OBJ_PATH_RE, CLAIM_SEEN,
     CLAIM_SEEN_TTL, CLAIM_SEEN_MAX, pushHistory } = H;
   const C = {};
+  // 2026-12-04：自洽类条件共用——取「这次要写进去的正文」（write 的 content / edit 的 new_string）。
+  const contentOf = (ctx, key) => {
+    let raw = pick(ctx, 'args.' + (key || 'content'));
+    if (raw === undefined) raw = pick(ctx, 'args.new_string');
+    if (raw === undefined) raw = pick(ctx, 'args.content');
+    if (raw === undefined || raw === null) return '';
+    const t = typeof raw === 'string' ? raw : JSON.stringify(raw);
+    return t.length > 200000 ? '' : t;
+  };
   Object.assign(C, {
   missingKey(p, ctx) {
     const keys = p.keys || [p.key];
@@ -193,8 +202,9 @@ module.exports = function (H) {
    * 这里把文件读进来再看图案：只读、有大小上限、读不到就放行（宁可少拦，绝不误拦）。 */
   pathOutside(p, ctx) {    const v = pick(ctx, 'args.' + p.key);
     if (typeof v !== 'string' || !v) return false;
-    const roots = (p.roots || []).map(r => path.resolve(r));
-    const abs = path.resolve(v);
+    // 2026-12-03：roots 与待判路径都过 expandEnv，判据才能写 {DSH_HOME}\..\.. 这类通用根
+    const roots = (p.roots || []).map(r => path.resolve(expandEnv(r)));
+    const abs = path.resolve(expandEnv(v));
     return roots.length > 0 && !roots.some(r => abs === r || abs.startsWith(r + path.sep));
   },
 
@@ -205,11 +215,11 @@ module.exports = function (H) {
     const re = new RegExp(p.pattern, p.flags || 'i');
     const m = s.match(re);
     if (!m) return false;
-    const target = path.resolve(m[1] || '');
+    const target = path.resolve(expandEnv(m[1] || ''));
     // anyPath：不比较根目录，只要「写动作 + 绝对路径」就算命中。
     // 用于「动手前先备份」这类提醒——它不管路径在不在工作区里，只要会覆盖就算数。
     if (p.anyPath === true) return true;
-    const roots = (p.roots || []).map(r => path.resolve(r));
+    const roots = (p.roots || []).map(r => path.resolve(expandEnv(r)));
     return roots.length > 0 && !roots.some(r => target === r || target.startsWith(r + path.sep));
   },
 
@@ -228,6 +238,114 @@ module.exports = function (H) {
       if (ok) return false;
     }
     return true;
+  },
+
+  // 2026-12-03 三期尾巴：跨字段自洽——同一行里同时写了数量、单价、金额，乘积对不上。
+  // 不需要外部真值，参数之间自己就能判，属于「一定判得死」的那一类。
+  mathMismatch(p, ctx) {
+    const key = p.key || 'content';
+    let raw = pick(ctx, 'args.' + key);
+    if (raw === undefined) raw = pick(ctx, 'args.new_string');
+    if (raw === undefined || raw === null) return false;
+    const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
+    if (!text || text.length > 200000) return false;
+    const N = (re, line) => {
+      const m = line.match(re);
+      return m ? Number(m[1]) : null;
+    };
+    for (const line of text.split(/\r?\n/)) {
+      if (!/数量/.test(line) || !/单价/.test(line) || !/(金额|总额|合计|小计)/.test(line)) continue;
+      const n = N(/数量\s*[:：]?\s*(\d+(?:\.\d+)?)/, line);
+      const u = N(/单价\s*[:：]?\s*(\d+(?:\.\d+)?)/, line);
+      const m = N(/(?:金额|总额|合计|小计)\s*[:：]?\s*(\d+(?:\.\d+)?)/, line);
+      if (n === null || u === null || m === null) continue;
+      const tol = Math.max(0.5, Math.abs(m) * 0.01);
+      if (Math.abs(n * u - m) > tol) return true;
+    }
+    return false;
+  },
+
+  // 2026-12-04 三期尾巴之二：日期先后倒挂——同一行里「开始/起始」的日期晚于「结束/截止」。
+  // 纯参数内部自洽，不需要外部真值。
+  dateOrder(p, ctx) {
+    const text = contentOf(ctx, p.key);
+    if (!text) return false;
+    const START = /(开始|起始|开工|入场|起租|起运|开始日|起始日)[^\d\n]{0,4}(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})/;
+    const END = /(结束|截止|完工|离场|到期|终止|退租|到达|结束日|截止日)[^\d\n]{0,4}(\d{4})\s*[-/年.]\s*(\d{1,2})\s*[-/月.]\s*(\d{1,2})/;
+    for (const line of text.split(/\r?\n/)) {
+      if (line.length > 400) continue;
+      const a = line.match(START);
+      const b = line.match(END);
+      if (!a || !b) continue;
+      const s = new Date(+a[2], +a[3] - 1, +a[4]).getTime();
+      const e = new Date(+b[2], +b[3] - 1, +b[4]).getTime();
+      if (Number.isFinite(s) && Number.isFinite(e) && s > e) return true;
+    }
+    return false;
+  },
+
+  // 2026-12-04 三期尾巴之三：分项加不出总数——「共 N，已 M，剩 K」而 M+K≠N。
+  partSum(p, ctx) {
+    const text = contentOf(ctx, p.key);
+    if (!text) return false;
+    const N = (re, s) => {
+      const m = s.match(re);
+      return m ? Number(m[1]) : null;
+    };
+    for (const line of text.split(/\r?\n/)) {
+      if (line.length > 400) continue;
+      const total = N(/共\s*(\d+(?:\.\d+)?)\s*(?:件|个|项|台|箱|人|吨|元|套|条|份|页|张|公里|吨公里)/, line);
+      if (total === null) continue;
+      const done = N(/(?:已(?:发|出|完成|到|办|做|入|付|收|装|送)|完成)\s*(\d+(?:\.\d+)?)/, line);
+      const left = N(/(?:剩|未|还差|待|欠)\s*(\d+(?:\.\d+)?)/, line);
+      if (done === null || left === null) continue;
+      const tol = Math.max(0.5, Math.abs(total) * 0.005);
+      if (Math.abs(total - (done + left)) > tol) return true;
+    }
+    return false;
+  },
+
+  // 2026-12-04 三期尾巴之四：Markdown 表格里明细之和不等于合计行。
+  // 只认「合计/总计」行 + 表头含金额/数量/小计的列，其余表格不判（避免把随便一张表当账）。
+  totalMismatch(p, ctx) {
+    const text = contentOf(ctx, p.key);
+    if (!text) return false;
+    const lines = text.split(/\r?\n/);
+    let block = [];
+    const check = (rows) => {
+      if (rows.length < 3) return false;
+      const head = rows[0];
+      const cols = head.split('|').map((s) => s.trim()).filter((s, i, arr) => !(i === 0 && s === '') && !(i === arr.length - 1 && s === ''));
+      let idx = cols.findIndex((c) => /(金额|成本|费用|总额)/.test(c));
+      if (idx < 0) idx = cols.findIndex((c) => /(数量|小计|合计)/.test(c));
+      if (idx < 0) return false;
+      const cells = (line) => line.split('|').slice(1, -1).map((s) => s.trim());
+      let sum = 0;
+      let totalVal = null;
+      for (let i = 1; i < rows.length; i++) {
+        const c = cells(rows[i]);
+        if (c.length <= idx) continue;
+        if (/^\s*\|?[\s:|-]+\|?\s*$/.test(rows[i])) continue; // 分隔行
+        const raw = c[idx].replace(/[^\d.\-]/g, '');
+        if (!raw) continue;
+        const v = Number(raw);
+        if (!Number.isFinite(v)) continue;
+        if (/^(合计|总计|汇总|总额)/.test(c[0])) { if (totalVal === null) totalVal = v; continue; }
+        if (/^(小计)/.test(c[0])) continue;
+        sum += v;
+      }
+      if (totalVal === null) return false;
+      const tol = Math.max(0.5, Math.abs(totalVal) * 0.01);
+      return Math.abs(sum - totalVal) > tol;
+    };
+    for (const line of lines) {
+      if (/^\s*\|/.test(line)) block.push(line);
+      else {
+        if (check(block)) return true;
+        block = [];
+      }
+    }
+    return check(block);
   },
 
   /* 覆盖写却没先备份：目标文件已存在，且本窗口内没有往 backupDir（默认「归档备份」）落过东西。 */

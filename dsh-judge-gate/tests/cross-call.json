@@ -702,6 +702,72 @@
         "expect": "pass",
         "note": "换个工具就不该管（自动生成）"
       }
+    ],
+    "CROSS-FAIL-STREAK-01": [
+      {
+        "args": {
+          "command": "node x.js"
+        },
+        "expect": "hit",
+        "history": [
+          {
+            "tool": "pwsh",
+            "args": {
+              "command": "a"
+            },
+            "ok": false,
+            "at": 0
+          },
+          {
+            "tool": "pwsh",
+            "args": {
+              "command": "b"
+            },
+            "ok": false,
+            "at": 60000
+          },
+          {
+            "tool": "pwsh",
+            "args": {
+              "command": "c"
+            },
+            "ok": false,
+            "at": 120000
+          }
+        ]
+      },
+      {
+        "args": {
+          "command": "node x.js"
+        },
+        "expect": "pass",
+        "history": [
+          {
+            "tool": "pwsh",
+            "args": {
+              "command": "a"
+            },
+            "ok": false,
+            "at": 0
+          },
+          {
+            "tool": "pwsh",
+            "args": {
+              "command": "b"
+            },
+            "ok": false,
+            "at": 60000
+          },
+          {
+            "tool": "pwsh",
+            "args": {
+              "command": "c"
+            },
+            "ok": true,
+            "at": 120000
+          }
+        ]
+      }
     ]
   },
   "notes": {}

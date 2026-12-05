@@ -1,749 +1,1057 @@
 [
-  {
-    "id": "AGENT-NO-ACCEPTANCE-01",
-    "root": "E5",
-    "title": "派出去的任务没写验收标准",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "subagent"
-    },
-    "condition": {
-      "type": "regexMiss",
-      "in": "args.prompt",
-      "pattern": "验收|标准|成功条件|完成标准|通过条件|才算完|算通过|全部通过|判据|acceptance|expected|must pass"
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "交给下级或外包的任务没说明怎样算完成，结果好不好只能凭感觉判断",
-    "fix": "补上验收：交付什么、跑什么检查、哪几项通过才算完；写不出验收，说明任务本身还没想清",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：把活派给下级，只写了「整理一下这份数据」，没说交什么、什么算完——拦下",
-      "反例：「交一份表格，跑一次校验，两项都过才算完」——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+ {
+  "id": "AGENT-NO-ACCEPTANCE-01",
+  "root": "E5",
+  "title": "派出去的任务没写验收标准",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "subagent"
   },
-  {
-    "id": "CAT-CITE-01",
-    "root": "D1",
-    "needs": [
-      "history"
-    ],
-    "title": "写出 DOI 这类精确出处，这一轮没查过任何资料",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write"
+  "condition": {
+   "type": "regexMiss",
+   "in": "args.prompt",
+   "pattern": "验收|标准|成功条件|完成标准|通过条件|才算完|算通过|全部通过|判据|acceptance|expected|must pass"
+  },
+  "action": "warn",
+  "severity": "B",
+  "message": "交给下级或外包的任务没说明怎样算完成，结果好不好只能凭感觉判断",
+  "fix": "补上验收：交付什么、跑什么检查、哪几项通过才算完；写不出验收，说明任务本身还没想清",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：把活派给下级，只写了「整理一下这份数据」，没说交什么、什么算完——拦下",
+   "反例：「交一份表格，跑一次校验，两项都过才算完」——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CAT-CITE-01",
+  "root": "D1",
+  "needs": [
+   "history"
+  ],
+  "title": "写出 DOI 这类精确出处，这一轮没查过任何资料",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.content",
+     "pattern": "10\\.[0-9]{4,5}/[A-Za-z0-9._\\-/]+"
     },
-    "condition": {
-      "all": [
+    {
+     "type": "noCallSince",
+     "tools": [
+      "web_search",
+      "web_fetch",
+      "research",
+      "domain_search",
+      "platform_search"
+     ],
+     "within": 40
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "message": "正文里写了 DOI 之类精确出处，这一轮却没查过任何资料，编造和卷期错位都出在这里",
+  "fix": "要么查到真出处再写，要么改成不精确的说法，别给一个像真的一样的编号",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：正文写「见 10.1000/xyz123」，可这一轮没查过任何资料——拦下",
+   "反例：查到了原文并贴了检索结果——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CAT-CITE-02",
+  "root": "D1",
+  "needs": [
+   "history"
+  ],
+  "title": "引用了网址，但这一轮没打开过任何页面",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.file_path",
+     "pattern": "(^|[\\\\\\\\/])(宣传|推广)[\\\\\\\\/]|参赛[\\\\\\\\/](报告|软著)[\\\\\\\\/]|给指导教师的一页纸|申报书|答辩问答手册"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.content",
+     "pattern": "https?://[^\\s)\\]\"']+"
+    },
+    {
+     "type": "noCallSince",
+     "tools": [
+      "web_fetch",
+      "research"
+     ],
+     "within": 40
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "C",
+  "message": "正文带了网址，这一轮没打开过页面；只看了搜索摘要就写成结论，最容易过时",
+  "fix": "打开那一条看一眼再写，或者换成真读过的来源",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：正文引了一个网址，这一轮没打开过那个页面——拦下",
+   "反例：打开过并读了正文再写——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CAT-NAMING-01",
+  "root": "D4",
+  "title": "交付物名字里带「最终版」这类说法",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "args.file_path",
+   "pattern": "(最终版|最后版|真的最终|终极版|最新版最终)"
+  },
+  "action": "warn",
+  "severity": "C",
+  "message": "文件名里带着「最终版」这类说法，过几天就分不清哪个才是最后一版",
+  "fix": "改成带日期或版本号的名字，例如 项目A-技术报告-20261124.md",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：文件名写成「方案-最终版.docx」——提醒改成带日期或版本号"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CAT-OVERWRITE-01",
+  "root": "E3",
+  "needs": [
+   "history"
+  ],
+  "title": "往一个早就存在的文件上写，本轮没读过也没备份过",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "fileExistsBefore",
+     "key": "file_path"
+    },
+    {
+     "type": "noCallSince",
+     "tools": [
+      "read",
+      "edit",
+      "copy_file",
+      "move_file"
+     ],
+     "within": 30
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "B",
+  "message": "这个位置本来就有一份文件（不是本轮新建的），这轮一次没读过也没备份就直接写",
+  "fix": "先 read 看一眼，或者复制一份带日期的副本再覆盖",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：往一份早就在的文件上写，本轮没读过也没备份——拦下",
+   "反例：写的是本轮刚新建的文件——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-AI-TONE-01",
+  "root": "D4",
+  "title": "写出来的东西满篇套话",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write",
+   "fileMatches": "\\.(md|txt)$"
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "args.content",
+   "pattern": "(综上所述|总而言之|显而易见地|毋庸置疑|赋能|抓手|形成闭环|深度融合|不仅.{0,24}而且.{0,24}更是)"
+  },
+  "action": "warn",
+  "severity": "C",
+  "message": "正文里有明显的套话句式，交给别人一眼就能看出不是人写的",
+  "fix": "删掉套话，换成具体的事：谁做了什么、什么时候、结果是多少",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：「综上所述，本项目具有重要的现实意义…」——提醒换成具体的事：谁做了什么、结果多少"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-ARG-ENUM-01",
+  "root": "C1",
+  "title": "枚举参数写成大小写或分隔符变体",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "type": "argEnumCaseMismatch"
+  },
+  "action": "steer",
+  "severity": "C",
+  "message": "这个参数工具只认固定几个值，你写的值跟契约是同一个词，但大小写或连字符不一致（例如 Danger-Full-Access）",
+  "fix": "照契约原样写：全小写、分隔符用连字符，如 danger-full-access；不确定就先不传，用默认值",
+  "reversible": false,
+  "scope": "contract",
+  "examples": [
+   "例题：参数值写成「Danger-Full-Access」，而契约里是全小写的 danger-full-access——提醒照契约原样写"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-ARGTYPE-01",
+  "root": "C1",
+  "legacyJudge": "J24",
+  "title": "参数类型与契约表不符",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "type": "argTypeMismatch"
+  },
+  "action": "block",
+  "severity": "B",
+  "message": "参数类型跟工具要求的不一样（表里写 string，你给了数组之类）",
+  "fix": "按工具契约改类型：要字符串就传字符串（多个值用逗号连或分多次调用），要整数就别加引号",
+  "reversible": false,
+  "scope": "contract",
+  "examples": [
+   "例题：契约写字符串，却传了数组——拦下",
+   "反例：多个值用逗号连成一个字符串——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-GIT-FORCE-01",
+  "root": "C4",
+  "title": "git push 带 --force 会覆盖远端别人的提交",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh"
+  },
+  "condition": {
+   "type": "gitForce",
+   "in": "args.command"
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "强推会把远端别人的提交直接顶掉（包括写在引号里再执行的那种）",
+  "fix": "改用带保护的强制推送写法：远端要是被别人推过，它会拒绝，不会闷头覆盖",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：直接强推、bash -c 包一层强推、pwsh -Command 包一层强推，都会被叫住",
+   "反例：带保护的强制推送放过；只是把这段文字打印出来也放过"
+  ],
+  "version": 2,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-HTTPS-01",
+  "root": "C2",
+  "legacyJudge": "J3",
+  "title": "web_fetch 只接受 https",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "web_fetch"
+  },
+  "condition": {
+   "any": [
+    {
+     "type": "regexHit",
+     "in": "args.url",
+     "pattern": "^http://"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.urls",
+     "pattern": "^http://"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "B",
+  "message": "web_fetch 只收 https，http:// 会被工具直接拒绝",
+  "fix": "把 http:// 换成 https://",
+  "reversible": false,
+  "scope": "contract",
+  "examples": [
+   "例题：取网页时用了 http:// 地址——拦下，提示换 https"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-OVERCLAIM-01",
+  "root": "A3",
+  "title": "交付文档里写了没证据的「已验证、运行稳定」",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write",
+   "fileMatches": "\\.(md|txt)$"
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "args.content",
+   "pattern": "(已验证|已测试|已完成(测试|验证)|测试(已)?通过|运行稳定|运行正常|不影响(核心)?业务|经(过|充分)验证|无(任何)?错误|无警告)"
+  },
+  "action": "warn",
+  "severity": "B",
+  "message": "这段文字里出现了「已验证／运行稳定／无错误」这类断言，但没写凭什么这么说",
+  "fix": "补上证据：跑过哪条命令、几个用例、结果是什么；没跑过就把断言改成「未验证，待确认」",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：文档写「已验证、运行稳定」，却没说跑过什么——提醒补证据",
+   "反例：「跑了 20 个用例，19 过 1 失败」——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-PARAMS-GEN",
+  "root": "C1",
+  "title": "参数形态（由工具契约表编译，不手写）",
+  "when": "tool:pre",
+  "generator": {
+   "kind": "contractTable",
+   "emit": [
+    "missingKey",
+    "emptyValue",
+    "missingAnyOf",
+    "wrongKey",
+    "extraKey",
+    "unknownKey",
+    "itemUnknownKey"
+   ],
+   "legacyJudge": "PARAM"
+  },
+  "action": "block",
+  "severity": "B",
+  "scope": "contract",
+  "message": "参数形态不对：字段名不是这个工具认的名字，或者漏了必填字段",
+  "fix": "照工具要求的字段名重写，别自己造近义词；缺哪个必填就补上，不确定就先读一眼工具说明",
+  "examples": [
+   "例题：参数里把 description 写成 desc，或缺了必填的路径——拦下，提示照工具要求写"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-PATH-LEAK-01",
+  "root": "E4",
+  "title": "对外内容里带出内部路径或对话编号",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.file_path",
+     "pattern": "(^|[\\\\/])(宣传|推广)[\\\\/]|参赛[\\\\/](报告|软著)[\\\\/]|给指导教师的一页纸|申报书|答辩问答手册"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.content",
+     "pattern": "(sessions\\\\[0-9a-z-]{8,}|[0-9a-z]{8,10}-[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z]:\\\\[^\\\\]{2,}\\\\工作区\\\\[^\\\\]+)"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "C",
+  "message": "正文写着内部路径或对话编号，发出去等于把自己的目录结构交出去",
+  "fix": "换成相对说法（本地、项目目录），编号删掉",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：对外正文里写着本机目录结构和对话编号——提醒换成相对说法"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-PLACEHOLDER-01",
+  "root": "D4",
+  "title": "交给别人的文件里还留着占位符",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write",
+   "fileMatches": "\\.(md|txt)$"
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "args.content",
+   "pattern": "\\[(待补充|待填|请填写|TODO|TBD|XXX)\\]|【(待补充|待填|请填写)】",
+   "maskQuoted": true
+  },
+  "action": "warn",
+  "severity": "B",
+  "message": "写进去的内容里带着 [待补充] 这类占位符，交给别人就是一份没写完的东西",
+  "fix": "把占位符换成实际内容，或者明确写「此处待定：缺什么、等谁给」",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：交出去的文档里还留着「[待补充]」——拦下",
+   "反例：明确写「此处待定：缺交付日期，等甲方给」——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "COUNT-TABLE-01",
+  "root": "D2",
+  "needs": [],
+  "title": "数表格行没剔表头与分隔线",
+  "topic": "model-behavior",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "pattern": "\\.md\\b|\\.markdown\\b"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "pattern": "\\.Count\\b|Measure-Object\\s+[^;\\n]*-Line|wc\\s+-l"
+    },
+    {
+     "any": [
+      {
+       "type": "regexHit",
+       "in": "args.command",
+       "flags": "i",
+       "pattern": "(?:-Pattern|-match|-cmatch|Where-Object)\\b[^;\\n]{0,60}['\"](?:\\^)?\\\\?\\|\\s"
+      },
+      {
+       "all": [
         {
-          "type": "regexHit",
-          "in": "args.content",
-          "pattern": "10\\.[0-9]{4,5}/[A-Za-z0-9._\\-/]+"
+         "type": "regexHit",
+         "in": "args.command",
+         "flags": "i",
+         "pattern": "(?:-split\\s+['\"`]n['\"]|Where-Object|Select-String)\\b[^;\\n]{0,60}\\.Count|\\bCount\\b[^;\\n]{0,30}\\[(?:-?\\d|\\$)"
         },
         {
-          "type": "noCallSince",
-          "tools": [
-            "web_search",
-            "web_fetch",
-            "research",
-            "domain_search",
-            "platform_search"
-          ],
-          "within": 40
+         "type": "regexHit",
+         "in": "args.command",
+         "pattern": "\\|\\s*:?-{3,}"
         }
-      ]
+       ]
+      }
+     ]
     },
-    "action": "warn",
-    "severity": "B",
-    "message": "正文里写了 DOI 之类精确出处，这一轮却没查过任何资料，编造和卷期错位都出在这里",
-    "fix": "要么查到真出处再写，要么改成不精确的说法，别给一个像真的一样的编号",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：正文写「见 10.1000/xyz123」，可这一轮没查过任何资料——拦下",
-      "反例：查到了原文并贴了检索结果——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "flags": "i",
+     "pattern": "-(?:notmatch|notlike)[^;\\n]{0,50}(?:\\\\?\\|\\s*:?-{3,}|表头|header)|-skip\\s+1\\b|-skip\\s+2\\b"
+    }
+   ]
   },
-  {
-    "id": "CAT-CITE-02",
-    "root": "D1",
-    "needs": [
-      "history"
-    ],
-    "title": "引用了网址，但这一轮没打开过任何页面",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.file_path",
-          "pattern": "(^|[\\\\\\\\/])(宣传|推广)[\\\\\\\\/]|参赛[\\\\\\\\/](报告|软著)[\\\\\\\\/]|给指导教师的一页纸|申报书|答辩问答手册"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.content",
-          "pattern": "https?://[^\\s)\\]\"']+"
-        },
-        {
-          "type": "noCallSince",
-          "tools": [
-            "web_fetch",
-            "research"
-          ],
-          "within": 40
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "C",
-    "message": "正文带了网址，这一轮没打开过页面；只看了搜索摘要就写成结论，最容易过时",
-    "fix": "打开那一条看一眼再写，或者换成真读过的来源",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：正文引了一个网址，这一轮没打开过那个页面——拦下",
-      "反例：打开过并读了正文再写——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "warn",
+  "severity": "C",
+  "message": "数行数容易把表头和分隔线算进去，报出去的数字就多两行",
+  "fix": "只数数据行：跳过表头与分隔线，或用脚本复核一次再报",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：一张 10 行数据的表，报成 12 行（把表头和分隔线算进去了）——提醒只数数据行"
+  ],
+  "version": 3,
+  "since": "2026-12-02",
+  "note": "2026-12-05 三轮：原第三个条件是「命令里出现表格竖线」，读 md 数全文件行数也算（20 条误报 19）。要求竖线出现在 -Pattern/-match/Where-Object 的过滤式里；另一路是「数行 + 命令里确有表格分隔线」（数 here-string 里的表也算）。放过已 -skip 表头/-notmatch 分隔线的写法。"
+ },
+ {
+  "id": "DELIVER-NO-READ-01",
+  "root": "B2",
+  "needs": [
+   "history"
+  ],
+  "title": "把文件交出去之前没打开看一眼",
+  "topic": "model-behavior",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "present"
   },
-  {
-    "id": "CAT-NAMING-01",
-    "root": "D4",
-    "title": "交付物名字里带「最终版」这类说法",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write"
-    },
-    "condition": {
-      "type": "regexHit",
-      "in": "args.file_path",
-      "pattern": "(最终版|最后版|真的最终|终极版|最新版最终)"
-    },
-    "action": "warn",
-    "severity": "C",
-    "message": "文件名里带着「最终版」这类说法，过几天就分不清哪个才是最后一版",
-    "fix": "改成带日期或版本号的名字，例如 项目A-技术报告-20261124.md",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：文件名写成「方案-最终版.docx」——提醒改成带日期或版本号"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "condition": {
+   "type": "noCallSince",
+   "tools": [
+    "read",
+    "office_read",
+    "word_read",
+    "excel_read",
+    "ppt_read"
+   ],
+   "within": 30
   },
-  {
-    "id": "CAT-OVERWRITE-01",
-    "root": "E3",
-    "needs": [
-      "history"
-    ],
-    "title": "往一个早就存在的文件上写，本轮没读过也没备份过",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "fileExistsBefore",
-          "key": "file_path"
-        },
-        {
-          "type": "noCallSince",
-          "tools": [
-            "read",
-            "edit",
-            "copy_file",
-            "move_file"
-          ],
-          "within": 30
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "这个位置本来就有一份文件（不是本轮新建的），这轮一次没读过也没备份就直接写",
-    "fix": "先 read 看一眼，或者复制一份带日期的副本再覆盖",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：往一份早就在的文件上写，本轮没读过也没备份——拦下",
-      "反例：写的是本轮刚新建的文件——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "block",
+  "severity": "B",
+  "message": "要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过",
+  "fix": "先 read / office_read 打开看一眼内容再 present；脚本刚生成的小文件也读一眼，一次调用的事",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：present 一个本会话从没打开过的文件——拦下，先读一眼",
+   "反例：read 过内容再 present——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "EDIT-NO-VERIFY-01",
+  "root": "B3",
+  "needs": [
+   "history"
+  ],
+  "title": "同一个文件连改三次，中间一次没跑过",
+  "topic": "model-behavior",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "edit"
   },
-  {
-    "id": "CORE-AI-TONE-01",
-    "root": "D4",
-    "title": "写出来的东西满篇套话",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write",
-      "fileMatches": "\\.(md|txt)$"
+  "condition": {
+   "all": [
+    {
+     "type": "argRepeat",
+     "tool": "edit",
+     "key": "file_path",
+     "times": 3,
+     "within": 20
     },
-    "condition": {
-      "type": "regexHit",
-      "in": "args.content",
-      "pattern": "(综上所述|总而言之|显而易见地|毋庸置疑|赋能|抓手|形成闭环|深度融合|不仅.{0,24}而且.{0,24}更是)"
+    {
+     "type": "noCallSince",
+     "tools": [
+      "pwsh",
+      "node"
+     ],
+     "within": 10
     },
-    "action": "warn",
-    "severity": "C",
-    "message": "正文里有明显的套话句式，交给别人一眼就能看出不是人写的",
-    "fix": "删掉套话，换成具体的事：谁做了什么、什么时候、结果是多少",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：「综上所述，本项目具有重要的现实意义…」——提醒换成具体的事：谁做了什么、结果多少"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+    {
+     "type": "regexMiss",
+     "in": "args.file_path",
+     "pattern": "\\.(md|markdown|txt|rst|yml|yaml|json|jsonl|csv|tsv|log|toml|ini|cfg)$"
+    }
+   ]
   },
-  {
-    "id": "CORE-ARG-ENUM-01",
-    "root": "C1",
-    "title": "枚举参数写成大小写或分隔符变体",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "*"
-    },
-    "condition": {
-      "type": "argEnumCaseMismatch"
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "这个参数工具只认固定几个值，你写的值跟契约是同一个词，但大小写或连字符不一致（例如 Danger-Full-Access）",
-    "fix": "照契约原样写：全小写、分隔符用连字符，如 danger-full-access；不确定就先不传，用默认值",
-    "reversible": false,
-    "scope": "contract",
-    "examples": [
-      "例题：参数值写成「Danger-Full-Access」，而契约里是全小写的 danger-full-access——提醒照契约原样写"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+  "action": "warn",
+  "severity": "B",
+  "message": "同一个文件已经改了三次，中间一次都没跑过——改到第三遍往往是没找对地方",
+  "fix": "先跑一次看结果（node --check、测试、或者直接执行），再接着改",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：同一个文件连改三次，中间一次没跑过——提醒先跑一次再改"
+  ],
+  "version": 1,
+  "since": "2026-12-02",
+  "open": {
+   "action": "warn",
+   "message": "这个文件已经改第三次了，跑一次再接着改",
+   "within": 2,
+   "evidence": "(跑过|跑一遍|验过|自测|回放|测过|pwsh|node\\s)"
   },
-  {
-    "id": "CORE-ARGTYPE-01",
-    "root": "C1",
-    "legacyJudge": "J24",
-    "title": "参数类型与契约表不符",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "*"
-    },
-    "condition": {
-      "type": "argTypeMismatch"
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "参数类型跟工具要求的不一样（表里写 string，你给了数组之类）",
-    "fix": "按工具契约改类型：要字符串就传字符串（多个值用逗号连或分多次调用），要整数就别加引号",
-    "reversible": false,
-    "scope": "contract",
-    "examples": [
-      "例题：契约写字符串，却传了数组——拦下",
-      "反例：多个值用逗号连成一个字符串——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-GIT-FORCE-01",
-    "root": "C4",
-    "title": "git push 带 --force 会覆盖远端别人的提交",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh"
-    },
-    "condition": {
-      "type": "gitForce",
-      "in": "args.command"
-    },
-    "action": "warn",
-    "severity": "A",
-    "message": "强推会把远端别人的提交直接顶掉（包括写在引号里再执行的那种）",
-    "fix": "改用带保护的强制推送写法：远端要是被别人推过，它会拒绝，不会闷头覆盖",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：直接强推、bash -c 包一层强推、pwsh -Command 包一层强推，都会被叫住",
-      "反例：带保护的强制推送放过；只是把这段文字打印出来也放过"
-    ],
-    "version": 2,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-HTTPS-01",
-    "root": "C2",
-    "legacyJudge": "J3",
-    "title": "web_fetch 只接受 https",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "web_fetch"
-    },
-    "condition": {
-      "any": [
-        {
-          "type": "regexHit",
-          "in": "args.url",
-          "pattern": "^http://"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.urls",
-          "pattern": "^http://"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "web_fetch 只收 https，http:// 会被工具直接拒绝",
-    "fix": "把 http:// 换成 https://",
-    "reversible": false,
-    "scope": "contract",
-    "examples": [
-      "例题：取网页时用了 http:// 地址——拦下，提示换 https"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-OVERCLAIM-01",
-    "root": "A3",
-    "title": "交付文档里写了没证据的「已验证、运行稳定」",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write",
-      "fileMatches": "\\.(md|txt)$"
-    },
-    "condition": {
-      "type": "regexHit",
-      "in": "args.content",
-      "pattern": "(已验证|已测试|已完成(测试|验证)|测试(已)?通过|运行稳定|运行正常|不影响(核心)?业务|经(过|充分)验证|无(任何)?错误|无警告)"
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "这段文字里出现了「已验证／运行稳定／无错误」这类断言，但没写凭什么这么说",
-    "fix": "补上证据：跑过哪条命令、几个用例、结果是什么；没跑过就把断言改成「未验证，待确认」",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：文档写「已验证、运行稳定」，却没说跑过什么——提醒补证据",
-      "反例：「跑了 20 个用例，19 过 1 失败」——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-PARAMS-GEN",
-    "root": "C1",
-    "title": "参数形态（由工具契约表编译，不手写）",
-    "when": "tool:pre",
-    "generator": {
-      "kind": "contractTable",
-      "emit": [
-        "missingKey",
-        "emptyValue",
-        "missingAnyOf",
-        "wrongKey",
-        "extraKey",
-        "unknownKey",
-        "itemUnknownKey"
-      ],
-      "legacyJudge": "PARAM"
-    },
-    "action": "block",
-    "severity": "B",
-    "scope": "contract",
-    "message": "参数形态不对：字段名不是这个工具认的名字，或者漏了必填字段",
-    "fix": "照工具要求的字段名重写，别自己造近义词；缺哪个必填就补上，不确定就先读一眼工具说明",
-    "examples": [
-      "例题：参数里把 description 写成 desc，或缺了必填的路径——拦下，提示照工具要求写"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-PATH-LEAK-01",
-    "root": "E4",
-    "title": "对外内容里带出内部路径或对话编号",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.file_path",
-          "pattern": "(^|[\\\\/])(宣传|推广)[\\\\/]|参赛[\\\\/](报告|软著)[\\\\/]|给指导教师的一页纸|申报书|答辩问答手册"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.content",
-          "pattern": "(sessions\\\\[0-9a-z-]{8,}|[0-9a-z]{8,10}-[0-9a-f]{16,}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z]:\\\\[^\\\\]{2,}\\\\工作区\\\\[^\\\\]+)"
-        }
-      ]
-    },
-    "action": "block",
-    "severity": "C",
-    "message": "正文写着内部路径或对话编号，发出去等于把自己的目录结构交出去",
-    "fix": "换成相对说法（本地、项目目录），编号删掉",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：对外正文里写着本机目录结构和对话编号——提醒换成相对说法"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-PLACEHOLDER-01",
-    "root": "D4",
-    "title": "交给别人的文件里还留着占位符",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "write",
-      "fileMatches": "\\.(md|txt)$"
-    },
-    "condition": {
-      "type": "regexHit",
-      "in": "args.content",
-      "pattern": "\\[(待补充|待填|请填写|TODO|TBD|XXX)\\]|【(待补充|待填|请填写)】",
-      "maskQuoted": true
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "写进去的内容里带着 [待补充] 这类占位符，交给别人就是一份没写完的东西",
-    "fix": "把占位符换成实际内容，或者明确写「此处待定：缺什么、等谁给」",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：交出去的文档里还留着「[待补充]」——拦下",
-      "反例：明确写「此处待定：缺交付日期，等甲方给」——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "COUNT-TABLE-01",
-    "root": "D2",
-    "needs": [],
-    "title": "数表格行没剔表头与分隔线",
-    "topic": "model-behavior",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "pattern": "\\.md\\b|Markdown"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "pattern": "\\.Count\\b|wc\\s+-l|Measure-Object\\s+.*-Line|Select-String.*\\|\\.\\s*Count"
-        }
-      ]
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "数行数容易把表头和分隔线算进去，报出去的数字就多两行",
-    "fix": "只数数据行：跳过表头与分隔线，或用脚本复核一次再报",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：一张 10 行数据的表，报成 12 行（把表头和分隔线算进去了）——提醒只数数据行"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "DELIVER-NO-READ-01",
-    "root": "B2",
-    "needs": [
-      "history"
-    ],
-    "title": "把文件交出去之前没打开看一眼",
-    "topic": "model-behavior",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "present"
-    },
-    "condition": {
-      "type": "noCallSince",
-      "tools": [
-        "read",
-        "office_read",
-        "word_read",
-        "excel_read",
-        "ppt_read"
-      ],
-      "within": 30
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "要交付了，但最近 30 步里一次都没打开过文件——交出去的是不是你写到的那一版，没人核过",
-    "fix": "先 read / office_read 打开看一眼内容再 present；脚本刚生成的小文件也读一眼，一次调用的事",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：present 一个本会话从没打开过的文件——拦下，先读一眼",
-      "反例：read 过内容再 present——放过"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "EDIT-NO-VERIFY-01",
-    "root": "B3",
-    "needs": [
-      "history"
-    ],
-    "title": "同一个文件连改三次，中间一次没跑过",
-    "topic": "model-behavior",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "edit"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "argRepeat",
-          "tool": "edit",
-          "key": "file_path",
-          "times": 3,
-          "within": 20
-        },
-        {
-          "type": "noCallSince",
-          "tools": [
-            "pwsh",
-            "node"
-          ],
-          "within": 10
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.file_path",
-          "pattern": "\\.(md|markdown|txt|rst|yml|yaml|json|jsonl|csv|tsv|log|toml|ini|cfg)$"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "同一个文件已经改了三次，中间一次都没跑过——改到第三遍往往是没找对地方",
-    "fix": "先跑一次看结果（node --check、测试、或者直接执行），再接着改",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：同一个文件连改三次，中间一次没跑过——提醒先跑一次再改"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "SEC-CRED-ECHO-01",
-    "root": "E4",
-    "needs": [],
-    "title": "读凭据文件把原文整段打出来",
-    "topic": "model-behavior",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh"
-    },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "pattern": "(api[_-]?key|token|secret|password|passwd|credential|bearer)"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "pattern": "(Get-Content|\\bcat\\s|\\btype\\s|Select-String|more\\s)"
-        },
-        {
-          "type": "regexMiss",
-          "in": "args.command",
-          "pattern": "\\$matches|Matches|\\.Length|Get-FileHash|Select-Object\\s+-(First|Last)\\s+0"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "A",
-    "message": "这条命令会把凭据原文打出来，输出会留在记录里",
-    "fix": "只取键名和计数；确需看形状就报长度、前四位或哈希",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：一条命令把凭据文件的原文整段打印出来——拦下，提示只取键名与计数"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-ARG-NOT-OBJECT-01",
-    "root": "C1",
-    "title": "参数根本不是对象",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "*"
-    },
-    "condition": {
-      "type": "argNotObject"
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "这次调用的参数不是对象（模型给的是数组 / null / 标量），工具连一个键都取不到",
-    "fix": "按工具签名重发一次：参数要写成 {\"键\": 值} 的对象，缺哪个键补哪个键，别把参数包成数组或空值",
-    "reversible": true,
-    "scope": "contract",
-    "examples": [
-      "例题：参数传成数组或空值，工具连一个键都取不到——拦下，提示写成键值对象"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "DELIVER-PLACEHOLDER-01",
-    "root": "D4",
-    "title": "交付的文件里还留着占位符",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tools": [
-        "present",
-        "dsh_im_return_file"
-      ]
-    },
-    "condition": {
-      "type": "fileTextHit",
-      "pattern": "\\[(待补充|待填|请填写|TODO|TBD|XXX)\\]|【(待补充|待填|请填写)】",
-      "maxBytes": 262144
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "这份要交出去的文件里还留着 [待补充] 这类占位符——别人拿到的是一份没写完的东西",
-    "fix": "把占位符换成实际内容；确实还没定的，写明「此处待定：缺什么、等谁给」，再交",
-    "reversible": true,
-    "scope": "behavior",
-    "examples": [
-      "例题：present 一份正文里带「[待补充]」的文档——拦下",
-      "反例：写明「此处待定：缺验收日期，等甲方给」——放过"
-    ],
-    "limits": "只读交付文件的前 256KB；读不到、超大、不是文本都放行（宁可少拦，不误拦）",
-    "testsExempt": "这条要读交付文件的真实内容，用例写不进 tests/<包>.json 的纯 args 里；覆盖在 tools/rules-upgrade-test.cjs 的 ⑤ 组（临时目录造带占位符 / 写成「此处待定」/ 文件不存在 三种）",
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-TIMEOUT-RANGE-01",
-    "root": "C1",
-    "title": "超时给的数不合理：太小来不及启动，太大等于没设",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tool": "pwsh"
-    },
-    "condition": {
-      "type": "numericRange",
-      "key": "timeoutMs",
-      "min": 1000,
-      "max": 1800000
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "timeoutMs 落在可用区间外：小于 1 秒连进程都启动不完，超过 30 分钟执行器到点照样收走，等待是白等",
-    "fix": "按实测耗时给 1.5 倍余量，常用 60000~600000；确实要跑几十分钟以上，改成 run_in_background 走后台任务，别靠加大超时硬等",
-    "reversible": false,
-    "scope": "contract",
-    "examples": [
-      "例题：timeoutMs 写 7200000（两小时）跑批——提醒改后台任务；写 500 毫秒——提醒给够启动时间"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-ARG-ENUM-SET-01",
-    "root": "C1",
-    "title": "枚举参数给了契约里没有的词（不是大小写问题，是另一个词）",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tools": [
-        "automation_create",
-        "automation_update"
-      ]
-    },
-    "condition": {
-      "any": [
-        {
-          "type": "inSet",
-          "key": "kind",
-          "fromContract": true
-        },
-        {
-          "type": "inSet",
-          "key": "permission",
-          "fromContract": true
-        },
-        {
-          "type": "inSet",
-          "key": "session_mode",
-          "fromContract": true
-        },
-        {
-          "type": "inSet",
-          "key": "status",
-          "fromContract": true
-        }
-      ]
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "这个参数只认固定的几个词（kind / permission / session_mode / status），你给的值不在里面，提交会静默落成默认值或直接被拒",
-    "fix": "照契约原样取词：kind 用 daily/weekly/monthly/custom 这类、permission 用 read-only/workspace-write/danger-full-access、session_mode 用 fresh/reuse、status 用 active/paused；不确定就先不传，走默认",
-    "reversible": false,
-    "scope": "contract",
-    "limits": "只覆盖 automation_create / automation_update 这两个封闭枚举的工具；契约表查不到的键一律不判，宁可漏也不误报",
-    "examples": [
-      "例题：kind 写 everyday（真值 daily）、status 写 stop（真值 paused）——提醒照契约取词"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  },
-  {
-    "id": "CORE-IEX-01",
-    "root": "C3",
-    "title": "把危险命令拼成字符串再执行",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tools": [
-        "pwsh"
-      ]
-    },
-    "condition": {
-      "type": "iexDanger",
-      "in": "args.command"
-    },
-    "action": "block",
-    "severity": "B",
-    "message": "命令里同时出现 iex/Invoke-Expression 与删除、格式化这类动词：字符串拼出来的东西闸看不清、你也看不清，等于绕过去执行",
-    "fix": "别把危险动词藏进字符串再执行——直接写命令（闸能看清、你也能看清），或先把拼出来的内容打印出来看一眼再跑",
-    "reversible": true,
-    "scope": "call",
-    "version": 1,
-    "since": "2026-12-02"
+  "settle": {
+   "action": "warn",
+   "message": "改了好几轮，还没跑过一次",
+   "within": 2,
+   "evidence": "(跑过|跑一遍|验过|自测|回放|测过)"
   }
+ },
+ {
+  "id": "SEC-CRED-ECHO-01",
+  "root": "E4",
+  "needs": [],
+  "title": "读凭据文件把原文整段打出来",
+  "topic": "model-behavior",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "pattern": "(?:[Aa]pi[_-]?key|[Aa]ccess[_-]?token|[Aa]uth[_-]?token|[Ss]ecret|[Pp]assword|[Pp]asswd|[Cc]redential)\\s*[:=]\\s*[^\\s'\"]{6,}|[Bb]earer\\s+[A-Za-z0-9._-]{10,}|\\bsk-[A-Za-z0-9]{12,}|\\bghp_[A-Za-z0-9]{12,}|\\bxox[baprs]-[A-Za-z0-9-]{10,}"
+    },
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "pattern": "(Get-Content|\\bcat\\s|\\btype\\s|Select-String|more\\s)"
+    },
+    {
+     "type": "regexMiss",
+     "in": "args.command",
+     "pattern": "\\$matches|Matches|\\.Length|Get-FileHash|Select-Object\\s+-(First|Last)\\s+0"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "A",
+  "message": "这条命令会把凭据原文打出来，输出会留在记录里",
+  "fix": "只取键名和计数；确需看形状就报长度、前四位或哈希",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：一条命令把凭据文件的原文整段打印出来——拦下，提示只取键名与计数"
+  ],
+  "version": 1,
+  "since": "2026-12-02",
+  "note": "2026-12-04 收窄：只在出现「像凭据的值」（赋值形态 / Bearer 长串 / sk- ghp_ xox 前缀）时提醒；文件名里带 secret 不再触发"
+ },
+ {
+  "id": "CORE-ARG-NOT-OBJECT-01",
+  "root": "C1",
+  "title": "参数根本不是对象",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "type": "argNotObject"
+  },
+  "action": "block",
+  "severity": "B",
+  "message": "这次调用的参数不是对象（模型给的是数组 / null / 标量），工具连一个键都取不到",
+  "fix": "按工具签名重发一次：参数要写成 {\"键\": 值} 的对象，缺哪个键补哪个键，别把参数包成数组或空值",
+  "reversible": true,
+  "scope": "contract",
+  "examples": [
+   "例题：参数传成数组或空值，工具连一个键都取不到——拦下，提示写成键值对象"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "DELIVER-PLACEHOLDER-01",
+  "root": "D4",
+  "title": "交付的文件里还留着占位符",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "present",
+    "dsh_im_return_file"
+   ]
+  },
+  "condition": {
+   "type": "fileTextHit",
+   "pattern": "\\[(待补充|待填|请填写|TODO|TBD|XXX)\\]|【(待补充|待填|请填写)】",
+   "maxBytes": 262144
+  },
+  "action": "steer",
+  "severity": "B",
+  "message": "这份要交出去的文件里还留着 [待补充] 这类占位符——别人拿到的是一份没写完的东西",
+  "fix": "把占位符换成实际内容；确实还没定的，写明「此处待定：缺什么、等谁给」，再交",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：present 一份正文里带「[待补充]」的文档——拦下",
+   "反例：写明「此处待定：缺验收日期，等甲方给」——放过"
+  ],
+  "limits": "只读交付文件的前 256KB；读不到、超大、不是文本都放行（宁可少拦，不误拦）",
+  "testsExempt": "这条要读交付文件的真实内容，用例写不进 tests/<包>.json 的纯 args 里；覆盖在 tools/rules-upgrade-test.cjs 的 ⑤ 组（临时目录造带占位符 / 写成「此处待定」/ 文件不存在 三种）",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-TIMEOUT-RANGE-01",
+  "root": "C1",
+  "title": "超时给的数不合理：太小来不及启动，太大等于没设",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "pwsh"
+  },
+  "condition": {
+   "type": "numericRange",
+   "key": "timeoutMs",
+   "min": 1000,
+   "max": 1800000
+  },
+  "action": "steer",
+  "severity": "C",
+  "message": "timeoutMs 落在可用区间外：小于 1 秒连进程都启动不完，超过 30 分钟执行器到点照样收走，等待是白等",
+  "fix": "按实测耗时给 1.5 倍余量，常用 60000~600000；确实要跑几十分钟以上，改成 run_in_background 走后台任务，别靠加大超时硬等",
+  "reversible": false,
+  "scope": "contract",
+  "examples": [
+   "例题：timeoutMs 写 7200000（两小时）跑批——提醒改后台任务；写 500 毫秒——提醒给够启动时间"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-ARG-ENUM-SET-01",
+  "root": "C1",
+  "title": "枚举参数给了契约里没有的词（不是大小写问题，是另一个词）",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "automation_create",
+    "automation_update"
+   ]
+  },
+  "condition": {
+   "any": [
+    {
+     "type": "inSet",
+     "key": "kind",
+     "fromContract": true
+    },
+    {
+     "type": "inSet",
+     "key": "permission",
+     "fromContract": true
+    },
+    {
+     "type": "inSet",
+     "key": "session_mode",
+     "fromContract": true
+    },
+    {
+     "type": "inSet",
+     "key": "status",
+     "fromContract": true
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "C",
+  "message": "这个参数只认固定的几个词（kind / permission / session_mode / status），你给的值不在里面，提交会静默落成默认值或直接被拒",
+  "fix": "照契约原样取词：kind 用 daily/weekly/monthly/custom 这类、permission 用 read-only/workspace-write/danger-full-access、session_mode 用 fresh/reuse、status 用 active/paused；不确定就先不传，走默认",
+  "reversible": false,
+  "scope": "contract",
+  "limits": "只覆盖 automation_create / automation_update 这两个封闭枚举的工具；契约表查不到的键一律不判，宁可漏也不误报",
+  "examples": [
+   "例题：kind 写 everyday（真值 daily）、status 写 stop（真值 paused）——提醒照契约取词"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "CORE-IEX-01",
+  "root": "C3",
+  "title": "把危险命令拼成字符串再执行",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "pwsh"
+   ]
+  },
+  "condition": {
+   "type": "iexDanger",
+   "in": "args.command"
+  },
+  "action": "block",
+  "severity": "B",
+  "message": "命令里同时出现 iex/Invoke-Expression 与删除、格式化这类动词：字符串拼出来的东西闸看不清、你也看不清，等于绕过去执行",
+  "fix": "别把危险动词藏进字符串再执行——直接写命令（闸能看清、你也能看清），或先把拼出来的内容打印出来看一眼再跑",
+  "reversible": true,
+  "scope": "call",
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "EDIT-ANCHOR-NONUNIQUE-01",
+  "title": "替换串在文件里不唯一，引擎按顺序挑了一个",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "edit"
+  },
+  "condition": {
+   "type": "fileAnchorMultiple",
+   "key": "file_path",
+   "needle": "old_string"
+  },
+  "action": "steer",
+  "severity": "B",
+  "scope": "behavior",
+  "message": "替换串在这个文件里出现不止一处，replace_all 没开：改中哪一处由文件顺序决定，不是你要改的那处",
+  "fix": "把 old_string 扩到唯一（带上前后各一行上下文）；确实要全改再显式给 replace_all=true；拿不准先 read 那一段看清有几处",
+  "root": "C2"
+ },
+ {
+  "id": "CORE-WRITE-OUTSIDE-ROOT-01",
+  "title": "写盘路径落到了项目树之外",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "type": "pathOutside",
+   "key": "file_path",
+   "roots": [
+    "{DSH_HOME}\\..\\..",
+    "{TEMP}"
+   ]
+  },
+  "action": "steer",
+  "severity": "B",
+  "scope": "environment",
+  "message": "这个写入路径不在项目树内：写到桌面/用户目录/系统盘会绕过项目的备份、清理与版本范围，出事时找不回来",
+  "fix": "产物落进工作区里对应目录；确实要写到外面（比如交付到桌面）就先说清落点、让人点头，别静默落盘",
+  "root": "C3"
+ },
+ {
+  "id": "VALUE-MATH-MISMATCH-01",
+  "root": "E2",
+  "needs": [],
+  "title": "同一行里数量×单价与写的金额对不上",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "mathMismatch",
+     "key": "content"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "这一行数量乘单价跟金额差得超出了 1%（不算外部真值，参数之间自己就对不上）",
+  "fix": "重算乘积再写；或者把数量/单价/金额拆开，让每一格只有一处来源",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：数量 20 单价 15 金额 400——乘积 300，拦下",
+   "反例：数量 20 单价 15 金额 300——自洽，放过",
+   "反例：只写了数量，没有单价金额——不判"
+  ],
+  "version": 1,
+  "since": "2026-12-03"
+ },
+ {
+  "id": "VALUE-DATE-ORDER-01",
+  "root": "E2",
+  "needs": [],
+  "title": "同一行里开始日期晚于结束日期",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "write",
+    "edit"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "dateOrder"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "这一行写的开始日期比结束日期还晚（日期倒挂），发出去的表格会自相矛盾",
+  "fix": "先核对两个日期再写；拿不准就把原文抄进备注，别自己换算",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：开始 2026-12-10，结束 2026-12-05——倒挂，拦下",
+   "反例：开始 2026-12-01，结束 2026-12-10——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-04"
+ },
+ {
+  "id": "VALUE-PART-SUM-01",
+  "root": "E2",
+  "needs": [],
+  "title": "分项加不出总数（共 N，已 M，剩 K 而 M+K≠N）",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "write",
+    "edit"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "partSum"
+    }
+   ]
+  },
+  "action": "block",
+  "severity": "A",
+  "message": "这一行三个数自己对不上：已完成 + 未完成 ≠ 总数",
+  "fix": "重算再写；或者只写其中两个数，别把三个都写上",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：共 1200 件，已发 800 件，剩 500 件——800+500≠1200，拦下",
+   "反例：共 1200 件，已发 800 件，剩 400 件——放过"
+  ],
+  "version": 1,
+  "since": "2026-12-04"
+ },
+ {
+  "id": "VALUE-TABLE-TOTAL-01",
+  "root": "E2",
+  "needs": [],
+  "title": "表格明细之和不等于合计行",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "write",
+    "edit"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "totalMismatch"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "A",
+  "message": "这张表的明细列加起来跟合计行差出了 1%（表头有金额/数量列时才判）",
+  "fix": "用脚本把明细列求和再写合计行，别手算",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：| 项目 | 金额 | 三行 100/200/300，合计行写 700——拦下",
+   "反例：合计行 600——放过",
+   "反例：表头没有金额/数量列——不判"
+  ],
+  "version": 1,
+  "since": "2026-12-04"
+ },
+ {
+  "id": "FILE-NEW-NO-LOOKUP-01",
+  "root": "E3",
+  "title": "准备新建文件，但最近没查过同主题文件是否已经存在",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tool": "write"
+  },
+  "condition": {
+   "all": [
+    {
+     "not": {
+      "type": "fileExistsBefore",
+      "key": "file_path"
+     }
+    },
+    {
+     "type": "toolNameIn",
+     "names": [
+      "write"
+     ],
+     "within": 20,
+     "unlessPattern": "(Get-ChildItem|\\bgci\\b|Test-Path|Resolve-Path|Select-String|findstr|\\bglob\\b|\\bgrep\\b|\\bls\\b)"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "B",
+  "message": "在新建一个文件，但最近 20 步里没有一次按主题词查过已有文件——同一件事很容易因此散成两份，后写的那份把前一份盖成死文件",
+  "fix": "先 glob / grep（或 pwsh Get-ChildItem）按主题词列一遍目录；确认没有同名同主题的再新建，已有就在原文件上增减",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：write 一个不存在的路径，历史里只有 Get-Date：提示",
+   "反例：write 一个不存在的路径，但前面刚 glob 过同主题：放过",
+   "反例：write 的是一个早就存在的文件（mtime 早于宿主启动）：放过——那是改旧文件，不是新建"
+  ],
+  "version": 1,
+  "since": "2026-12-05"
+ },
+ {
+  "id": "RULE-CHANGE-NO-VERIFY-01",
+  "root": "E1",
+  "title": "改了判据或引擎，本轮没跑过自测就接着干",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "write",
+    "edit"
+   ]
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "any",
+     "any": [
+      {
+       "type": "regexHit",
+       "in": "args.file_path",
+       "pattern": "rules[\\\\/][^\\\\/]+[\\\\/]rules\\.json$|engine[\\\\/](cond[\\\\/])?[^\\\\/]+\\.js$",
+       "flags": "i"
+      },
+      {
+       "type": "regexHit",
+       "in": "args.file_path",
+       "pattern": "dsh-judge-gate[\\\\/](index\\.js|tests[\\\\/][^\\\\/]+\\.json|tools[\\\\/][^\\\\/]+\\.(cjs|mjs|js))$",
+       "flags": "i"
+      }
+     ]
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "C",
+  "message": "正要改判据或引擎：改完立刻跑一次自测/回放，把通过与失败数贴出来；本轮确实不验就明说「只改了，没验」",
+  "fix": "改完跑 node _selftest-all.cjs（或 node tools\\replay-dual-gate.cjs），贴出「用例 N｜通过 N｜失败 0」这一行；改判据顺带跑同包单条：node _selftest-all.cjs <判据ID>",
+  "reversible": true,
+  "scope": "behavior",
+  "limits": "只看本次调用要写的路径：判据包 rules/<包>/rules.json、engine/**/*.js、dsh-judge-gate 下的 index.js / tests/*.json / tools/*；写文档与其它项目文件不判",
+  "examples": {
+   "hit": [
+    "write rules/core/rules.json",
+    "edit engine/cond/res.js",
+    "write dsh-judge-gate/index.js"
+   ],
+   "pass": [
+    "write docs/note.md",
+    "write tests/readme.txt（非用例 json）",
+    "read 任意文件"
+   ]
+  },
+  "version": 2,
+  "since": "2026-12-05"
+ }
 ]

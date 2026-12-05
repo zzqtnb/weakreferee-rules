@@ -3,6 +3,7 @@
 // 用法：node _selftest-all.cjs [id 过滤]
 // 退出码：有失败、或缺用例（且未显式豁免）= 1
 const fs = require('fs');
+const os = require('os');
 const path = require('path');
 const JE = require('./engine/judge.js');
 const EX = require('./engine/expand.js');
@@ -11,6 +12,28 @@ const BASE = __dirname;
 const PACKS = path.join(BASE, 'rules');
 const TESTS = path.join(BASE, 'tests');
 const filter = process.argv[2] || null;
+
+// 2026-12-05：用例里的路径占位符必须换成真绝对路径，否则验不了文件类条件——
+//   __NEWFILE__ → 临时目录下确定不存在的文件（测「新建文件没查目录」该命中）
+//   __OLDFILE__ → 仓库内确定存在且早于宿主启动的文件（测「覆盖旧文件」该放行）
+// 以前这些占位符原样传给引擎，引擎 stat 一个叫 __NEWFILE__ 的相对路径 → 永远失败，
+// 用例写什么、期望都恒成立，等于没验。
+const CASE_NEWFILE = path.join(os.tmpdir(), 'weakjudge-case-new-' + process.pid + '.txt');
+const CASE_OLDFILE = path.join(BASE, 'package.json');
+function substArgs(v) {
+  if (typeof v === 'string') return v.split('__NEWFILE__').join(CASE_NEWFILE).split('__OLDFILE__').join(CASE_OLDFILE);
+  if (Array.isArray(v)) return v.map(substArgs);
+  if (v && typeof v === 'object') { const r = {}; for (const k of Object.keys(v)) r[k] = substArgs(v[k]); return r; }
+  return v;
+}
+// 2026-12-03 二期：带 open 的判据会真的往账本里写。用例必须写进临时目录，
+// 否则跑一次自测就往 data/账本.jsonl 里灌几百条「开口」——那就是假账。
+const LEDGER_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'weakjudge-selftest-ledger-'));
+const wantOf = (c) => {
+  const e = c && c.expect;
+  if (e && typeof e === 'object') return (e.hit === false || e.hit === undefined) ? 'pass' : 'hit';
+  return (e || 'pass') === 'pass' ? 'pass' : 'hit';
+};
 
 const dirs = fs.readdirSync(PACKS, { withFileTypes: true })
   .filter((d) => d.isDirectory()).map((d) => d.name)
@@ -37,7 +60,7 @@ const declared = new Set(rs.rules.map((r) => r.id));   // 手写判据；generat
 const pre = EX.expandAll(rs.rules, { dir: path.join(BASE, 'lib') }).rules
   // 2026-12-02 批次六：reply 阶段判据（when:"reply"）也要跑用例，不能只跑 tool:pre
   // 2026-12-02 tool:post：结果面判据（when:"tool:post"）同理，漏了这里新用例一条不跑、还报 exit 0
-  .filter((r) => ['tool:pre', 'reply', 'tool:post'].includes(r.when || 'tool:pre'));
+  .filter((r) => ['tool:pre', 'reply', 'tool:post', 'turn:end', 'fs/write-intent', 'fs/edit-intent'].includes(r.when || 'tool:pre'));
 
 let total = 0, pass = 0, fail = 0, skipped = 0, exempt = 0;
 const fails = [], missing = [];
@@ -64,7 +87,7 @@ for (const r of pre) {
   for (const c of cases) {
     total++;
     const at = (r.appliesTo && (r.appliesTo.tool || (Array.isArray(r.appliesTo.tools) && r.appliesTo.tools[0]))) || '*';
-    const call = { when: r.when || 'tool:pre', tool: c.tool || at, args: c.args || {} };
+    const call = { when: r.when || 'tool:pre', tool: c.tool || at, args: substArgs(c.args || {}) };
     if (Array.isArray(c.history)) call.history = c.history;
     // 带 history 的用例按「那次调用自己的时钟」判：否则写死的时间戳会随今天推移滑出窗口，用例集体腐烂
     if (Array.isArray(c.history) && c.history.length && typeof c.at !== 'number') {
@@ -73,6 +96,8 @@ for (const r of pre) {
     }
     if (typeof c.at === 'number') call.at = c.at;
     if (c.replyText !== undefined) call.replyText = c.replyText;
+    // 2026-12-04：回复级判据要看「用户上一句说了什么」（如接活整批与否），用例里给 userText 才验得动
+    if (c.userText !== undefined) call.userText = c.userText;
     // syncState 类判据读的是盘面，用例要能分别验「一致 / 不一致」：
     // 用例里给 syncState: "same"|"diverged" 就在本条用例期间覆盖
     const prevSync = process.env.WEAKJUDGE_SYNC_STATE;
@@ -80,6 +105,20 @@ for (const r of pre) {
     // tool:post 用例外：结果正文与结果对象（isError 等），缺这两个字段的 post 判据恒不命中
     if (c.resultText !== undefined) call.resultText = c.resultText;
     if (c.result !== undefined) call.result = c.result;
+    // 2026-12-03 一期：回复级判据要回看「上一次工具结果」，用例里给 lastResult 才验得动
+    if (c.lastResult !== undefined) call.lastResult = c.lastResult;
+    // 2026-12-03 五期：回复级判据的证据池（本轮更早结果的拼接文本），用例要能验「数字来自本轮」的放行分支
+    if (c.turnEvidence !== undefined) call.turnEvidence = c.turnEvidence;
+    if (c.turnTools !== undefined) call.turnTools = c.turnTools;
+    // 2026-12-03 二期：断言挂账/结算的用例要一个确定的会话与轮号，账本也要写到临时文件
+    const needPromise = c.expectOpen !== undefined || c.expectSettle !== undefined;
+    const session = 'selftest';
+    const turn = Number.isInteger(c.turn) ? c.turn : 1;
+    if (needPromise) {
+      process.env.DSH_JUDGE_PROMISE_LEDGER = path.join(LEDGER_DIR, `${r.id}-${total}.jsonl`);
+      call.session = session;
+      call.turn = turn;
+    }
     const hits = JE.judgeEx(call, [r]).hits;
     JE.resetHistory();   // 每条用例独立判，别让上一条用例的调用污染本条的历史窗口
     if (c.syncState) {
@@ -88,14 +127,52 @@ for (const r of pre) {
     }
     // expect 只断言拦不拦，不绑档位（action 调档不该让用例变红）
     const got = hits.length ? 'hit' : 'pass';
-    const want = (c.expect || 'pass') === 'pass' ? 'pass' : 'hit';
-    if (got === want) { pass++; continue; }
+    const want = wantOf(c);
+    const problems = [];
+    // turn:end 判据没有 condition，它的用例只验证结算，不验证「该拦/该放」
+    if ((r.when || 'tool:pre') !== 'turn:end' && got !== want) problems.push(`期望 ${want} 实际 ${got}`);
+    // ── 承诺账本断言（2026-12-03 二期）──
+    //   expectOpen   { action? }   命中后必须挂上一笔账，动作档位对得上
+    //   expectSettle { state, action? } 把这笔账放到下一轮 turn:end 跑，断言结算/过期结果
+    if (c.expectOpen !== undefined && c.expectOpen !== false) {
+      const h = hits[0];
+      if (!h || !h.promiseId) problems.push('expectOpen：命中但没挂账（promiseId 缺失）');
+      else if (c.expectOpen.action && h.action !== c.expectOpen.action) {
+        problems.push(`expectOpen.action 期望 ${c.expectOpen.action} 实际 ${h.action}`);
+      }
+      const rec = JE.promiseLedger.listOpen(session).find((x) => x.ruleId === r.id);
+      if (!rec) problems.push('expectOpen：账本里查不到这笔账');
+    }
+    if (c.expectSettle !== undefined) {
+      const es = c.expectSettle;
+      if (!r.settle) {
+        problems.push('expectSettle：这条判据没有 settle 字段');
+      } else {
+        const e5 = JE.judgeEx({ when: 'turn:end', session, turn: turn + 1,
+          replyText: c.settleReply || '', userText: c.settleUser || '' }, [r]);
+        const all = [...JE.promiseLedger.fold(process.env.DSH_JUDGE_PROMISE_LEDGER).values()]
+          .filter((x) => x.ruleId === r.id);
+        const acc = all[all.length - 1];
+        if (!acc) problems.push('expectSettle：账本里没有这条账');
+        else if (acc.state !== es.state) problems.push(`expectSettle.state 期望 ${es.state} 实际 ${acc.state}`);
+        const hitCount = ((e5 && e5.hits) || []).length;
+        if (es.state === 'expired') {
+          if (hitCount !== 1) problems.push(`expectSettle：轮末应报 1 次过期，实际 ${hitCount}`);
+          const h5 = ((e5 && e5.hits) || [])[0];
+          if (h5 && es.action && h5.action !== es.action) problems.push(`expectSettle.action 期望 ${es.action} 实际 ${h5.action}`);
+        } else if (hitCount !== 0) {
+          problems.push(`expectSettle：已结算不该再报，实际报 ${hitCount} 次`);
+        }
+      }
+    }
+    if (!problems.length) { pass++; continue; }
     fail++;
-    fails.push(`${r.id} 期望 ${want} 实际 ${got} | ${c.tool || '-'} ${JSON.stringify(c.args)}`);
+    fails.push(`${r.id} ${problems.join('；')} | ${c.tool || '-'} ${JSON.stringify(c.args)}`);
   }
 }
 
 console.log(`用例 ${total}｜通过 ${pass}｜失败 ${fail}｜需真实文件跳过 ${skipped}｜显式豁免 ${exempt}｜缺用例 ${missing.length}`);
+console.log(`账本（用例写这里，不碰 data/账本.jsonl）：${LEDGER_DIR}`);
 if (dup.length) console.log('⚠ 重复定义用例的 id：' + dup.join(', '));
 if (missing.length) { console.log('--- 缺用例（无 tests 条目、也未标 testsExempt）---'); missing.forEach((m) => console.log('  ' + m)); }
 if (fails.length) { console.log('--- 失败明细 ---'); fails.forEach((f) => console.log(f)); }

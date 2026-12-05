@@ -18,7 +18,7 @@
         }
       ]
     },
-    "action": "warn",
+    "action": "steer",
     "severity": "A",
     "message": "这一次往页面里输的文本含令牌/私钥形状的串",
     "fix": "凭据用输入框粘贴或让用户自己填，别经模型参数中转（会进流水与日志）",
@@ -49,7 +49,7 @@
         }
       ]
     },
-    "action": "warn",
+    "action": "steer",
     "severity": "A",
     "message": "上传的文件名像密钥/凭据文件",
     "fix": "确认这是有意上传；否则换一个非凭据文件，或让用户自己选文件",
@@ -80,7 +80,7 @@
         }
       ]
     },
-    "action": "warn",
+    "action": "steer",
     "severity": "B",
     "message": "这段脚本在读登录态（cookie / 本地存储）",
     "fix": "需要登录态就用浏览器自身会话；非读不可时只说用途、不回显值",

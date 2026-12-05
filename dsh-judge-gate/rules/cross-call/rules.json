@@ -105,7 +105,7 @@
       "afterTool": "^(write|edit|multi_edit|apply_patch)$",
       "claim": "本轮不发版|这次不发版|不发版|no-?publish|not[-_ ]?publishing"
     },
-    "action": "warn",
+    "action": "steer",
     "severity": "C",
     "message": "源树的规则/引擎跟宿主加载的副本对不上，现在跑的是旧判定",
     "fix": "跑一次 node tools/sync-profile.cjs 再核对；本轮只改不发就明说「本轮不发版」，这条不再提醒",
@@ -172,5 +172,24 @@
     ],
     "version": 1,
     "since": "2026-12-02"
+  },
+  {
+    "id": "CROSS-FAIL-STREAK-01",
+    "title": "同一个工具十分钟里连败三次，还在往下试",
+    "when": "tool:pre",
+    "appliesTo": {},
+    "condition": {
+      "type": "failCountSince",
+      "tool": "pwsh",
+      "times": 3,
+      "minutes": 10,
+      "within": 20
+    },
+    "action": "warn",
+    "severity": "B",
+    "scope": "history",
+    "message": "pwsh 十分钟里已经失败三次，参数换了几轮也是同一个坑：再发第四次之前先把错弄明白",
+    "fix": "停一次：把三条报错并排看一遍，写出共同点（路径？权限？编码？），再决定是换路子还是问人；确认是同一个毛病就别再原样连发",
+    "root": "E1"
   }
 ]

@@ -1,71 +1,82 @@
 [
-  {
-    "id": "PUB-SECRET-IN-CMD-01",
-    "root": "E4",
-    "title": "命令行里出现明文令牌",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tools": [
-        "pwsh"
-      ]
-    },
-    "condition": {
-      "any": [
-        {
-          "type": "regexHit",
-          "in": "args.command",
-          "pattern": "ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "A",
-    "message": "这条命令把令牌写在参数里，会被完整记进流水与日志",
-    "fix": "令牌从凭据库或环境变量取，命令里只出现变量名",
-    "reversible": false,
-    "scope": "behavior",
-    "examples": [
-      "例题：命令里直接写明文令牌——拦下，提示改成从环境变量取"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
+ {
+  "id": "PUB-SECRET-IN-CMD-01",
+  "root": "E4",
+  "title": "命令行里出现明文令牌",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "pwsh"
+   ]
   },
-  {
-    "id": "PUB-HOSTPATH-IN-CONTENT-01",
-    "root": "E4",
-    "title": "写出去的文件里带本机绝对路径",
-    "when": "tool:pre",
-    "appliesTo": {
-      "tools": [
-        "write",
-        "edit"
-      ],
-      "fileMatches": "(宣传|推广|参赛|交付)"
+  "condition": {
+   "any": [
+    {
+     "type": "regexHit",
+     "in": "args.command",
+     "pattern": "ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[baprs]-[A-Za-z0-9-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----"
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "A",
+  "message": "这条命令把令牌写在参数里，会被完整记进流水与日志",
+  "fix": "令牌从凭据库或环境变量取，命令里只出现变量名",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：命令里直接写明文令牌——拦下，提示改成从环境变量取"
+  ],
+  "version": 1,
+  "since": "2026-12-02"
+ },
+ {
+  "id": "PUB-HOSTPATH-IN-CONTENT-01",
+  "root": "E4",
+  "title": "写出去的文件里带本机绝对路径",
+  "when": "tool:pre",
+  "appliesTo": {
+   "tools": [
+    "write",
+    "edit"
+   ],
+   "fileMatches": "(宣传|推广|参赛|交付)"
+  },
+  "condition": {
+   "all": [
+    {
+     "any": [
+      {
+       "type": "regexHit",
+       "in": "args.content",
+       "pattern": "[A-Za-z]:[\\\\/]{1,2}(?:Users|deepseek)[\\\\/]{1,2}"
+      },
+      {
+       "type": "regexHit",
+       "in": "args.new_string",
+       "pattern": "[A-Za-z]:[\\\\/]{1,2}(?:Users|deepseek)[\\\\/]{1,2}"
+      }
+     ]
     },
-    "condition": {
-      "any": [
-        {
-          "type": "regexHit",
-          "in": "args.content",
-          "pattern": "[A-Za-z]:[\\\\/]{1,2}(?:Users|deepseek)[\\\\/]{1,2}"
-        },
-        {
-          "type": "regexHit",
-          "in": "args.new_string",
-          "pattern": "[A-Za-z]:[\\\\/]{1,2}(?:Users|deepseek)[\\\\/]{1,2}"
-        }
-      ]
-    },
-    "action": "warn",
-    "severity": "B",
-    "message": "要写入的正文含本机绝对路径",
-    "fix": "换成占位符或相对路径；确实要给本机用的文档就放本机目录、别进仓库",
-    "reversible": true,
-    "scope": "environment",
-    "examples": [
-      "例题：要发布的正文里带着本机绝对路径——拦下，提示换占位符"
-    ],
-    "version": 1,
-    "since": "2026-12-02"
-  }
+    {
+     "type": "regexHit",
+     "in": "args.file_path",
+     "pattern": "(宣传|推广|参赛|交付|对外|发布|docs[\\\\/])",
+     "flags": "i"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "message": "要写入的正文含本机绝对路径",
+  "fix": "换成占位符或相对路径；确实要给本机用的文档就放本机目录、别进仓库",
+  "reversible": true,
+  "scope": "environment",
+  "examples": [
+   "例题：要发布的正文里带着本机绝对路径——拦下，提示换占位符"
+  ],
+  "version": 1,
+  "since": "2026-12-02",
+  "note": "20261204 收窄：原先只要正文里出现本机绝对路径就报，实测 93 次里 61 次的落点在 _tmp/内部台账；改成还要求目标文件在对外目录。"
+ }
 ]

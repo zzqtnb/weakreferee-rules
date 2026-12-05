@@ -14,6 +14,8 @@ const fs = require('fs');
 const path = require('path');
 // 命令结构解析（O6，2026-12-02）：给「写法变体」类判据用，不替代字面正则
 const shape = require('./cmd-shape.js');
+// 承诺账本（2026-12-03 二期）：带 open 的判据命中时在这里挂账，turn:end 时结算/过期
+const promiseLedger = require('./promise-ledger.js');
 
 /* ─────────────────────────────────────────────
  * 一、命令预处理
@@ -509,10 +511,132 @@ function hintOf(r, ctx) {
   }
   return hint;
 }
+/* ─────────────────────────────────────────────
+ * 承诺账本（2026-12-03 二期）：判据的 open / settle 两字段
+ * 设计底本：弱裁判/设计/双闸与账本设计-20261203.md 第二、三、五节
+ *   不带 open 的判据走老路，一行行为都不变（353 条用例就是这条的护栏）
+ *   带 open       命中后挂账，动作与文案由 open 覆盖，然后照常进 hits
+ *   带 settle     只在 when:"turn:end" 分支里用：结算 / 过期各报一次
+ * ───────────────────────────────────────────── */
+const OPEN_ACTIONS = ['block', 'warn', 'steer'];
+const SETTLE_DEFAULT_ACTION = 'warn';
+
+function normOpen(o) {
+  const s = o && typeof o === 'object' ? o : {};
+  return {
+    action: OPEN_ACTIONS.includes(s.action) ? s.action : 'warn',
+    message: typeof s.message === 'string' && s.message ? s.message : '',
+    fix: typeof s.fix === 'string' && s.fix ? s.fix : '',
+  };
+}
+
+function normSettle(s) {
+  const o = s && typeof s === 'object' ? s : {};
+  return {
+    action: OPEN_ACTIONS.includes(o.action) ? o.action : SETTLE_DEFAULT_ACTION,
+    message: typeof o.message === 'string' && o.message ? o.message : '',
+    fix: typeof o.fix === 'string' && o.fix ? o.fix : '',
+    // within=允许补上的轮数，缺省 1；validate 已保证是正整数，这里再兜一次
+    within: Number.isInteger(o.within) && o.within > 0 ? o.within : 1,
+    evidence: typeof o.evidence === 'string' ? o.evidence : '',
+    settleAfter: o.settleAfter && typeof o.settleAfter === 'object' ? o.settleAfter : null,
+  };
+}
+
+/* 用户一句「不用做了」= 销账（设计底本第三节「销账四条路」之三）。
+ * 只看用户这一侧的话，不看模型回复——模型自己说「不用做了」不算数，否则它一句话就能把账赖掉。 */
+const PROMISE_CANCEL_RE = /(不用做了|不用做|不用管了|不用管|不用补了|不用补|别管了|不用了|取消这?条|这个算了|算了吧|免了)/;
+
+function promiseTextOf(ctx) {
+  const bits = [];
+  if (typeof ctx.replyText === 'string' && ctx.replyText) bits.push(ctx.replyText);
+  if (typeof ctx.userText === 'string' && ctx.userText) bits.push(ctx.userText);
+  return bits.join('\n');
+}
+
+// 销账路之二：动作——判据声明「跑了这个工具就算做到」。
+function matchSettleAfter(spec, ctx) {
+  if (!spec) return false;
+  const tool = typeof spec.tool === 'string' ? spec.tool : '';
+  let re = null;
+  if (typeof spec.argMatch === 'string' && spec.argMatch) {
+    try { re = new RegExp(spec.argMatch, 'i'); } catch { re = null; }
+  }
+  if (!tool && !re) return false;
+  for (const h of recentHistory(20, histOf(ctx))) {
+    if (tool && String(h.tool || '') !== tool) continue;
+    if (!re) return true;
+    if (re.test(histText(h))) return true;
+  }
+  return false;
+}
+
+/* 轮末结算：扫本会话未结账，四条销账路依次过，过不掉且超期就标 expired 并报一次。
+ * 按 ruleId 查 settle 规格：挂账可能发生在 tool:pre / reply / tool:post 任一阶段，
+ * 所以名单不按 when 过滤（index.js 传进来的是「所有带 settle 的判据」）。 */
+function judgeTurnEnd(call, list) {
+  const hist = Array.isArray(call && call.history) ? call.history : HISTORY;
+  const ctx = { replyText: call && call.replyText, userText: call && call.userText,
+    history: hist, hasHistory: hist.length > 0,
+    now: typeof call.at === 'number' ? call.at : Date.now() };
+  const byRule = new Map();
+  for (const r of (Array.isArray(list) ? list : [])) {
+    if (r && r.id && r.settle) byRule.set(r.id, r);
+  }
+  const turn = Number.isInteger(call && call.turn) ? call.turn : 0;
+  const hits = [];
+  const settled = [];
+  const expired = [];
+  let accounts = [];
+  try { accounts = promiseLedger.listOpen(call && call.session); } catch { accounts = []; }
+  const cancel = typeof (call && call.userText) === 'string' && PROMISE_CANCEL_RE.test(call.userText);
+  for (const acc of accounts) {
+    const r = byRule.get(acc.ruleId);
+    // 判据已经从包装里拿掉了：账留在盘上不动，也不报（报出来的 fix 指向一条不存在的判据只会让人更糊涂）
+    if (!r) continue;
+    const st = normSettle(r.settle);
+    try {
+      if (cancel) {
+        if (promiseLedger.settle(acc.id, 'user', { turn })) settled.push(acc.id);
+        continue;
+      }
+      // 2026-12-04：开口当轮一律不结账。提醒是在「下一次调用」才注入的，开口这一轮的回复
+      // 模型根本没见过账，拿它自己的措辞去销账等于自销（回放里 30/55 就是这样结掉的）。
+      const age = turn - (Number.isInteger(acc.turn) ? acc.turn : 0);
+      if (age < 1) continue;
+      if (st.evidence) {
+        let re = null;
+        try { re = new RegExp(st.evidence, 'i'); } catch { re = null; }
+        if (re && re.test(promiseTextOf(ctx))) {
+          if (promiseLedger.settle(acc.id, 'evidence', { turn })) settled.push(acc.id);
+          continue;
+        }
+      }
+      if (st.settleAfter && matchSettleAfter(st.settleAfter, ctx)) {
+        if (promiseLedger.settle(acc.id, 'action', { turn })) settled.push(acc.id);
+        continue;
+      }
+      if (age < st.within) continue;      // 还在允许补的轮内：既不报也不结账
+      if (promiseLedger.expire(acc.id, { turn })) {
+        expired.push(acc.id);
+        hits.push({ ruleId: r.id, action: st.action, severity: r.severity || 'B',
+          message: st.message || r.message, fix: st.fix || r.fix,
+          settleId: acc.id, by: 'expired', openTurn: acc.turn, turn, when: 'turn:end' });
+      }
+    } catch { /* 单条账出错不牵连别的账：账本坏了不能把轮末结算整体废掉 */ }
+  }
+  return { hits, skipped: [], settled, expired };
+}
+
 function judgeEx(call, ruleSet) {
   const hist = Array.isArray(call && call.history) ? call.history : HISTORY;
   // resultText/result 只在 when:"tool:post" 时有值（工具结果已返回）；pre/reply 阶段是 undefined，条件里读它等于读空
-  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, resultText: call.resultText, result: call.result, call, history: hist, hasHistory: hist.length > 0,
+  // lastResult 是「上一次工具结果」的快照，reply 阶段由 index.js 注入，让回复级判据能对照工具结果
+  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, userText: call.userText, resultText: call.resultText, result: call.result, lastResult: call.lastResult, turnEvidence: call.turnEvidence, turnTools: call.turnTools,
+    // 2026-12-03 七期：会话级证据与会话工具集也要显式透传——ctx 是白名单拼出来的，
+    // 不在这里列一行，条件里 pick(ctx,'sessionEvidence') 永远读不到（和 turnEvidence 同一个坑）。
+    sessionEvidence: call.sessionEvidence, sessionTools: call.sessionTools, session: call.session,
+    call, history: hist, hasHistory: hist.length > 0,
     // 「几分钟内」按这次调用自己的时间算：回放历史日志时 Date.now() 是今天，会把所有旧调用都算成超窗
     now: typeof call.at === 'number' ? call.at : Date.now() };
   // 既能收 load() 的返回，也能收裸数组——两个都用过，混用会静默判成「零命中」。
@@ -529,6 +653,9 @@ function judgeEx(call, ruleSet) {
   } else {
     list = (ruleSet && ruleSet.rules) || [];
   }
+  // 轮末结算（2026-12-03 二期）：不跑条件，只扫账本。放在条件求值之前，
+  // 免得「结算」这种新时点被误当成工具调用写进 history（写进去会污染后续判据的「几分钟内」）。
+  if (when === 'turn:end') return judgeTurnEnd(call, list);
   const hits = [];
   const skipped = [];
   for (const r of list) {
@@ -553,7 +680,29 @@ function judgeEx(call, ruleSet) {
       }
       continue;
     }
-    if (hit) hits.push({ ruleId: r.id, action: r.action, severity: r.severity, message: r.message, fix: r.fix, hint: hintOf(r, ctx), reversible: r.reversible });
+    if (hit) {
+      const h = { ruleId: r.id, action: r.action, severity: r.severity, message: r.message,
+        fix: r.fix, hint: hintOf(r, ctx), reversible: r.reversible };
+      // 带 open 的判据：动作/文案由 open 覆盖（block 仍当场拦），然后落一笔待办。
+      // 账本写不进去只降级成「没有 promiseId」——记账坏了不许改判定结果。
+      if (r.open) {
+        const o = normOpen(r.open);
+        h.open = true;
+        h.action = o.action;
+        if (o.message) h.message = o.message;
+        if (o.fix) h.fix = o.fix;
+        try {
+          const seedText = (typeof ctx.replyText === 'string' && ctx.replyText)
+            || (ctx.args && (ctx.args.command || ctx.args.content || ctx.args.file_path || ctx.args.path))
+            || '';
+          const acc = promiseLedger.open(r.id, { session: call.session, turn: call.turn }, seedText,
+            { action: (normSettle(r.settle).action || 'warn') });
+          h.promiseId = acc.id;
+          h.promiseDup = !!acc.dup;
+        } catch { /* 挂账失败：判定照旧放行，只是这笔待办丢了 */ }
+      }
+      hits.push(h);
+    }
   }
   pushHistory(call);   // 判完再记：跨调用条件看不到本次
   return { hits, skipped };
@@ -775,7 +924,7 @@ function appliesScope(a, ctx) {
 function judgeRaw(call, rules) {
   // 自测走这条路：用例可以把「前几次调用」递进来，跨调用条件才判得动
   const rhist = Array.isArray(call && call.history) ? call.history : HISTORY;
-  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, resultText: call.resultText, result: call.result, call,
+  const ctx = { tool: call.tool, args: call.args || {}, replyText: call.replyText, resultText: call.resultText, result: call.result, lastResult: call.lastResult, call,
     history: rhist, hasHistory: rhist.length > 0,
     now: typeof call.at === 'number' ? call.at : Date.now() };
   const hits = [];
@@ -791,4 +940,6 @@ function judgeRaw(call, rules) {
   return hits;
 }
 
-module.exports = { judge, judgeEx, judgeRaw, adjudicate, load, parseIdList, maskQuoted, evalCond, CONDITION, ENV, processStartMs, HISTORY, resetHistory: () => { HISTORY.length = 0; } };
+module.exports = { judge, judgeEx, judgeRaw, adjudicate, load, parseIdList, maskQuoted, evalCond, CONDITION, ENV, processStartMs, HISTORY, resetHistory: () => { HISTORY.length = 0; },
+  // 2026-12-03 二期：承诺账本的两侧（挂账在 judgeEx 里，结算在 judgeTurnEnd 里）
+  judgeTurnEnd, normOpen, normSettle, promiseLedger, PROMISE_CANCEL_RE };

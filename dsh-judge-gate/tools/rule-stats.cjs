@@ -126,7 +126,16 @@ const handWritten = [...known];
 const generated = [...gen];
 // 装载口径：装载后的 id 集合为准，手写里没进装载的单独数（现在只有未装载的 preference 3 条）
 const handInLoad = handWritten.filter((id) => loadedIds.has(id));
-const handNotLoaded = handWritten.filter((id) => !loadedIds.has(id));
+// 2026-12-04：mine 包是运行时单独装载的（不进 pack 展开），不该混进「未进装载」里吓人
+const mineIds = new Set();
+try {
+  for (const f of MINE_FILES) {
+    if (!fs.existsSync(f)) continue;
+    const jj = JSON.parse(fs.readFileSync(f, 'utf8'));
+    for (const r of (jj.rules || jj)) if (r && r.id) mineIds.add(String(r.id));
+  }
+} catch { /* 读不到就当没有 */ }
+const handNotLoaded = handWritten.filter((id) => !loadedIds.has(id) && !mineIds.has(id));
 
 const rows = [...stats.entries()].map(([id, s]) => ({
   id, hit: s.hit, ...s.byAction, known: known.has(id) || gen.has(id), generated: gen.has(id), first: s.first, last: s.last,
@@ -136,6 +145,9 @@ const rows = [...stats.entries()].map(([id, s]) => ({
 const groupCodes = rows.filter(r => /^J\d+$/.test(r.id));
 const ruleRows = rows.filter(r => !/^J\d+$/.test(r.id));
 const unknownInLedger = ruleRows.filter(r => !r.known);
+// 2026-12-04：已下线判据（库里已无此 id）的旧账单独统计，不进命中榜与误报评估。
+// 账本只追加不删，旧账永远在盘上；统计口径必须跟「当前装载」对齐，否则报出的命中量含水。
+const retiredRows = ruleRows.filter(r => !r.known);
 const inLedger = new Set(ruleRows.map(r => r.id));
 // 零命中以「装载集」为底（以前用文件集，生成器那 450 条永远进不了零命中清单，等于看不见）
 const neverFired = [...loadedIds].filter((id) => !inLedger.has(id)).sort();
@@ -166,7 +178,8 @@ if (process.argv.includes('--json')) {
   console.log(`判据规模：装载 ${loadedIds.size} 条 ＝ 手写 ${handInLoad.length} 条 ＋ 生成器展开 ${generated.length} 条（${genInfo.generators} 个生成器，装载 ${genInfo.installedPacks} 个包，已退役 ${genInfo.disabled} 条）`);
   if (handNotLoaded.length) console.log(`  未进装载的手写：${handNotLoaded.length} 条（${handNotLoaded.join(' ')}）`);
   console.log(`按包（目录为准，id 前缀只是标签）：${Object.entries(ruleDetail).map(([k, v]) => `${k} ${v}`).join('｜')}`);
-  console.log(`账本里出现过 ${ruleRows.length} 条 / 从未出现 ${neverFired.length} 条（手写 ${neverHand.length}｜生成 ${neverGen.length}）`);
+  if (retiredRows.length) console.log(`已下线判据的旧账 ${retiredRows.length} 条、共 ${retiredRows.reduce((a, b) => a + b.hit, 0)} 次（不进命中榜，仅备查：${retiredRows.slice(0, 6).map(r => r.id).join(' ')}${retiredRows.length > 6 ? ' …' : ''}）`);
+console.log(`账本里出现过 ${ruleRows.length} 条 / 从未出现 ${neverFired.length} 条（手写 ${neverHand.length}｜生成 ${neverGen.length}）`);
   console.log('');
   console.log('命中前 25（不含组码）：');
   for (const r of ruleRows.slice(0, 25)) {

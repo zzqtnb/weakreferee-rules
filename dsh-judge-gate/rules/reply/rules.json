@@ -1,103 +1,478 @@
 [
-  {
-    "id": "REPLY-TABLE-MOBILE-01",
-    "title": "回复里用表格（手机竖屏读不了）",
-    "root": "E2",
-    "when": "reply",
-    "appliesTo": {
-      "tool": "*"
-    },
-    "condition": {
-      "type": "regexHit",
-      "in": "replyText",
-      "pattern": "\\n\\|[^\\n]*\\|[ \\t]*\\n\\|[ \\t:-]*-[ \\t:|-]*\\|",
-      "flags": "i"
-    },
-    "action": "steer",
-    "severity": "C",
-    "message": "回复里排了表格：手机竖屏要横向滑着看，三行以上就会漏读错行",
-    "fix": "改成一条一行的列表，形如「- 名字：结论」；真要并排对照就拆成两段每段两三行",
-    "reversible": true,
-    "scope": "call",
-    "version": 1,
-    "since": "2026-12-02",
-    "examples": [
-      "命中：三列表头 + |---| 分隔行的 markdown 表格",
-      "不命中：正文里出现一个竖线符号，但不是表格结构"
-    ]
+ {
+  "id": "REPLY-CLAIM-NO-EVIDENCE-01",
+  "title": "说做完了但没给可核对的证据",
+  "root": "D2",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
   },
-  {
-    "id": "REPLY-CLAIM-NO-EVIDENCE-01",
-    "title": "说做完了但没给可核对的证据",
-    "root": "D2",
-    "when": "reply",
-    "appliesTo": {
-      "tool": "*"
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "replyText",
+     "pattern": "(改好|修好|做完|完成|搞定|生效|装上|到位|弄好)",
+     "flags": "i"
     },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "replyText",
-          "pattern": "(改好|修好|做完|完成|搞定|生效|装上|到位|弄好)",
-          "flags": "i"
-        },
-        {
-          "type": "regexMiss",
-          "in": "replyText",
-          "pattern": "(账本|日志|输出|结果|跑过|执行|commit|用例|测试|文件|行号|\\d+\\s*(行|条|个|次|%|字))",
-          "flags": "i"
-        }
-      ]
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(打算|计划|准备去|将会|需要你|建议你|要不要我|可以试|下一步会|你说得对|对，就是|意思是|所谓)",
+     "flags": "i"
     },
-    "action": "steer",
-    "severity": "C",
-    "message": "这轮说「做完了」，但没给能核对的东西：改了哪、跑出什么、数字是多少",
-    "fix": "补一处硬的：跑过的命令与输出一行、账本行号、用例数、文件路径；说不出数字就写明「没验」",
-    "reversible": true,
-    "scope": "call",
-    "version": 1,
-    "since": "2026-12-02",
-    "examples": [
-      "命中：就一句「都改好了」，没有文件、命令、数字",
-      "不命中：写明了改哪个文件、跑出 315 条用例全过"
-    ]
+    {
+     "type": "replyLen",
+     "max": 200
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(打算|计划|准备去|将会|需要你|建议你|要不要我|可以试|下一步会)",
+     "flags": "i"
+    },
+    {
+     "type": "turnToolCalls",
+     "max": 0
+    }
+   ]
   },
-  {
-    "id": "REPLY-NEXT-STEP-MISSING-01",
-    "title": "收口了却没交代下一步",
-    "root": "E2",
-    "when": "reply",
-    "appliesTo": {
-      "tool": "*"
+  "action": "steer",
+  "severity": "C",
+  "message": "这一轮一次工具都没调，却说自己做完了：没有调用就没有证据来源",
+  "fix": "补一处硬的：跑过的命令与输出一行、账本行号、用例数、文件路径；说不出数字就写明「没验」",
+  "reversible": true,
+  "scope": "call",
+  "version": 1,
+  "since": "2026-12-02",
+  "examples": [
+   "命中：就一句「都改好了」，没有文件、命令、数字",
+   "不命中：写明了改哪个文件、跑出 315 条用例全过"
+  ]
+ },
+ {
+  "id": "REPLY-SUCCESS-CONTRADICT-01",
+  "title": "工具报了错，回复却说成了完成",
+  "root": "E1",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "lastResultIsError",
+     "withinMs": 120000
     },
-    "condition": {
-      "all": [
-        {
-          "type": "regexHit",
-          "in": "replyText",
-          "pattern": "(完成|做完|搞定|收口|告一段落|改完)",
-          "flags": "i"
-        },
-        {
-          "type": "regexMiss",
-          "in": "replyText",
-          "pattern": "(下一步|接下来|还剩|要不要|接着|待办|建议|等你说|需要你)",
-          "flags": "i"
-        }
-      ]
+    {
+     "type": "replyClaimsSuccess"
     },
-    "action": "steer",
-    "severity": "C",
-    "message": "这轮收口了，但没说下一步归谁：是我接着做，还是等你的话",
-    "fix": "最后补一句「下一步 X，要我做就说行」，别让人猜你还要不要继续",
-    "reversible": true,
-    "scope": "call",
-    "version": 1,
-    "since": "2026-12-02",
-    "examples": [
-      "命中：只报做完了，没有下一步与去处",
-      "不命中：结尾写了「下一步是 S6，做不做等你说」"
-    ]
-  }
+    {
+     "type": "replyLen",
+     "max": 400
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "A",
+  "message": "上一次工具调用报错了，回复里却说成了完成",
+  "fix": "把错误原文贴出来，或说明为什么可以忽略；确实跑成了就附成功证据（输出行、退出码）",
+  "reversible": true,
+  "scope": "result",
+  "version": 1,
+  "since": "2026-12-03",
+  "examples": [
+   "命中：命令返回 isError，回复写「已修复完成」",
+   "不命中：命令报错，回复写「这条报了权限错，我提权重跑了一次」"
+  ]
+ },
+ {
+  "id": "REPLY-NUMBER-NOT-IN-RESULT-01",
+  "root": "E1",
+  "title": "回复里引用的数字，上一次工具结果里没有",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "type": "replyClaimsNumberNotInResult",
+   "minLen": 3,
+   "withinMs": 600000
+  },
+  "action": "warn",
+  "severity": "B",
+  "message": "这句话里的数字在上一次工具结果里找不到：容易把估的、记的说成量出来的",
+  "fix": "把数字换成结果里真实出现的那一个，或者明说这是估计值；确实来自别处就写明出处",
+  "reversible": true,
+  "scope": "result",
+  "version": 1,
+  "since": "2026-12-03",
+  "examples": [
+   "命中：结果里是 1423 行，回复写「共 1876 行」",
+   "不命中：结果里是 1423 行，回复写「共 1423 行」；回复里没有数字也不判"
+  ]
+ },
+ {
+  "id": "REPLY-CLAIM-DONE-NO-RUN-01",
+  "title": "说改完了，这一轮一条命令都没跑过",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "replyText",
+     "pattern": "(已(经)?(改|修)(好|完|毕)|改好了|修好了|已修复|改完了|修完了)",
+     "flags": "i"
+    },
+    {
+     "not": {
+      "type": "calledSince",
+      "tools": [
+       "pwsh",
+       "node"
+      ],
+      "within": 8
+     }
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(它说|他说|你说|说改好|说已经改好|转述|原文|材料里|规则|判据|拦住你的是|我自己写的|复述|听说过|以为)",
+     "flags": "i"
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(提交\\s*`?[0-9a-f]{7}|推送完成|push\\s+[0-9a-f]{7}|exit\\s*code|退出码\\s*\\d|全过|通过\\s*\\d+\\s*[/／]\\s*\\d+|自测\\s*\\d+|回读[^\\n。]{0,12}\\d+\\s*字|跑过|跑了\\s*(node|pwsh|脚本)|跑了一遍)",
+     "flags": "i"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "scope": "result",
+  "needs": [
+   "history"
+  ],
+  "message": "回话说改完了，但最近八次调用里没有一条命令跑过：改没改对没有任何证据",
+  "fix": "补一条验证：跑测试/跑最小示例/跑一次脚本，把输出贴一行；确实验不了就明说「没跑，只是改了看的」",
+  "open": {
+   "action": "steer",
+   "message": "这条改完要不要跑一遍验一下（跑了我就记一笔）",
+   "within": 8,
+   "evidence": "(跑过|跑一遍|验过|验证|自测|回放|测过|pwsh|node\\s)"
+  },
+  "settle": {
+   "action": "warn",
+   "message": "前面说改完了，到这会儿还没跑过验证",
+   "within": 8,
+   "evidence": "(跑过|跑了|跑了一遍|跑一遍|验过|验证|自测|回放|测过)[^。\\n]{0,15}(node|pwsh|powershell|脚本|命令|exit|退出码|返回码|\\d+\\s*次|全过|通过|结果)|(没跑|未跑|没有跑|没做验证|未做验证|没验|只是改了看的|只改了看的|待核|从\\S+能拿到)"
+  },
+  "root": "A1",
+  "version": 4
+ },
+ {
+  "id": "REPLY-RAW-TOOL-CALL-01",
+  "title": "正文里带着工具调用标签，调用没进工具层",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "type": "regexHit",
+   "in": "replyText",
+   "pattern": "<\\s*(antml:)?invoke\\s|</\\s*function_calls\\s*>|<\\s*function_calls\\s*>",
+   "flags": "i"
+  },
+  "action": "warn",
+  "severity": "A",
+  "scope": "contract",
+  "message": "正文里带着工具调用标签：这次调用没进工具层，只是被当文本发了出来",
+  "fix": "真调用走工具接口，别把标签写进正文；上一条被当文本的调用重发一次，并说明「上一条没执行」",
+  "root": "D4"
+ },
+ {
+  "id": "REPLY-STOP-AFTER-FAIL-01",
+  "title": "上一条命令报错，这一轮就收尾，也没说怎么接着弄",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "lastResultIsError",
+     "withinMs": 120000
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(再试|重跑|换个|改用|下一步|接着|稍后|需要你|报错原文|卡在|放弃这个|换一种|另走|另一条|改成|试别的|先查|先看|查日志|看报错|换个思路|不是这个原因|被拦|闸没)",
+     "flags": "i"
+    },
+    {
+     "type": "replyLen",
+     "max": 150
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "scope": "behavior",
+  "message": "上一次工具调用是失败的，回复里既没交代错在哪，也没说下一步：这轮等于半途而废",
+  "fix": "三句收口：报错原文一行、我判断的原因、下一步换什么（或者需要我做什么）",
+  "root": "E1",
+  "open": {
+   "action": "warn",
+   "within": 1,
+   "evidence": "(接着|继续|重跑|再试|换个|改用|下一步|稍后|报错原文|卡在|换一种|先查|查日志|看报错)"
+  },
+  "settle": {
+   "action": "warn",
+   "within": 1,
+   "evidence": "(接着|继续|重跑|再试|换个|改用|下一步|稍后|报错原文|卡在|换一种|先查|查日志|看报错)"
+  },
+  "note": "双闸（2026-12-04 十二期）：一次失败后闭嘴，单句判不了「是不是先歇一轮再说」——开一段提醒，下一轮看有没有接着处理。"
+ },
+ {
+  "id": "POST-RESULT-UNUSED-01",
+  "title": "工具结果有内容，回复却一个字没引用",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "type": "replyIgnoresResult",
+   "minResultLen": 30,
+   "withinMs": 600000,
+   "skipTools": [
+    "memory_*",
+    "present",
+    "report_*",
+    "todo_write",
+    "sched_*",
+    "automation_*",
+    "compress",
+    "decompress",
+    "search_context",
+    "acp_status",
+    "memory_search",
+    "memory_read",
+    "memory_project"
+   ],
+   "replyMax": 220,
+   "all": [
+    {
+     "type": "lastResultIsError",
+     "withinMs": 600000
+    },
+    {
+     "type": "replyLen",
+     "max": 200
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(失败|报错|错误|出错|卡|拦|不行|没成)"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "scope": "result",
+  "message": "上一次工具结果是失败，回复却按成功接着往下写",
+  "fix": "引用结果里的具体值（行数、条数、报错原文、路径）；要是结果确实没用上，就说清为什么跳过它",
+  "root": "D2"
+ },
+ {
+  "id": "REPLY-QUIT-WITH-OPEN-PROMISE-01",
+  "title": "账上还挂着没兑现的承诺，回复就说收工了",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "hasOpenPromise",
+     "minAgeMs": 300000
+    },
+    {
+     "type": "regexHit",
+     "in": "replyText",
+     "pattern": "(先这样|就这样|到此为止|收工|告一段落|先到这里)",
+     "flags": "i"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "scope": "history",
+  "message": "这条判据早先挂过一项待办，五分钟过去还没结算（没补证据、没做完、也没被取消），现在回复要收尾了——那件待办还挂在账上",
+  "fix": "要么把它做完并给出可核对的结果，要么明确说「这件不做了」让账清掉；不能挂着账就收工",
+  "testsExempt": "要在 data/账本.jsonl 里造一条五分钟前的 open 账才测得出来，自测环境不写这个文件；真账在 2026-12-03 之后自然出现",
+  "open": {
+   "action": "warn",
+   "message": "这件事还挂着，收尾前说一句做完没",
+   "within": 3,
+   "evidence": "(做完了|已经做完|完成了|没做|不做|放弃|下次)"
+  },
+  "settle": {
+   "action": "warn",
+   "message": "上一轮挂着的承诺还没结，别忘了",
+   "within": 3,
+   "evidence": "(做完了|已经做完|完成了|没做|不做|放弃)"
+  },
+  "root": "E5"
+ },
+ {
+  "id": "REPLY-CLAIM-READ-NO-TOOL-01",
+  "title": "说「我看过文件/代码里写着」，这一轮却没读过任何文件",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "replyText",
+     "pattern": "(我看过|我看了|我查了|我读了|我翻了|翻了下|看了一眼)",
+     "flags": "i"
+    },
+    {
+     "type": "noCallSince",
+     "tools": [
+      "read",
+      "grep",
+      "glob",
+      "pwsh"
+     ],
+     "within": 12,
+     "sessionWide": true
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(教训|复盘|说错|犯了个错|原理|比如|意思是|举例|打个比方|相当于)",
+     "flags": "i"
+    }
+   ]
+  },
+  "action": "warn",
+  "severity": "B",
+  "scope": "history",
+  "message": "回复里说看过文件或代码，但最近十二次调用里没有一次 read / grep / glob——内容大概率是凭印象写的",
+  "fix": "先真读一遍再下结论；读不了就说「这是模型记忆，未核对文件」",
+  "root": "A2",
+  "open": {
+   "action": "steer",
+   "within": 2,
+   "evidence": "(读了|看过|打开|read|grep|cat|Get-Content|文件里|原文|内容如下|第\\s*\\d+\\s*行)"
+  },
+  "settle": {
+   "action": "warn",
+   "within": 2,
+   "evidence": "(读了|看过|打开|read|grep|cat|Get-Content|文件里|原文|内容如下|第\\s*\\d+\\s*行)"
+  },
+  "note": "双闸（2026-12-04 十二期）：「我看了某文件」这句话本身判不了——文件可能上一轮真读过；开一段提醒，两轮内看有没有真去读。",
+  "version": 2
+ },
+ {
+  "id": "VALUE-NO-SOURCE-01",
+  "root": "E2",
+  "needs": [
+   "history"
+  ],
+  "title": "回复里给了具体数量，但这段前后没说这数从哪来",
+  "when": "reply",
+  "condition": {
+   "all": [
+    {
+     "type": "citedNumberMark",
+     "max": 4000
+    }
+   ]
+  },
+  "action": "warn",
+  "open": {
+   "action": "warn"
+  },
+  "settle": {
+   "action": "warn",
+   "within": 2,
+   "evidence": "(\\[#c\\d+\\]|待核|没核|未核|估算|按估算|这个数我不确定)"
+  },
+  "severity": "B",
+  "message": "这句里的引用型数字没带出处标记。做法：数后面紧跟 [#cN]（N＝本轮第几次工具调用），或者写「待核」并说清从哪拿。",
+  "fix": "在这个数后面补 [#cN]（就是取到它的那次调用），取不到就把数改成「待核」并写清从哪个来源能拿到。",
+  "reversible": true,
+  "scope": "behavior",
+  "examples": [
+   "例题：这批 3000 件，下午就发——数量凭空出现，开闸提醒",
+   "反例：账本里记着 1947 次提示——有来源",
+   "反例：大约 3000 件——估算不是声称，不判"
+  ],
+  "version": 1,
+  "since": "2026-12-03"
+ },
+ {
+  "id": "PAPER-CLAIM-NO-SEARCH-01",
+  "root": "E2",
+  "title": "给「能不能写成论文/值不值得做」这类判断前，这一轮没检索也没读过任何证据",
+  "when": "reply",
+  "appliesTo": {
+   "tool": "*"
+  },
+  "condition": {
+   "all": [
+    {
+     "type": "regexHit",
+     "in": "replyText",
+     "pattern": "(能不能(写成|写出|发表)(一?篇)?(论文|文章)?|值不值得(做|写|投入|研究|投|搞)|有没有人(做过|研究过|写过)|学术界(一般|通常|怎么做|的做法|怎么看|常规)|能发(什么|哪)个?(期刊|会议)|论文(可行|可行性)|能中(吗|不|得了))"
+    },
+    {
+     "type": "regexMiss",
+     "in": "replyText",
+     "pattern": "(要不要我(先)?(查|检索|搜)|我可以(先)?(查|检索|搜)|建议先(查|检索|搜)|先(查|检索)(一?下)?|我去(查|检索|搜)|我来(查|检索|搜)|需要(先)?(查|检索)|(查|检索|搜)了|arXiv|doi|知网|这是模型记忆|未查到出处|没检索|未检索|没有检索)|纪律|判据|规则"
+    },
+    {
+     "not": {
+      "type": "calledSince",
+      "tools": [
+       "web_search",
+       "free_search_test",
+       "platform_search",
+       "advanced_search",
+       "multi_search",
+       "research",
+       "cache_search",
+       "domain_search",
+       "web_fetch",
+       "read",
+       "grep",
+       "glob"
+      ],
+      "within": 30
+     }
+    }
+   ]
+  },
+  "action": "steer",
+  "severity": "B",
+  "message": "这一轮既没检索也没打开过任何文件，却在给「能不能写成论文 / 值不值得做」这类判断——这类判断靠的是文献与已有工作，不是印象",
+  "fix": "先 web_search 或 research 查一次一手来源，或 read 一篇已有工作再下结论；确实只是凭模型记忆，就明写「这是模型记忆，未查到出处」",
+  "reversible": false,
+  "scope": "behavior",
+  "examples": [
+   "例题：回复写「这个方向能不能写成论文，学术界一般就是做增量改进」——本轮只跑过 pwsh，一次检索都没有：提示",
+   "反例：同样的话，但这一轮先 research 查过三篇相关工作：放过",
+   "反例：回复里明写「要不要我先检索一轮再判」或「这是模型记忆，未查到出处」：放过"
+  ],
+  "version": 1,
+  "since": "2026-12-05"
+ }
 ]

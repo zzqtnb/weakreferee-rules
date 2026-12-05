@@ -95,6 +95,13 @@ for (const e of fs.readdirSync(SRC, { withFileTypes: true })) {
   files.push(path.join(SRC, e.name));
 }
 
+// 2026-12-04：本机偏好包（data\custom\<包>\rules.json，如 mine 的 25 条）不在 SUBDIRS 里，
+// 以前靠手拷，漏一次就等于这些判据从来没生效过。这里显式带上。
+try {
+  const custom = path.join(SRC, 'data', 'custom');
+  if (fs.existsSync(custom)) walk(custom, files);
+} catch { /* 没有自定义包就跳过 */ }
+
 let same = 0;
 const diff = [];
 for (const srcFile of files) {

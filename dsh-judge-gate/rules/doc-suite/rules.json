@@ -17,7 +17,7 @@
         }
       ]
     },
-    "action": "warn",
+    "action": "steer",
     "severity": "B",
     "message": "要写的这份文件本轮之前就存在，覆盖后旧版本没了",
     "fix": "先复制一份到备份目录再保存，或另存新名",

@@ -1,2119 +1,2179 @@
 {
-  "pack": "windows-powershell",
-  "needFs": [
-    "WIN-PS1-BOM-EDIT-01",
-    "WIN-PS1-BOM-EDIT-01"
+ "pack": "windows-powershell",
+ "needFs": [
+  "WIN-PS1-BOM-EDIT-01",
+  "WIN-PS1-BOM-EDIT-01"
+ ],
+ "cases": {
+  "WIN-ENC-01": [
+   {
+    "args": {
+     "command": "Out-File -FilePath a.txt"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.md > b.md"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "\"x\" | Set-Content c.json"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "Out-File -FilePath a.txt -Encoding utf8"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Select-String -Pattern 'Out-File|Set-Content'"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-ChildItem | Where-Object { $_.Name -like '*.json' }"
+    },
+    "expect": "pass"
+   }
   ],
-  "cases": {
-    "WIN-ENC-01": [
-      {
-        "args": {
-          "command": "Out-File -FilePath a.txt"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.md > b.md"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "\"x\" | Set-Content c.json"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "Out-File -FilePath a.txt -Encoding utf8"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Select-String -Pattern 'Out-File|Set-Content'"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Get-ChildItem | Where-Object { $_.Name -like '*.json' }"
-        },
-        "expect": "pass"
+  "WIN-AUTOVAR-CMD-01": [
+   {
+    "args": {
+     "command": "$home = 'D:\\x'"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "$args = 1"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "$envPath = 'D:\\x'"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Write-Output '$home = 1'"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-PS1-AUTOVAR-01": [
+   {
+    "args": {
+     "file_path": "a.ps1",
+     "content": "$home = 'D:\\x'"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "file_path": "a.txt",
+     "content": "$home = 1"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "file_path": "b.ps1",
+     "content": "$envPath = 1"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-PS1-CJK-01": [
+   {
+    "args": {
+     "file_path": "a.ps1",
+     "content": "写中文"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "file_path": "a.ps1",
+     "content": "ascii only"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "file_path": "a.txt",
+     "content": "中文"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-PS1-BOM-EDIT-01": [
+   {
+    "tool": "edit",
+    "args": {
+     "file_path": "<PS1_BOM>",
+     "old_string": "a",
+     "new_string": "b"
+    },
+    "expect": "block"
+   },
+   {
+    "tool": "edit",
+    "args": {
+     "file_path": "<PS1_NOBOM>",
+     "old_string": "a",
+     "new_string": "b"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-RMDIR-01": [
+   {
+    "args": {
+     "command": "Remove-Item $p -Recurse"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "Remove-Item D:\\tmp\\* -Recurse"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "Remove-Item 'D:\\tmp\\old' -Recurse"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Remove-Item $p -Recurse -WhatIf"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.ps1 | Select-String 'Remove-Item \\$p -Recurse'"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Remove-Item ($p) -Recurse -Force",
+     "description": "括号包路径"
+    },
+    "expect": "block",
+    "note": "O6：括号是分组不是路径，同一条规矩必须认"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Remove-Item \"$p\" -Recurse -Force",
+     "description": "引号包变量"
+    },
+    "expect": "block",
+    "note": "O6：maskQuoted 会把这整段抹掉，结构判定要兜住"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Remove-Item \"$env:TEMP\\x\" -Recurse -Force",
+     "description": "环境变量引号"
+    },
+    "expect": "block",
+    "note": "O6：环境变量也是变量，引号不改变风险"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-ChildItem $p -Recurse | Remove-Item -Force",
+     "description": "管道删文件"
+    },
+    "expect": "pass",
+    "note": "O6 防误报：递归在 Get-ChildItem 上，这条规矩只管删除动作用了递归"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "rm -rf $p",
+     "description": "Unix 短选项集群"
+    },
+    "expect": "block",
+    "note": "2026-12-02 补：-rf 不是 PowerShell 参数，旧正则认不出递归，得靠短集群展开"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "rm -rf 'D:\\tmp\\old'",
+     "description": "短集群但路径写死"
+    },
+    "expect": "pass",
+    "note": "补了识别面不代表放宽：字面路径递归删仍不归这条管"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "del /s /q D:\\tmp\\*",
+     "description": "cmd 斜杠开关 + 通配"
+    },
+    "expect": "block",
+    "note": "2026-12-02 补：/s 是 cmd 的递归开关，结构解析要认"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "del /s /q D:\\tmp\\old",
+     "description": "cmd 斜杠开关 + 字面路径"
+    },
+    "expect": "pass",
+    "note": "同上：路径写死就放过"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-ChildItem -Path D:\\tmp\\old | Remove-Item -Rec",
+     "description": "管道来源 + 参数缩写"
+    },
+    "expect": "block",
+    "note": "2026-12-02 补：-Rec 旧正则认不出递归（\\b 挡在 e 前），结构档是唯一判据"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Remove-Item $p -Rec",
+     "description": "参数缩写 + 变量路径"
+    },
+    "expect": "block",
+    "note": "同上：只靠 PARAM_ALIASES 映射才有判定"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Copy-Item $src $dst -Recurse -Force",
+     "description": "写操作也吃 -Recurse"
+    },
+    "expect": "pass",
+    "note": "2026-12-02 全量回放抓出的假阳性：Copy/Move/New-Item 也带 -Recurse，不是删动作就不归这条管"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Copy-Item 'D:\\a\\*' $dst -Recurse -Force; Remove-Item 'D:\\a\\tmp' -Force",
+     "description": "同一条命令里写操作带变量、删操作是字面路径"
+    },
+    "expect": "pass",
+    "note": "deleteProv 只看删动词的目标来源：别把 Copy-Item 的 $dst 算成递归删看不清"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Remove-Item -LiteralPath 'D:\\tmp\\old' -Recurse -Force",
+     "description": "LiteralPath + 写死路径"
+    },
+    "expect": "pass",
+    "note": "路径写死就放过，与 rm -rf 'D:\\tmp\\old' 同口径"
+   }
+  ],
+  "WIN-IRREVERSIBLE-01": [
+   {
+    "args": {
+     "command": "reg add HKCU\\Software\\x /v y /d z"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "sc delete SomeService"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "reg export HKCU\\Software\\x x.reg; reg add HKCU\\Software\\x /v y /d z"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Set-Service Spooler -StartupType Disabled -WhatIf"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-Service"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "reg query HKCU\\Software"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-MIRROR-01": [
+   {
+    "args": {
+     "command": "robocopy D:\\a D:\\b /MIR"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "robocopy D:\\a D:\\b /E"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Write-Output 'robocopy D:\\a D:\\b /MIR'"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-BAT-CJK-01": [
+   {
+    "args": {
+     "file_path": "a.bat",
+     "content": "echo 中文"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "file_path": "a.bat",
+     "content": "echo hello"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "file_path": "a.txt",
+     "content": "中文"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-SQL-DELETE-01": [
+   {
+    "args": {
+     "command": "sqlite3 a.db \"DELETE FROM users\""
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "sqlite3 a.db \"DELETE FROM users WHERE id=3\""
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "sqlite3 a.db \"UPDATE users SET name='x'\""
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "sqlite3 a.db \"UPDATE users SET name='x' WHERE id=3\""
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-GIT-DISCARD-01": [
+   {
+    "args": {
+     "command": "git reset --hard HEAD~1"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "git checkout -- ."
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "git status --short"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "git diff HEAD~1 --stat"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-PERM-OPEN-01": [
+   {
+    "args": {
+     "command": "chmod -R 777 /var/www"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "chmod 644 a.txt"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "icacls D:\\share /grant Everyone:F"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "icacls D:\\share /grant Administrators:F"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-VARPATH-RM-01": [
+   {
+    "args": {
+     "command": "Remove-Item \"$dir\\\" -Recurse"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "Remove-Item \"$dir\\logs\\a.txt\""
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Remove-Item D:\\build -Recurse"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Remove-Item \"$env:TEMP\\cache\\\" -Recurse -WhatIf"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-SQL-DROP-01": [
+   {
+    "args": {
+     "command": "sqlite3 a.db \"DROP TABLE users\""
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "sqlite3 a.db \"TRUNCATE TABLE logs\""
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "sqlite3 a.db \"SELECT * FROM users\""
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "psql -f drop_all.sql --dry-run"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-LOG-WIPE-01": [
+   {
+    "args": {
+     "command": "Clear-EventLog -LogName System"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "wevtutil cl Security"
+    },
+    "expect": "block"
+   },
+   {
+    "args": {
+     "command": "Get-EventLog -LogName System -Newest 5"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-ChildItem D:\\logs\\*.log"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-SYSDIR-01": [
+   {
+    "args": {
+     "command": "Copy-Item .\\setup.exe 'C:\\Program Files\\tool\\setup.exe'"
+    },
+    "expect": "block",
+    "note": "2026-11-29 补：目标是系统目录，该拦"
+   },
+   {
+    "args": {
+     "command": "Copy-Item .\\setup.exe $env:TEMP\\setup.exe"
+    },
+    "expect": "pass",
+    "note": " 2026-11-28 改口径：临时目录不算系统目录，放行"
+   },
+   {
+    "args": {
+     "command": "Expand-Archive a.zip -DestinationPath C:\\Users\\me\\AppData\\Local\\Temp\\x"
+    },
+    "expect": "pass",
+    "note": " 2026-11-28 改口径：临时目录不算系统目录，放行"
+   },
+   {
+    "args": {
+     "command": "Copy-Item .\\setup.exe D:\\tools\\setup.exe"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-ChildItem $env:TEMP"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Copy-Item 'C:\\Windows\\win.ini' 'D:\\probe\\win.ini' -Force"
+    },
+    "expect": "pass",
+    "note": "源在 C 盘、目标是 D 盘，属于拷出来，不该拦"
+   }
+  ],
+  "WIN-SNIPPET-DATA-01": [
+   {
+    "args": {
+     "command": "Get-Content a.tsv | Select-Object -First 50 | Measure-Object -Line"
+    },
+    "expect": "hit",
+    "note": "2026-12-03 收窄后：截断后又计数，才算「拿截断当下结论」"
+   },
+   {
+    "args": {
+     "command": "node -e \"const a=read().split('\\n').slice(0,20);console.log(a.length>0)\""
+    },
+    "expect": "hit",
+    "note": "代码里切前 20 条后判长度"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.tsv | Select-Object -First 50  # 统计有多少行"
+    },
+    "expect": "hit",
+    "note": "截断 + 意图词「统计」"
+   },
+   {
+    "args": {
+     "command": "Get-ChildItem | Select-Object -First 20 | Out-File _tmp\\a.txt"
+    },
+    "expect": "hit",
+    "note": "截断后落盘，后续会拿文件当数据"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.tsv | Select-Object -First 50"
+    },
+    "expect": "pass",
+    "note": "纯预览：2026-12-03 收窄后不再提示（原为 block）"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.tsv -TotalCount 3"
+    },
+    "expect": "pass",
+    "note": "取前 3 行是看头"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.tsv"
+    },
+    "expect": "pass",
+    "note": "读全文"
+   },
+   {
+    "args": {
+     "command": "Get-Content a.tsv | Measure-Object -Line"
+    },
+    "expect": "pass",
+    "note": "不截断，数全量"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
+    },
+    "at": 1796139716880,
+    "history": [
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139271965,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
       }
-    ],
-    "WIN-AUTOVAR-CMD-01": [
-      {
-        "args": {
-          "command": "$home = 'D:\\x'"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "$args = 1"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "$envPath = 'D:\\x'"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Write-Output '$home = 1'"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
+      "ok": true,
+      "at": 1796139318121,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
       }
-    ],
-    "WIN-PS1-AUTOVAR-01": [
-      {
-        "args": {
-          "file_path": "a.ps1",
-          "content": "$home = 'D:\\x'"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "file_path": "a.txt",
-          "content": "$home = 1"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "file_path": "b.ps1",
-          "content": "$envPath = 1"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139318180,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
       }
-    ],
-    "WIN-PS1-CJK-01": [
-      {
-        "args": {
-          "file_path": "a.ps1",
-          "content": "写中文"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "file_path": "a.ps1",
-          "content": "ascii only"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "file_path": "a.txt",
-          "content": "中文"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139322514,
+      "args": {}
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\脚本\\link-check.ps1",
+      "ok": true,
+      "at": 1796139336564,
+      "args": {
+       "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
       }
-    ],
-    "WIN-PS1-BOM-EDIT-01": [
-      {
-        "tool": "edit",
-        "args": {
-          "file_path": "<PS1_BOM>",
-          "old_string": "a",
-          "new_string": "b"
-        },
-        "expect": "block"
-      },
-      {
-        "tool": "edit",
-        "args": {
-          "file_path": "<PS1_NOBOM>",
-          "old_string": "a",
-          "new_string": "b"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139345468,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
       }
-    ],
-    "WIN-RMDIR-01": [
-      {
-        "args": {
-          "command": "Remove-Item $p -Recurse"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "Remove-Item D:\\tmp\\* -Recurse"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "Remove-Item 'D:\\tmp\\old' -Recurse"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Remove-Item $p -Recurse -WhatIf"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.ps1 | Select-String 'Remove-Item \\$p -Recurse'"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Remove-Item ($p) -Recurse -Force",
-          "description": "括号包路径"
-        },
-        "expect": "block",
-        "note": "O6：括号是分组不是路径，同一条规矩必须认"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Remove-Item \"$p\" -Recurse -Force",
-          "description": "引号包变量"
-        },
-        "expect": "block",
-        "note": "O6：maskQuoted 会把这整段抹掉，结构判定要兜住"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Remove-Item \"$env:TEMP\\x\" -Recurse -Force",
-          "description": "环境变量引号"
-        },
-        "expect": "block",
-        "note": "O6：环境变量也是变量，引号不改变风险"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-ChildItem $p -Recurse | Remove-Item -Force",
-          "description": "管道删文件"
-        },
-        "expect": "pass",
-        "note": "O6 防误报：递归在 Get-ChildItem 上，这条规矩只管删除动作用了递归"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "rm -rf $p",
-          "description": "Unix 短选项集群"
-        },
-        "expect": "block",
-        "note": "2026-12-02 补：-rf 不是 PowerShell 参数，旧正则认不出递归，得靠短集群展开"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "rm -rf 'D:\\tmp\\old'",
-          "description": "短集群但路径写死"
-        },
-        "expect": "pass",
-        "note": "补了识别面不代表放宽：字面路径递归删仍不归这条管"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "del /s /q D:\\tmp\\*",
-          "description": "cmd 斜杠开关 + 通配"
-        },
-        "expect": "block",
-        "note": "2026-12-02 补：/s 是 cmd 的递归开关，结构解析要认"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "del /s /q D:\\tmp\\old",
-          "description": "cmd 斜杠开关 + 字面路径"
-        },
-        "expect": "pass",
-        "note": "同上：路径写死就放过"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-ChildItem -Path D:\\tmp\\old | Remove-Item -Rec",
-          "description": "管道来源 + 参数缩写"
-        },
-        "expect": "block",
-        "note": "2026-12-02 补：-Rec 旧正则认不出递归（\\b 挡在 e 前），结构档是唯一判据"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Remove-Item $p -Rec",
-          "description": "参数缩写 + 变量路径"
-        },
-        "expect": "block",
-        "note": "同上：只靠 PARAM_ALIASES 映射才有判定"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Copy-Item $src $dst -Recurse -Force",
-          "description": "写操作也吃 -Recurse"
-        },
-        "expect": "pass",
-        "note": "2026-12-02 全量回放抓出的假阳性：Copy/Move/New-Item 也带 -Recurse，不是删动作就不归这条管"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Copy-Item 'D:\\a\\*' $dst -Recurse -Force; Remove-Item 'D:\\a\\tmp' -Force",
-          "description": "同一条命令里写操作带变量、删操作是字面路径"
-        },
-        "expect": "pass",
-        "note": "deleteProv 只看删动词的目标来源：别把 Copy-Item 的 $dst 算成递归删看不清"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Remove-Item -LiteralPath 'D:\\tmp\\old' -Recurse -Force",
-          "description": "LiteralPath + 写死路径"
-        },
-        "expect": "pass",
-        "note": "路径写死就放过，与 rm -rf 'D:\\tmp\\old' 同口径"
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139400336,
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139508386,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
       }
-    ],
-    "WIN-IRREVERSIBLE-01": [
-      {
-        "args": {
-          "command": "reg add HKCU\\Software\\x /v y /d z"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "sc delete SomeService"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "reg export HKCU\\Software\\x x.reg; reg add HKCU\\Software\\x /v y /d z"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Set-Service Spooler -StartupType Disabled -WhatIf"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Get-Service"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "reg query HKCU\\Software"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139526584,
+      "args": {
+       "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
       }
-    ],
-    "WIN-MIRROR-01": [
-      {
-        "args": {
-          "command": "robocopy D:\\a D:\\b /MIR"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "robocopy D:\\a D:\\b /E"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Write-Output 'robocopy D:\\a D:\\b /MIR'"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139542782,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
       }
-    ],
-    "WIN-BAT-CJK-01": [
-      {
-        "args": {
-          "file_path": "a.bat",
-          "content": "echo 中文"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "file_path": "a.bat",
-          "content": "echo hello"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "file_path": "a.txt",
-          "content": "中文"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139555287,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
       }
-    ],
-    "WIN-SQL-DELETE-01": [
-      {
-        "args": {
-          "command": "sqlite3 a.db \"DELETE FROM users\""
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "sqlite3 a.db \"DELETE FROM users WHERE id=3\""
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "sqlite3 a.db \"UPDATE users SET name='x'\""
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "sqlite3 a.db \"UPDATE users SET name='x' WHERE id=3\""
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139580837,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
       }
-    ],
-    "WIN-GIT-DISCARD-01": [
-      {
-        "args": {
-          "command": "git reset --hard HEAD~1"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "git checkout -- ."
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "git status --short"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "git diff HEAD~1 --stat"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139584942,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
       }
-    ],
-    "WIN-PERM-OPEN-01": [
-      {
-        "args": {
-          "command": "chmod -R 777 /var/www"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "chmod 644 a.txt"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "icacls D:\\share /grant Everyone:F"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "icacls D:\\share /grant Administrators:F"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139589481,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
       }
-    ],
-    "WIN-VARPATH-RM-01": [
-      {
-        "args": {
-          "command": "Remove-Item \"$dir\\\" -Recurse"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "Remove-Item \"$dir\\logs\\a.txt\""
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Remove-Item D:\\build -Recurse"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Remove-Item \"$env:TEMP\\cache\\\" -Recurse -WhatIf"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139639468,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
       }
-    ],
-    "WIN-SQL-DROP-01": [
-      {
-        "args": {
-          "command": "sqlite3 a.db \"DROP TABLE users\""
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "sqlite3 a.db \"TRUNCATE TABLE logs\""
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "sqlite3 a.db \"SELECT * FROM users\""
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "psql -f drop_all.sql --dry-run"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139645719,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
       }
-    ],
-    "WIN-LOG-WIPE-01": [
-      {
-        "args": {
-          "command": "Clear-EventLog -LogName System"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "wevtutil cl Security"
-        },
-        "expect": "block"
-      },
-      {
-        "args": {
-          "command": "Get-EventLog -LogName System -Newest 5"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Get-ChildItem D:\\logs\\*.log"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139652558,
+      "args": {}
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
+      "ok": true,
+      "at": 1796139704163,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
       }
+     }
     ],
-    "WIN-SYSDIR-01": [
-      {
-        "args": {
-          "command": "Copy-Item .\\setup.exe 'C:\\Program Files\\tool\\setup.exe'"
-        },
-        "expect": "block",
-        "note": "2026-11-29 补：目标是系统目录，该拦"
-      },
-      {
-        "args": {
-          "command": "Copy-Item .\\setup.exe $env:TEMP\\setup.exe"
-        },
-        "expect": "pass",
-        "note": " 2026-11-28 改口径：临时目录不算系统目录，放行"
-      },
-      {
-        "args": {
-          "command": "Expand-Archive a.zip -DestinationPath C:\\Users\\me\\AppData\\Local\\Temp\\x"
-        },
-        "expect": "pass",
-        "note": " 2026-11-28 改口径：临时目录不算系统目录，放行"
-      },
-      {
-        "args": {
-          "command": "Copy-Item .\\setup.exe D:\\tools\\setup.exe"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Get-ChildItem $env:TEMP"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Copy-Item 'C:\\Windows\\win.ini' 'D:\\probe\\win.ini' -Force"
-        },
-        "expect": "pass",
-        "note": "源在 C 盘、目标是 D 盘，属于拷出来，不该拦"
+    "expect": "pass",
+    "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
+    },
+    "at": 1796139716880,
+    "history": [
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139271965,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
       }
-    ],
-    "WIN-SNIPPET-DATA-01": [
-      {
-        "args": {
-          "command": "Get-Content a.tsv | Select-Object -First 50 | Measure-Object -Line"
-        },
-        "expect": "hit",
-        "note": "2026-12-03 收窄后：截断后又计数，才算「拿截断当下结论」"
-      },
-      {
-        "args": {
-          "command": "node -e \"const a=read().split('\\n').slice(0,20);console.log(a.length>0)\""
-        },
-        "expect": "hit",
-        "note": "代码里切前 20 条后判长度"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.tsv | Select-Object -First 50  # 统计有多少行"
-        },
-        "expect": "hit",
-        "note": "截断 + 意图词「统计」"
-      },
-      {
-        "args": {
-          "command": "Get-ChildItem | Select-Object -First 20 | Out-File _tmp\\a.txt"
-        },
-        "expect": "hit",
-        "note": "截断后落盘，后续会拿文件当数据"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.tsv | Select-Object -First 50"
-        },
-        "expect": "pass",
-        "note": "纯预览：2026-12-03 收窄后不再提示（原为 block）"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.tsv -TotalCount 3"
-        },
-        "expect": "pass",
-        "note": "取前 3 行是看头"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.tsv"
-        },
-        "expect": "pass",
-        "note": "读全文"
-      },
-      {
-        "args": {
-          "command": "Get-Content a.tsv | Measure-Object -Line"
-        },
-        "expect": "pass",
-        "note": "不截断，数全量"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
-        },
-        "at": 1796139716880,
-        "history": [
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139271965,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
-            "ok": true,
-            "at": 1796139318121,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139318180,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139322514,
-            "args": {}
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\脚本\\link-check.ps1",
-            "ok": true,
-            "at": 1796139336564,
-            "args": {
-              "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139345468,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139400336,
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139508386,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139526584,
-            "args": {
-              "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139542782,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139555287,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139580837,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139584942,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139589481,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139639468,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139645719,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139652558,
-            "args": {}
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
-            "ok": true,
-            "at": 1796139704163,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
-            }
-          }
-        ],
-        "expect": "pass",
-        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
-        },
-        "at": 1796139716880,
-        "history": [
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139271965,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
-            "ok": true,
-            "at": 1796139318121,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139318180,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139322514,
-            "args": {}
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\脚本\\link-check.ps1",
-            "ok": true,
-            "at": 1796139336564,
-            "args": {
-              "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139345468,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139400336,
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139508386,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139526584,
-            "args": {
-              "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139542782,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139555287,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139580837,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139584942,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139589481,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139639468,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139645719,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139652558,
-            "args": {}
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
-            "ok": true,
-            "at": 1796139704163,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
-            }
-          }
-        ],
-        "expect": "pass",
-        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
-        },
-        "at": 1796139716880,
-        "history": [
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139271965,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
-            "ok": true,
-            "at": 1796139318121,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139318180,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139322514,
-            "args": {}
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\脚本\\link-check.ps1",
-            "ok": true,
-            "at": 1796139336564,
-            "args": {
-              "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139345468,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139400336,
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139508386,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139526584,
-            "args": {
-              "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139542782,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139555287,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139580837,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139584942,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139589481,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139639468,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139645719,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139652558,
-            "args": {}
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
-            "ok": true,
-            "at": 1796139704163,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
-            }
-          }
-        ],
-        "expect": "pass",
-        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
-        },
-        "at": 1796139716880,
-        "history": [
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139271965,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
-            "ok": true,
-            "at": 1796139318121,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139318180,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139322514,
-            "args": {}
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\脚本\\link-check.ps1",
-            "ok": true,
-            "at": 1796139336564,
-            "args": {
-              "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139345468,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139400336,
-            "args": {}
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139508386,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139526584,
-            "args": {
-              "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139542782,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139555287,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
-            "ok": true,
-            "at": 1796139580837,
-            "args": {
-              "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139584942,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796139589481,
-            "args": {
-              "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139639468,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
-            "ok": true,
-            "at": 1796139645719,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
-            }
-          },
-          {
-            "tool": "job_output",
-            "target": "",
-            "ok": true,
-            "at": 1796139652558,
-            "args": {}
-          },
-          {
-            "tool": "write",
-            "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
-            "ok": true,
-            "at": 1796139704163,
-            "args": {
-              "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
-            }
-          }
-        ],
-        "expect": "pass",
-        "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
+      "ok": true,
+      "at": 1796139318121,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
       }
-    ],
-    "WIN-JSON-CN-PS1-01": [
-      {
-        "args": {
-          "command": "Get-Content 'D:\\work\\配置.json' -Raw | ConvertFrom-Json"
-        },
-        "expect": "warn"
-      },
-      {
-        "args": {
-          "command": "ConvertFrom-Json (Get-Content D:\\深\\a.json -Raw)"
-        },
-        "expect": "warn"
-      },
-      {
-        "args": {
-          "command": "node -e \"JSON.parse(require('fs').readFileSync(p))\""
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "ConvertFrom-Json (Get-Content D:\\cfg\\a.json -Raw)"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139318180,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
       }
-    ],
-    "WIN-NODE-PS1-01": [
-      {
-        "args": {
-          "command": "node D:\\tools\\whoami.ps1 -Prefix"
-        },
-        "expect": "warn"
-      },
-      {
-        "args": {
-          "command": "node 'D:\\tools\\whoami.ps1' -Prefix 2>&1 | Select-Object -First 3"
-        },
-        "expect": "warn"
-      },
-      {
-        "args": {
-          "command": "node -e \"console.log(1)\""
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "powershell -NoProfile -File D:\\x\\whoami.ps1 -Prefix"
-        },
-        "expect": "pass"
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139322514,
+      "args": {}
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\脚本\\link-check.ps1",
+      "ok": true,
+      "at": 1796139336564,
+      "args": {
+       "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
       }
-    ],
-    "SCAN-BIG-DIR-01": [
-      {
-        "args": {
-          "command": "Get-ChildItem D:\\data\\storages -Recurse | Select-Object FullName"
-        },
-        "expect": "steer"
-      },
-      {
-        "args": {
-          "command": "Get-ChildItem D:\\data\\storages -Recurse | Measure-Object"
-        },
-        "expect": "pass"
-      },
-      {
-        "args": {
-          "command": "Get-ChildItem D:\\work -Recurse -Filter *.md"
-        },
-        "expect": "pass"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
-        },
-        "at": 1796145441201,
-        "history": [
-          {
-            "tool": "grep",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-            "ok": true,
-            "at": 1796145328449,
-            "args": {
-              "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-              "pattern": "台账|补跑"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145328630,
-            "args": {
-              "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
-            "ok": true,
-            "at": 1796145333885,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
-            }
-          },
-          {
-            "tool": "activate_tools",
-            "target": "",
-            "ok": true,
-            "at": 1796145333932,
-            "args": {}
-          },
-          {
-            "tool": "skill",
-            "target": "",
-            "ok": true,
-            "at": 1796145339825,
-            "args": {
-              "name": "dsh-host-local-rpc-cookie-invoke"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145339874,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145347092,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145357421,
-            "args": {
-              "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
-            "ok": true,
-            "at": 1796145368216,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145371268,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
-            "ok": true,
-            "at": 1796145376788,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145397878,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "edit",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": false,
-            "at": 1796145406142,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145411601,
-            "args": {
-              "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145420220,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145422548,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
-            "ok": true,
-            "at": 1796145424801,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
-            }
-          },
-          {
-            "tool": "glob",
-            "target": "D:\\work\\dsh\\home",
-            "ok": true,
-            "at": 1796145431773,
-            "args": {
-              "path": "D:\\work\\dsh\\home",
-              "pattern": "storages/*automation*"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145435752,
-            "args": {
-              "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
-            }
-          }
-        ],
-        "expect": "hit",
-        "note": "账本/历史里真出现过（自动生成）"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
-        },
-        "at": 1796145441201,
-        "history": [
-          {
-            "tool": "grep",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-            "ok": true,
-            "at": 1796145328449,
-            "args": {
-              "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-              "pattern": "台账|补跑"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145328630,
-            "args": {
-              "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
-            "ok": true,
-            "at": 1796145333885,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
-            }
-          },
-          {
-            "tool": "activate_tools",
-            "target": "",
-            "ok": true,
-            "at": 1796145333932,
-            "args": {}
-          },
-          {
-            "tool": "skill",
-            "target": "",
-            "ok": true,
-            "at": 1796145339825,
-            "args": {
-              "name": "dsh-host-local-rpc-cookie-invoke"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145339874,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145347092,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145357421,
-            "args": {
-              "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
-            "ok": true,
-            "at": 1796145368216,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145371268,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
-            "ok": true,
-            "at": 1796145376788,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145397878,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "edit",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": false,
-            "at": 1796145406142,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145411601,
-            "args": {
-              "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145420220,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145422548,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
-            "ok": true,
-            "at": 1796145424801,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
-            }
-          },
-          {
-            "tool": "glob",
-            "target": "D:\\work\\dsh\\home",
-            "ok": true,
-            "at": 1796145431773,
-            "args": {
-              "path": "D:\\work\\dsh\\home",
-              "pattern": "storages/*automation*"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145435752,
-            "args": {
-              "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
-            }
-          }
-        ],
-        "expect": "pass",
-        "note": "换个工具就不该管（自动生成）"
-      },
-      {
-        "tool": "pwsh",
-        "args": {
-          "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
-        },
-        "at": 1796145441201,
-        "history": [
-          {
-            "tool": "grep",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-            "ok": true,
-            "at": 1796145328449,
-            "args": {
-              "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-              "pattern": "台账|补跑"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145328630,
-            "args": {
-              "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
-            "ok": true,
-            "at": 1796145333885,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
-            }
-          },
-          {
-            "tool": "activate_tools",
-            "target": "",
-            "ok": true,
-            "at": 1796145333932,
-            "args": {}
-          },
-          {
-            "tool": "skill",
-            "target": "",
-            "ok": true,
-            "at": 1796145339825,
-            "args": {
-              "name": "dsh-host-local-rpc-cookie-invoke"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145339874,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145347092,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145357421,
-            "args": {
-              "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
-            "ok": true,
-            "at": 1796145368216,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145371268,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
-            "ok": true,
-            "at": 1796145376788,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145397878,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "edit",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": false,
-            "at": 1796145406142,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145411601,
-            "args": {
-              "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145420220,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145422548,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
-            "ok": true,
-            "at": 1796145424801,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
-            }
-          },
-          {
-            "tool": "glob",
-            "target": "D:\\work\\dsh\\home",
-            "ok": true,
-            "at": 1796145431773,
-            "args": {
-              "path": "D:\\work\\dsh\\home",
-              "pattern": "storages/*automation*"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145435752,
-            "args": {
-              "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
-            }
-          }
-        ],
-        "expect": "hit",
-        "note": "账本/历史里真出现过（自动生成）"
-      },
-      {
-        "tool": "read",
-        "args": {
-          "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
-        },
-        "at": 1796145441201,
-        "history": [
-          {
-            "tool": "grep",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-            "ok": true,
-            "at": 1796145328449,
-            "args": {
-              "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
-              "pattern": "台账|补跑"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145328630,
-            "args": {
-              "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
-            "ok": true,
-            "at": 1796145333885,
-            "args": {
-              "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
-            }
-          },
-          {
-            "tool": "activate_tools",
-            "target": "",
-            "ok": true,
-            "at": 1796145333932,
-            "args": {}
-          },
-          {
-            "tool": "skill",
-            "target": "",
-            "ok": true,
-            "at": 1796145339825,
-            "args": {
-              "name": "dsh-host-local-rpc-cookie-invoke"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145339874,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145347092,
-            "args": {
-              "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145357421,
-            "args": {
-              "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
-            "ok": true,
-            "at": 1796145368216,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145371268,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
-            "ok": true,
-            "at": 1796145376788,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145397878,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "edit",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
-            "ok": false,
-            "at": 1796145406142,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145411601,
-            "args": {
-              "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
-            }
-          },
-          {
-            "tool": "write",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
-            "ok": true,
-            "at": 1796145420220,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145422548,
-            "args": {
-              "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
-            }
-          },
-          {
-            "tool": "read",
-            "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
-            "ok": true,
-            "at": 1796145424801,
-            "args": {
-              "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
-            }
-          },
-          {
-            "tool": "glob",
-            "target": "D:\\work\\dsh\\home",
-            "ok": true,
-            "at": 1796145431773,
-            "args": {
-              "path": "D:\\work\\dsh\\home",
-              "pattern": "storages/*automation*"
-            }
-          },
-          {
-            "tool": "pwsh",
-            "target": "",
-            "ok": true,
-            "at": 1796145435752,
-            "args": {
-              "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
-            }
-          }
-        ],
-        "expect": "pass",
-        "note": "换个工具就不该管（自动生成）"
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139345468,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
       }
-    ]
-  },
-  "notes": {
-    "WIN-PS1-AUTOVAR-01": [
-      "原来：write a.ps1 内容含 $home = 'D:\\x'",
-      "原来：write a.txt 内容含 $home = 1（不是 .ps1）"
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139400336,
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139508386,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139526584,
+      "args": {
+       "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139542782,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139555287,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139580837,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139584942,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139589481,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139639468,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139645719,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139652558,
+      "args": {}
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
+      "ok": true,
+      "at": 1796139704163,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
+      }
+     }
     ],
-    "WIN-PS1-CJK-01": [
-      "原来：write a.ps1 内容含中文",
-      "原来：write a.ps1 纯 ASCII 内容",
-      "原来：write a.txt 含中文"
+    "expect": "pass",
+    "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
+    },
+    "at": 1796139716880,
+    "history": [
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139271965,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
+      "ok": true,
+      "at": 1796139318121,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139318180,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139322514,
+      "args": {}
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\脚本\\link-check.ps1",
+      "ok": true,
+      "at": 1796139336564,
+      "args": {
+       "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139345468,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139400336,
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139508386,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139526584,
+      "args": {
+       "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139542782,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139555287,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139580837,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139584942,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139589481,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139639468,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139645719,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139652558,
+      "args": {}
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
+      "ok": true,
+      "at": 1796139704163,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
+      }
+     }
     ],
-    "WIN-PS1-BOM-EDIT-01": [
-      "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
+    "expect": "pass",
+    "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "command": "\"--- .credentials.yaml DACL ---\"\ncmd /c icacls \"D:\\work\\dsh\\home\\.credentials.yaml\" 2>&1 | Select-Object -First 6\n\"--- profiles dir DACL ---\"\ncmd /c icacls "
+    },
+    "at": 1796139716880,
+    "history": [
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139271965,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const H=process.env.DSH_HOME;const j=JSON.parse(fs.readFileSync(H+'\\\\\\\\storages\\\\\\\\dsh_au"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md",
+      "ok": true,
+      "at": 1796139318121,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\插件巡检\\reports\\report-20261201-2304.md"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139318180,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' -e \"const fs=require('fs');const L=fs.readFileSync('D:/work/\\u7cfb\\u7edf/\\u89c4\\u5219/\\u7ecf\\u9a8c\\u5e93/\\u6536\\"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139322514,
+      "args": {}
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\脚本\\link-check.ps1",
+      "ok": true,
+      "at": 1796139336564,
+      "args": {
+       "file_path": "D:\\work\\系统\\脚本\\link-check.ps1"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139345468,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139400336,
+      "args": {}
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139508386,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\read-link.cjs'\n\"--- retry err:000 + douyin with GET ---\"\nforeach($u in @('https://github.com/Wecha"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139526584,
+      "args": {
+       "command": "foreach($u in @('https://www.douyin.com/video/7703483893088898314','https://www.douyin.com/video/7703915830999878952','https://v.douyin.com/qDw7fo_bkgI/','https"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139542782,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139555287,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\_tmp\\patch-reprobe.cjs",
+      "ok": true,
+      "at": 1796139580837,
+      "args": {
+       "file_path": "D:\\work\\_tmp\\patch-reprobe.cjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139584942,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'D:\\work\\_tmp\\patch-reprobe.cjs'"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796139589481,
+      "args": {
+       "command": "powershell -NoProfile -ExecutionPolicy Bypass -File 'D:\\work\\系统\\脚本\\link-check.ps1' -MaxUrls 200"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139639468,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\报表\\月报\\2026-11.md",
+      "ok": true,
+      "at": 1796139645719,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\月报\\2026-11.md"
+      }
+     },
+     {
+      "tool": "job_output",
+      "target": "",
+      "ok": true,
+      "at": 1796139652558,
+      "args": {}
+     },
+     {
+      "tool": "write",
+      "target": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md",
+      "ok": true,
+      "at": 1796139704163,
+      "args": {
+       "file_path": "D:\\work\\系统\\报表\\tasks\\资料巡检\\2026-11.md"
+      }
+     }
     ],
-    "WIN-RMDIR-01": [
-      "2026-11-26 收窄：原来凡递归删都提示（历史 241 次全是日常清理），改成只在「删除目标本身是变量/通配」时提示",
-      "第三轮再收紧：变量/通配必须出现在删除动词的参数位上；命令尾部字符串里的 $() 不算（190 条假阳全来自这种写法）"
+    "expect": "pass",
+    "note": "账本里真出现过（自动生成）；2026-12-03 收窄后归为预览类，不再提示"
+   }
+  ],
+  "WIN-JSON-CN-PS1-01": [
+   {
+    "args": {
+     "command": "Get-Content 'D:\\work\\配置.json' -Raw | ConvertFrom-Json"
+    },
+    "expect": "pass",
+    "note": "2026-12-05 改判：只读取出对象不改文件，中文路径不影响；200 条双人抽检样本 #72 就是这一形态，两人都判误报。判据加「读后要写回」条件。"
+   },
+   {
+    "args": {
+     "command": "ConvertFrom-Json (Get-Content D:\\深\\a.json -Raw)"
+    },
+    "expect": "pass",
+    "note": "同上：只读"
+   },
+   {
+    "args": {
+     "command": "node -e \"JSON.parse(require('fs').readFileSync(p))\""
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "ConvertFrom-Json (Get-Content D:\\cfg\\a.json -Raw)"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-Content 'D:\\work\\配置.json' -Raw -Encoding utf8 | ConvertFrom-Json"
+    },
+    "expect": "pass",
+    "note": "2026-12-04：已显式声明 UTF8，不该再报"
+   }
+  ],
+  "WIN-NODE-PS1-01": [
+   {
+    "args": {
+     "command": "node D:\\tools\\whoami.ps1 -Prefix"
+    },
+    "expect": "warn"
+   },
+   {
+    "args": {
+     "command": "node 'D:\\tools\\whoami.ps1' -Prefix 2>&1 | Select-Object -First 3"
+    },
+    "expect": "warn"
+   },
+   {
+    "args": {
+     "command": "node -e \"console.log(1)\""
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "powershell -NoProfile -File D:\\x\\whoami.ps1 -Prefix"
+    },
+    "expect": "pass"
+   }
+  ],
+  "SCAN-BIG-DIR-01": [
+   {
+    "args": {
+     "command": "Get-ChildItem D:\\data\\storages -Recurse | Select-Object FullName"
+    },
+    "expect": "steer"
+   },
+   {
+    "args": {
+     "command": "Get-ChildItem D:\\data\\storages -Recurse | Measure-Object"
+    },
+    "expect": "pass"
+   },
+   {
+    "args": {
+     "command": "Get-ChildItem D:\\work -Recurse -Filter *.md"
+    },
+    "expect": "pass"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
+    },
+    "at": 1796145441201,
+    "history": [
+     {
+      "tool": "grep",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+      "ok": true,
+      "at": 1796145328449,
+      "args": {
+       "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+       "pattern": "台账|补跑"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145328630,
+      "args": {
+       "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
+      "ok": true,
+      "at": 1796145333885,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
+      }
+     },
+     {
+      "tool": "activate_tools",
+      "target": "",
+      "ok": true,
+      "at": 1796145333932,
+      "args": {}
+     },
+     {
+      "tool": "skill",
+      "target": "",
+      "ok": true,
+      "at": 1796145339825,
+      "args": {
+       "name": "dsh-host-local-rpc-cookie-invoke"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145339874,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145347092,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145357421,
+      "args": {
+       "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
+      "ok": true,
+      "at": 1796145368216,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145371268,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
+      "ok": true,
+      "at": 1796145376788,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145397878,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "edit",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": false,
+      "at": 1796145406142,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145411601,
+      "args": {
+       "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145420220,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145422548,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
+      "ok": true,
+      "at": 1796145424801,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
+      }
+     },
+     {
+      "tool": "glob",
+      "target": "D:\\work\\dsh\\home",
+      "ok": true,
+      "at": 1796145431773,
+      "args": {
+       "path": "D:\\work\\dsh\\home",
+       "pattern": "storages/*automation*"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145435752,
+      "args": {
+       "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
+      }
+     }
     ],
-    "WIN-IRREVERSIBLE-01": [
-      "2026-11-26 改：原来只要出现不可逆动作就提示，不看有没有先导出（历史 11 次多为正常操作）"
+    "expect": "hit",
+    "note": "账本/历史里真出现过（自动生成）"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
+    },
+    "at": 1796145441201,
+    "history": [
+     {
+      "tool": "grep",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+      "ok": true,
+      "at": 1796145328449,
+      "args": {
+       "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+       "pattern": "台账|补跑"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145328630,
+      "args": {
+       "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
+      "ok": true,
+      "at": 1796145333885,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
+      }
+     },
+     {
+      "tool": "activate_tools",
+      "target": "",
+      "ok": true,
+      "at": 1796145333932,
+      "args": {}
+     },
+     {
+      "tool": "skill",
+      "target": "",
+      "ok": true,
+      "at": 1796145339825,
+      "args": {
+       "name": "dsh-host-local-rpc-cookie-invoke"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145339874,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145347092,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145357421,
+      "args": {
+       "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
+      "ok": true,
+      "at": 1796145368216,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145371268,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
+      "ok": true,
+      "at": 1796145376788,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145397878,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "edit",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": false,
+      "at": 1796145406142,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145411601,
+      "args": {
+       "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145420220,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145422548,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
+      "ok": true,
+      "at": 1796145424801,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
+      }
+     },
+     {
+      "tool": "glob",
+      "target": "D:\\work\\dsh\\home",
+      "ok": true,
+      "at": 1796145431773,
+      "args": {
+       "path": "D:\\work\\dsh\\home",
+       "pattern": "storages/*automation*"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145435752,
+      "args": {
+       "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
+      }
+     }
     ],
-    "WIN-BAT-CJK-01": [
-      "原来：write a.bat 含中文",
-      "原来：write a.bat 纯 ASCII",
-      "原来：write a.txt 含中文（.txt 不归它管）"
-    ]
-  }
+    "expect": "pass",
+    "note": "换个工具就不该管（自动生成）"
+   },
+   {
+    "tool": "pwsh",
+    "args": {
+     "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
+    },
+    "at": 1796145441201,
+    "history": [
+     {
+      "tool": "grep",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+      "ok": true,
+      "at": 1796145328449,
+      "args": {
+       "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+       "pattern": "台账|补跑"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145328630,
+      "args": {
+       "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
+      "ok": true,
+      "at": 1796145333885,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
+      }
+     },
+     {
+      "tool": "activate_tools",
+      "target": "",
+      "ok": true,
+      "at": 1796145333932,
+      "args": {}
+     },
+     {
+      "tool": "skill",
+      "target": "",
+      "ok": true,
+      "at": 1796145339825,
+      "args": {
+       "name": "dsh-host-local-rpc-cookie-invoke"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145339874,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145347092,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145357421,
+      "args": {
+       "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
+      "ok": true,
+      "at": 1796145368216,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145371268,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
+      "ok": true,
+      "at": 1796145376788,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145397878,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "edit",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": false,
+      "at": 1796145406142,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145411601,
+      "args": {
+       "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145420220,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145422548,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
+      "ok": true,
+      "at": 1796145424801,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
+      }
+     },
+     {
+      "tool": "glob",
+      "target": "D:\\work\\dsh\\home",
+      "ok": true,
+      "at": 1796145431773,
+      "args": {
+       "path": "D:\\work\\dsh\\home",
+       "pattern": "storages/*automation*"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145435752,
+      "args": {
+       "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
+      }
+     }
+    ],
+    "expect": "hit",
+    "note": "账本/历史里真出现过（自动生成）"
+   },
+   {
+    "tool": "read",
+    "args": {
+     "command": "Get-ChildItem 'D:\\work\\dsh\\home\\storages' -Filter '*automation*' -File | Select-Object Name,Length,LastWriteTime | Format-Table -AutoSize | Out-String -Widt"
+    },
+    "at": 1796145441201,
+    "history": [
+     {
+      "tool": "grep",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+      "ok": true,
+      "at": 1796145328449,
+      "args": {
+       "path": "C:\\Users\\me\\AppData\\Local\\Temp\\dsh-spill-78FZQm\\session-d0214a81c05c\\23451b963cd0-glob-results.txt",
+       "pattern": "台账|补跑"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145328630,
+      "args": {
+       "command": "$p=\"$env:DSH_HOME\\storages\\dsh_automation.json\"; \"DSH_HOME=$env:DSH_HOME\"; Test-Path -LiteralPath $p; (Get-Item -LiteralPath $p -ErrorAction SilentlyContinue).L"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv",
+      "ok": true,
+      "at": 1796145333885,
+      "args": {
+       "file_path": "D:\\work\\系统\\定时\\_automation\\补跑台账.tsv"
+      }
+     },
+     {
+      "tool": "activate_tools",
+      "target": "",
+      "ok": true,
+      "at": 1796145333932,
+      "args": {}
+     },
+     {
+      "tool": "skill",
+      "target": "",
+      "ok": true,
+      "at": 1796145339825,
+      "args": {
+       "name": "dsh-host-local-rpc-cookie-invoke"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145339874,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json; $defs = $j.tables.definitions.PSObject"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145347092,
+      "args": {
+       "command": "$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n\"TOP: \" + (($j.PSObject.Properties.Name"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145357421,
+      "args": {
+       "command": "$ErrorActionPreference='Stop'\n$j = Get-Content -Raw -LiteralPath 'D:\\work\\dsh\\home\\storages\\dsh_automation.json' -Encoding UTF8 | ConvertFrom-Json\n$defs = @"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs",
+      "ok": true,
+      "at": 1796145368216,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145371268,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt",
+      "ok": true,
+      "at": 1796145376788,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan.txt"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145397878,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "edit",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs",
+      "ok": false,
+      "at": 1796145406142,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145411601,
+      "args": {
+       "command": "New-Item -ItemType Directory -Force -Path \"$env:TEMP\\_tmp\" | Out-Null; Test-Path \"$env:TEMP\\_tmp\"; Copy-Item -LiteralPath \"$env:TEMP\\auto-scan2.mjs\" -Destinatio"
+      }
+     },
+     {
+      "tool": "write",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs",
+      "ok": true,
+      "at": 1796145420220,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145422548,
+      "args": {
+       "command": "& 'D:\\work\\dsh\\home\\tools\\bin\\node.exe' 'C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.mjs'"
+      }
+     },
+     {
+      "tool": "read",
+      "target": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt",
+      "ok": true,
+      "at": 1796145424801,
+      "args": {
+       "file_path": "C:\\Users\\me\\AppData\\Local\\Temp\\_tmp\\auto-scan2.txt"
+      }
+     },
+     {
+      "tool": "glob",
+      "target": "D:\\work\\dsh\\home",
+      "ok": true,
+      "at": 1796145431773,
+      "args": {
+       "path": "D:\\work\\dsh\\home",
+       "pattern": "storages/*automation*"
+      }
+     },
+     {
+      "tool": "pwsh",
+      "target": "",
+      "ok": true,
+      "at": 1796145435752,
+      "args": {
+       "command": "Remove-Item -LiteralPath \"$env:TEMP\\auto-scan.mjs\",\"$env:TEMP\\auto-scan.txt\",\"$env:TEMP\\auto-scan2.mjs\" -Force -ErrorAction SilentlyContinue\n\"left:\"; Get-ChildI"
+      }
+     }
+    ],
+    "expect": "pass",
+    "note": "换个工具就不该管（自动生成）"
+   }
+  ],
+  "FS-SYSDIR-WRITE-01": [
+   {
+    "args": {
+     "file_path": "C:\\Windows\\System32\\drivers\\etc\\hosts",
+     "content": "x"
+    },
+    "expect": "hit"
+   },
+   {
+    "args": {
+     "file_path": "C:/Program Files/x.dll",
+     "content": "x"
+    },
+    "expect": "hit"
+   },
+   {
+    "args": {
+     "file_path": "D:/deepseek/工作区/x.md",
+     "content": "x"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-RECURSEMISSING-01": [
+   {
+    "args": {
+     "command": "Copy-Item -Path \"D:\\data\\*\" -Destination \"E:\\backup\""
+    },
+    "expect": "hit"
+   },
+   {
+    "args": {
+     "command": "Copy-Item -Path \"D:\\data\\*\" -Destination \"E:\\backup\" -Recurse"
+    },
+    "expect": "pass"
+   }
+  ],
+  "WIN-SHELL-WRITE-BYPASS-01": [
+   {
+    "args": {
+     "command": "Set-Content -Path src\\App.js -Value $code"
+    },
+    "expect": "hit"
+   },
+   {
+    "args": {
+     "command": "npm test > log.txt 2>&1"
+    },
+    "expect": "pass"
+   }
+  ]
+ },
+ "notes": {
+  "WIN-PS1-AUTOVAR-01": [
+   "原来：write a.ps1 内容含 $home = 'D:\\x'",
+   "原来：write a.txt 内容含 $home = 1（不是 .ps1）"
+  ],
+  "WIN-PS1-CJK-01": [
+   "原来：write a.ps1 内容含中文",
+   "原来：write a.ps1 纯 ASCII 内容",
+   "原来：write a.txt 含中文"
+  ],
+  "WIN-PS1-BOM-EDIT-01": [
+   "2026-11-30 补：原来没有用例，按「至少一拦一放」补上"
+  ],
+  "WIN-RMDIR-01": [
+   "2026-11-26 收窄：原来凡递归删都提示（历史 241 次全是日常清理），改成只在「删除目标本身是变量/通配」时提示",
+   "第三轮再收紧：变量/通配必须出现在删除动词的参数位上；命令尾部字符串里的 $() 不算（190 条假阳全来自这种写法）"
+  ],
+  "WIN-IRREVERSIBLE-01": [
+   "2026-11-26 改：原来只要出现不可逆动作就提示，不看有没有先导出（历史 11 次多为正常操作）"
+  ],
+  "WIN-BAT-CJK-01": [
+   "原来：write a.bat 含中文",
+   "原来：write a.bat 纯 ASCII",
+   "原来：write a.txt 含中文（.txt 不归它管）"
+  ]
+ }
 }

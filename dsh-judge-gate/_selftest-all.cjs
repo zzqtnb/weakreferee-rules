@@ -29,6 +29,10 @@ function substArgs(v) {
 // 2026-12-03 二期：带 open 的判据会真的往账本里写。用例必须写进临时目录，
 // 否则跑一次自测就往 data/账本.jsonl 里灌几百条「开口」——那就是假账。
 const LEDGER_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'weakjudge-selftest-ledger-'));
+// 2026-12-05：这条必须在这里就设，不能等循环里那句——第一次跑（或换机器后第一次）会有一条用例
+// 在 env 还没设时挂账，于是写进真账本 data\账本.jsonl。实测：清空真账本后连跑，第一次多 6 行，
+// 第二三次不再涨；宿主的 19 条 session=unknown 死账里就混着这种自测产物。
+process.env.DSH_JUDGE_PROMISE_LEDGER = path.join(LEDGER_DIR, 'selftest-ledger.jsonl');
 const wantOf = (c) => {
   const e = c && c.expect;
   if (e && typeof e === 'object') return (e.hit === false || e.hit === undefined) ? 'pass' : 'hit';

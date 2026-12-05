@@ -1,0 +1,8 @@
+{
+  "note": "静默结账名单：名单里的判据只进账本、不在对话里出声。只对 warn/steer 生效，block 永不结账。",
+  "rules": [
+    "WRITE-NO-READBACK-01",
+    "WIN-SNIPPET-DATA-01",
+    "REPLY-SNIPPET-CONCLUDE-01"
+  ]
+}

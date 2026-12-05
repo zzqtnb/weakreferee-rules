@@ -107,7 +107,11 @@ function foldOnce(top, idOf, call) {
 // 名单在 data/settle-rules.json（文件不存在＝功能关闭）。只对 warn/steer 生效，block 永不结账。
 let settleCache = { mtime: 0, ids: new Set() };
 function settleList() {
-  const file = join(SELF_DIR, 'data', 'settle-rules.json');
+  // 2026-12-05：名单挪到 rules/settle.json——随仓库发布，别人克隆后与本机行为一致；
+  // 老位置 data/settle-rules.json 仍然优先读，作为本机的临时覆盖。
+  const shipped = join(SELF_DIR, 'rules', 'settle.json');
+  const local = join(SELF_DIR, 'data', 'settle-rules.json');
+  const file = existsSync(local) ? local : shipped;
   let st;
   try { st = statSync(file); } catch { return []; }
   if (st.mtimeMs !== settleCache.mtime) {
@@ -558,13 +562,20 @@ function noticeDup(sid, id, sig) {
   const HIST_DIR = process.env.DSH_JUDGE_HISTORY_DIR || join(dirname(MARKS_FILE), 'history');
   // 会话 id 从宿主对象上顺着找，找不到就退回环境变量，再找不到就共用一个文件——
   // 退化了也还能用，只是不同会话的历史会混在一起（日志里能看见文件名，不会悄悄发生）。
+  // 2026-12-05：钩子里拿不到会话号时退回的兜底值。原来直接 return 'unknown'，
+  // 结果 22 条死账里 19 条 session=unknown——轮末结算按会话查账，这批永远结不掉。
+  // 现在记住最近一次真见过的会话号（turn/start、回复事件、工具事件里都能拿到），
+  // 拿不到时才退回它，最后才是 'unknown'。
+  let currentSid = '';
   const sessionOf = (exec) => {
     try {
       // 传进来的可能就是已经算好的会话名（判据调用处只带 session 字段）——原样用，
       // 否则会退回进程级默认值，多个会话的历史糊进同一个文件。
-      if (typeof exec === 'string' && exec) return exec;
+      if (typeof exec === 'string' && exec) { currentSid = exec; return exec; }
       const a = exec && (exec.sessionId || exec.threadId || (exec.agent && (exec.agent.sessionId || exec.agent.id)));
-      return String(a || process.env.DSH_SESSION_ID || 'unknown');
+      if (a) { currentSid = String(a); return String(a); }
+      if (currentSid) return currentSid;
+      return String(process.env.DSH_SESSION_ID || 'unknown');
     } catch { return 'unknown'; }
   };
   // 调用身份（2026-11-30）：宿主若在 exec 上带 call id，就一路传到小本子，让「哪次调用 ↔ 哪次结果」
@@ -696,6 +707,17 @@ function noticeDup(sid, id, sig) {
           };
         };
         const base = decision && typeof decision === 'object' ? decision : { kind: 'accept' };
+        // 2026-12-05 A 路：结果尾部盖 [#cN]。只在 accept 且没有 value 时动 content
+        // （value 形态的决策按类型不许带 content）；追加纯文本块，不动原有块。
+        try {
+          if (base.kind === 'accept' && !Object.hasOwn(base, 'value')) {
+            const n = nextCallNo();
+            const cur = Array.isArray(base.content) ? base.content
+              : (result && Array.isArray(result.content)) ? result.content : [];
+            base.content = [...cur, { type: 'text', text: '\n[#c' + n + ']' }];
+            if (process.env.DSH_JUDGE_DEBUG) console.error('[call-mark] c' + n + ' ' + String((exec && exec.name) || '?'));
+          }
+        } catch { /* 盖不上标记不影响判定 */ }
         const ctxs = [...((base.additionalContexts) || [])];
         const v = judgePost ? judgePost(exec, result, postText(result)) : null;
         if (v && v.message) {
@@ -838,6 +860,11 @@ function noticeDup(sid, id, sig) {
   const sessionEvidence = new Map();   // sid -> 累积文本（尾 3 万字）
   const sessionTools = new Map();      // sid -> Set(工具名)
   let lastSid = 'unknown';             // tool/post 钩子拿不到 session，用最近一次会话号
+  // 2026-12-05 A 路：给每次工具结果尾部加 [#cN]（N＝本轮第几次工具调用），
+  // 回复里就能写「这个数来自 [#c3]」，VALUE-NO-SOURCE-01 的结闸证据认这个标记。
+  // 轮次边界（turn/start）清零，跟账本的「第几轮」同一个号。
+  let turnCallNo = 0;
+  const nextCallNo = () => { turnCallNo += 1; if (turnCallNo > 999) turnCallNo = 0; return turnCallNo; };
   const seTextOf = (sid) => sessionEvidence.get(String(sid || lastSid)) || '';
   const seToolsOf = (sid) => Array.from(sessionTools.get(String(sid || lastSid)) || []);
   const pushEvidence = (tool, txt) => {
@@ -919,6 +946,8 @@ function noticeDup(sid, id, sig) {
       if (event.type === 'turn/start') {
         const t = event.data && event.data.turn;
         if (Number.isInteger(t)) { lastTurn.set(sid0, t); turnReply.delete(sid0); }
+        if (sid0 && sid0 !== 'unknown') currentSid = sid0;
+        turnCallNo = 0;
         turnToolCount = 0;
         turnToolTurn = sid0;
         turnAgentUsed = false;

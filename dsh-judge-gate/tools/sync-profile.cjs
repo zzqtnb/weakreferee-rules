@@ -102,6 +102,14 @@ try {
   if (fs.existsSync(custom)) walk(custom, files);
 } catch { /* 没有自定义包就跳过 */ }
 
+// 2026-12-05：静默结账名单（data\settle-rules.json）同样不在 SUBDIRS 里，data 目录整体不参与同步，
+// 结果源树写了「这几条只记账不吭声」，宿主那边还是空名单——判据照旧在对话里响，而且没人发现。
+// 和 custom 一样显式带上。
+try {
+  const settle = path.join(SRC, 'data', 'settle-rules.json');
+  if (fs.existsSync(settle)) files.push(settle);
+} catch { /* 没有就跳过 */ }
+
 let same = 0;
 const diff = [];
 for (const srcFile of files) {

@@ -5,6 +5,9 @@
 const fs = require('fs');
 const path = require('path');
 
+// 备份根（2026-12-05 收进 paths.js）：DSH_BACKUP_ROOT → DSH_HOME 上溯两级 → 家目录，不写死盘符。
+const { backupRoot: bkRoot } = require('./paths.js');
+
 module.exports = function (H) {
   const { pick, stripFences } = H;
   const C = {};
@@ -428,7 +431,7 @@ module.exports = function (H) {
     if (!bkIdx || now - bkAt > 60000) {
       bkIdx = new Set();
       bkAt = now;
-      bkWalk(process.env.DSH_BACKUP_ROOT || 'D:\\deepseek\\归档备份', 0, bkIdx);
+      bkWalk(bkRoot(), 0, bkIdx);
     }
     return bkIdx.has(name);
   };

@@ -1,4 +1,5 @@
 /* 文件与磁盘类条件（从 judge.js 拆出，函数体原样）。 */
+const { backupNames, isBackupName, skipDirRe } = require('./paths.js');
 module.exports = function (H) {
   const { pick, typeOk, loadToolTypes, filePathsOf, numericRangeHit, maskQuoted, stripFences, claimFiles,
     objTokens, claimSeen, expandEnv, processStartMs, readHead, countAnchor, BUILTIN, shape, fs, path,
@@ -105,9 +106,11 @@ module.exports = function (H) {
     let exists = false;
     try { exists = fs.existsSync(abs); } catch { exists = false; }
     if (!exists) return false;                       // 新建不是覆盖，放过
-    const dir = String(p.backupDir || '归档备份').toLowerCase();
+    // 备份目录的几种叫法（中文「归档备份」、英文 backup/backups，或 DSH_BACKUP_ROOT 的目录名）
+    const names = p.backupDir ? [String(p.backupDir)] : backupNames();
+    const dirs = names.map((x) => x.toLowerCase());
     const arr = recentHistory(p.within || 40, histOf(ctx));
-    const backed = arr.some((h) => histText(h).toLowerCase().indexOf(dir) >= 0);
+    const backed = arr.some((h) => { const t = histText(h).toLowerCase(); return dirs.some((d) => t.indexOf(d) >= 0); });
     return !backed;
   },
 
@@ -122,7 +125,7 @@ module.exports = function (H) {
     // 2026-11-28：宿主 process.cwd() 不是工作区，改成优先用被改文件所在目录（否则这条在活宿主里永远扫不到东西）
     let dir = p.dir || (a.file_path ? path.dirname(String(a.file_path)) : null) || (ctx.call && ctx.call.cwd) || process.cwd();
     if (a.__scanDir) dir = a.__scanDir === '__PACK__' ? path.join(path.join(__dirname, '..'), '..') : String(a.__scanDir);
-    const skip = /[\\/](node_modules|\.git|归档备份|_tmp|dist|build)[\\/]/i;
+    const skip = skipDirRe();
     const exts = /\.(m?js|cjs|ts|tsx|json|md|ps1|psm1|py|ya?ml|txt)$/i;
     let files = 0, hits = 0;
     const walk = (d, depth) => {

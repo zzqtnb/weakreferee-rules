@@ -10,7 +10,7 @@
  *   node tools/hits.cjs --rule PREF-NO-STRAY-BAK-01   只看一条，列全部原话
  *   node tools/hits.cjs --status 拦下   只看拦下的
  *   node tools/hits.cjs --all --n 40    全列（不限 5 条）
- *   node tools/hits.cjs --tsv <路径>    换账本（默认 D:\deepseek\部门\弱裁判\拦截.tsv）
+ *   node tools/hits.cjs --tsv <路径>    换账本（默认 <仓库>/../../拦截.tsv）
  */
 const fs = require('fs');
 const path = require('path');
@@ -23,7 +23,7 @@ function arg(name, dflt) {
 }
 const has = (n) => process.argv.includes('--' + n);
 
-const LEDGER = String(arg('tsv', 'D:\\deepseek\\部门\\弱裁判\\拦截.tsv'));
+const LEDGER = String(arg('tsv', path.join(__dirname, '..', '..', '拦截.tsv')));
 const DAYS = Number(arg('days', 0));
 const TOPN = Number(arg('n', 5));
 const ONLY = arg('rule', null);

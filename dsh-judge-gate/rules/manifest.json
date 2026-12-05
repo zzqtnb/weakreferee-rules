@@ -1,66 +1,78 @@
 {
   "_说明": "每个包的 rules.json 指纹。改规则要重新生成这份清单，否则加载时会提示不符。它只能发现文件被改动，不是签名。",
-  "generatedAt": "2026-12-01T14:59:19.153Z",
+  "generatedAt": "2026-12-05T10:17:18.821Z",
   "packs": {
     "assert": {
       "file": "rules.json",
       "rules": 5,
-      "bytes": 5709,
-      "sha256": "13288b541bc6dd67524d48f1f8f1918b45297c44656da76126ee6525f847ba66"
+      "bytes": 6405,
+      "sha256": "e2f8ab35f2531a741872a5cc99476c1172300f0a105a3774de2cab6f3de74352"
     },
     "browser": {
       "file": "rules.json",
       "rules": 4,
-      "bytes": 3465,
-      "sha256": "6f06d98b1839c7319653c02105510fbb9d40b3427fdcfe15f328442d7d61d44a"
+      "bytes": 3720,
+      "sha256": "230f6c53ced80b05e92ed11aa17fb2f19a4946f349a8a2f14943b497cb663737"
     },
     "core": {
       "file": "rules.json",
-      "rules": 20,
-      "bytes": 20010,
-      "sha256": "e064353673b6c51c2e85a8a6e3bd11dd952242e3b753b87b01d48ca6a0ffc8d4"
+      "rules": 31,
+      "bytes": 31794,
+      "sha256": "c4632565062cbb1b66454bc603f1be0c16cd4ee06106f87f3265ca2f607fed50"
     },
     "cross-call": {
       "file": "rules.json",
-      "rules": 4,
-      "bytes": 3323,
-      "sha256": "cfa835d7c67a5bb8ac868f61fa32ca49ee5c3b2089381b8667d893689a2bdc8a"
+      "rules": 7,
+      "bytes": 7114,
+      "sha256": "e01defde0823bf4f6660abac5e644942f3f4cef3835e477da7f4d30e321e86a8"
     },
     "doc-suite": {
       "file": "rules.json",
       "rules": 4,
-      "bytes": 3143,
-      "sha256": "aaa2c2da50e142cb1987ff6e5b746af07c9fba3275cd5e3b118767746b0f776e"
+      "bytes": 3396,
+      "sha256": "6ac4d0402105de521cbb2a58c2d8ec21943f72ed3f9ffa4345de65ecc824c67c"
     },
     "dsh-host": {
       "file": "rules.json",
       "rules": 9,
-      "bytes": 8703,
-      "sha256": "5b046395cd78befa031fb321e69c5f7f5714d61df753009e57c9f235d5679911"
+      "bytes": 8520,
+      "sha256": "4e119f4b274a8594032eb025a53df714fffeb1e059594acfe5588c5583c0d4a1"
     },
     "preference": {
       "file": "rules.json",
       "rules": 3,
-      "bytes": 2181,
-      "sha256": "21a84357a60e3925850f5ec98918c66969f434c61c1282746a4a18f1febc154e"
+      "bytes": 4026,
+      "sha256": "1860182de6aa3cf96e907df6e910e1cf09f17d45d989f8fa04065a167cfa7132"
     },
     "publish": {
       "file": "rules.json",
       "rules": 2,
-      "bytes": 1807,
-      "sha256": "f44866cbfb600a4f8b00c85a5612be34eac25c4cee303518e0b379c80e846867"
+      "bytes": 2197,
+      "sha256": "8666333ce66b99f135667fb02695a0173e691e66b921c9fb4b0dee492be6ab03"
+    },
+    "reply": {
+      "file": "rules.json",
+      "rules": 12,
+      "bytes": 20317,
+      "sha256": "b80b39cb7de59ea7799490cacf0bb088f04512a46316876280bfdab26db0f898"
     },
     "scenario": {
       "file": "rules.json",
       "rules": 11,
-      "bytes": 20066,
-      "sha256": "69b4339bcf09183b1707fe9530530ab32e6ce52fe82cc7e7417ffb543b6dab7b"
+      "bytes": 20903,
+      "sha256": "30c0721bbe502d13025572ea5ca7aee9c5d0641d3507b7c193ea0d029b022a94"
+    },
+    "tool-post": {
+      "file": "rules.json",
+      "rules": 3,
+      "bytes": 4948,
+      "sha256": "16b08585af689f9e6b82f0ae731cc7fd8ec2c72a81c8e45df0759dc3bb209de1"
     },
     "windows-powershell": {
       "file": "rules.json",
-      "rules": 20,
-      "bytes": 24563,
-      "sha256": "cc1c8bc8c3a0aa4f5e210fe1b340a353479d02f05f1b5ca42f7f22444d2121dc"
+      "rules": 23,
+      "bytes": 31131,
+      "sha256": "3e75f56b1815710c97e64829f9c9714d1861f5dbb3cc1f44758e94519c2fc268"
     }
   }
 }

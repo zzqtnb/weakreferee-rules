@@ -60,6 +60,7 @@ function turnsOf(file) {
   // 先收工具调用与结果（按 callId 配）
   const calls = new Map();
   const byTurn = new Map();
+  const turnCalls = new Map();   // 2026-12-05：按轮汇总调用，供 history 字段用
   // 按「轮-步」分组：一个 step 的 assistant/message 里那段 text 就是那一步的回复。
   // 只按 turn 分组会把整个会话的所有 step 文本拼成一条（自动化会话常常整会话只有 turn 1），
   // 那样 reply 判据看到的是几万字的混合物，全部失真。
@@ -83,6 +84,9 @@ function turnsOf(file) {
             try { args = typeof c.arguments === 'string' ? JSON.parse(c.arguments) : (c.arguments || {}); } catch { args = {}; }
             calls.set(c.id, { tool: c.name, args, at: r.time });
             rec.history.push({ tool: c.name, args, ok: true, at: r.time });
+            const tk = Number.isInteger(d.turn) ? d.turn : 0;
+            if (!turnCalls.has(tk)) turnCalls.set(tk, []);
+            turnCalls.get(tk).push({ tool: c.name, args, ok: true, at: r.time });
           } else if (c && c.type === 'text' && typeof c.text === 'string') {
             rec.replyParts.push(c.text);
           }
@@ -97,7 +101,7 @@ function turnsOf(file) {
     }
   }
   return [...byTurn.values()]
-    .map((t) => ({ turn: t.turn, step: t.step, history: t.history, replyText: t.replyParts.join('\n').trim() }))
+    .map((t) => ({ turn: t.turn, step: t.step, history: turnCalls.get(t.turn) || t.history, replyText: t.replyParts.join('\n').trim() }))
     .filter((t) => t.replyText);
 }
 

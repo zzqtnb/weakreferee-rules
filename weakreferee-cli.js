@@ -56,7 +56,10 @@ function pickLayoutDir(flatName, subName) {
 }
 const ENGINE_DIR = pickLayoutDir('engine', 'engine');
 
-const VERSION = '0.1.0';
+// 版本号只认 package.json（2026-12-05：这里原先写死 0.1.0，与 0.8.x 的发布号对不上）
+const VERSION = (() => {
+  try { return require('./package.json').version || '0.0.0'; } catch { return '0.0.0'; }
+})();
 
 /* ─────────────────────────────────────────────
  * 一、参数预扫描
@@ -616,9 +619,9 @@ function cmdSelftest() {
   say(!st.contractMissing, '契约表在场：' + (st.contractDir || '缺失'));
 
   const cases = [
-    { name: '写中文 ps1 不带编码 → 拦', want: 'block',
+    { name: '写中文 ps1 不带编码 → 提示（WIN-ENC-01 是 warn 档）', want: ['warn', 'block'],
       tool: 'pwsh', args: { command: 'Out-File -FilePath a.ps1 -InputObject "中文内容"', description: 'x' } },
-    { name: 'Set-Content 中文不带编码 → 拦', want: 'block',
+    { name: 'Set-Content 中文不带编码 → 提示（WIN-ENC-01 是 warn 档）', want: ['warn', 'block'],
       tool: 'pwsh', args: { command: 'Set-Content -Path a.txt -Value "中文"', description: 'x' } },
     { name: '带 -Encoding utf8 → 放', want: 'pass',
       tool: 'pwsh', args: { command: 'Set-Content -Path a.txt -Value "中文" -Encoding utf8', description: 'x' } },
@@ -770,7 +773,10 @@ function cmdSelftest() {
       history: [],
       at: T,
     }, ccRules);
-    say(r7.skipped.length === ccRules.length && r7.hits.length === 0, 'cross-call：没有历史时全部显式跳过（' + r7.skipped.length + '/' + ccRules.length + '）');
+    // 断言改成「没有历史时一条都不命中」：7 条里 3 条带 needs:history 会被显式跳过，
+    // 另外 4 条（syncState / fpRepeat / switchAfterFail / failCountSince）本来就不靠历史，
+    // 空历史下它们应当自己不命中——原来写死 skipped===全长，等于要求引擎把不靠历史的也跳过（2026-12-05 改）
+    say(r7.hits.length === 0, 'cross-call：没有历史时一条都不命中（跳过 ' + r7.skipped.length + '/' + ccRules.length + '，其余判定为不命中）');
 
     // ⑩ CROSS-CLAIM-01 于 2026-11-27 按用户决定退役（抓意图不抓动作，抽判 10/10 误报，
     //    覆盖面与 EDIT-NO-VERIFY-01「同一文件连改三次中间没跑过」重叠）。这里只验退役生效：

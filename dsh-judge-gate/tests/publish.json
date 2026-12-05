@@ -19,7 +19,7 @@
     "PUB-HOSTPATH-IN-CONTENT-01": [
       {
         "args": {
-          "file_path": "D:\\deepseek\\部门\\弱裁判\\参赛\\材料\\a.md",
+          "file_path": "参赛\\材料\\a.md",
           "content": "配置在 D:\\\\Users\\\\me\\\\app\\\\config"
         },
         "expect": "block",
@@ -27,7 +27,7 @@
       },
       {
         "args": {
-          "file_path": "D:\\deepseek\\部门\\弱裁判\\参赛\\材料\\a.md",
+          "file_path": "参赛\\材料\\a.md",
           "content": "配置在 <DSH_HOME>"
         },
         "expect": "pass",

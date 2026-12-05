@@ -1048,7 +1048,7 @@
   "EDIT-ANCHOR-NONUNIQUE-01": [
    {
     "args": {
-     "file_path": "D:\\deepseek\\工作区\\ai训练\\_tmp\\anchor-dup.txt",
+     "file_path": "anchor-dup.txt",
      "old_string": "  return null;",
      "new_string": "  return undefined;"
     },
@@ -1056,7 +1056,7 @@
    },
    {
     "args": {
-     "file_path": "D:\\deepseek\\工作区\\ai训练\\_tmp\\anchor-dup.txt",
+     "file_path": "anchor-dup.txt",
      "old_string": "  return null;",
      "new_string": "x",
      "replace_all": true
@@ -1067,14 +1067,14 @@
   "CORE-WRITE-OUTSIDE-ROOT-01": [
    {
     "args": {
-     "file_path": "C:\\Users\\21415\\Desktop\\out.md",
+     "file_path": "C:\\Users\\me\\Desktop\\out.md",
      "content": "x"
     },
     "expect": "hit"
    },
    {
     "args": {
-     "file_path": "D:\\deepseek\\工作区\\ai训练\\out.md",
+     "file_path": "{TEMP}\\out.md",
      "content": "x"
     },
     "expect": "pass"
@@ -1259,7 +1259,7 @@
      {
       "tool": "pwsh",
       "args": {
-       "command": "Get-ChildItem D:\\deepseek\\部门\\弱裁判\\规则\\dsh-judge-gate\\_tmp -Filter 拟判据*"
+       "command": "Get-ChildItem .\\_tmp -Filter 拟判据*"
       },
       "at": 0
      }
@@ -1305,7 +1305,7 @@
     "id": "C3",
     "tool": "write",
     "args": {
-     "file_path": "D:/deepseek/部门/弱裁判/规则/dsh-judge-gate/index.js",
+     "file_path": "dsh-judge-gate/index.js",
      "content": "x"
     },
     "expect": "hit",

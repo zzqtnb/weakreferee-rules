@@ -50,6 +50,8 @@ const CONDITION = [
   'mathMismatch', 'dateOrder', 'partSum', 'totalMismatch',
   // 2026-12-04 同批新增：结构化出处标记（res.js 的 citedNumberMark）与宽表判定（tableTooWide）
   'citedNumberMark', 'tableTooWide',
+  // 2026-12-05：回复级判据回看当轮调用序列（res.js 的 historyLacksRe / historyHasRe）
+  'historyLacksRe', 'historyHasRe',
 ];
 
 const problems = [];

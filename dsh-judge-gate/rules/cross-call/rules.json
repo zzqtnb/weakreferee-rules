@@ -105,7 +105,7 @@
       "afterTool": "^(write|edit|multi_edit|apply_patch)$",
       "claim": "本轮不发版|这次不发版|不发版|no-?publish|not[-_ ]?publishing"
     },
-    "action": "steer",
+    "action": "warn",
     "severity": "C",
     "message": "源树的规则/引擎跟宿主加载的副本对不上，现在跑的是旧判定",
     "fix": "跑一次 node tools/sync-profile.cjs 再核对；本轮只改不发就明说「本轮不发版」，这条不再提醒",
@@ -116,8 +116,9 @@
       "例题：改完 engine 里的判据没同步，接着写下一个文件——只在写完时提醒一次",
       "反例：跑过 sync-profile、或本轮声明不发版——放过"
     ],
-    "version": 2,
-    "since": "2026-12-02"
+    "version": 3,
+    "since": "2026-12-02",
+    "note": "2026-12-05 降档：steer→warn。实测两天 236 次命中（提醒级 8.4%，排第 2），几乎全是「正在改、还没到同步那一步」的正常中间态；steer 会打断干活，warn 一行带过就够。要改回 steer 先看账本里 expired 的比例。"
   },
   {
     "id": "CROSS-IDEMPOTENT-01",

@@ -120,6 +120,10 @@ function open(ruleId, ctx, text, opts) {
   const file = filePath(opts && opts.file);
   const session = normSession(ctx && (ctx.session !== undefined ? ctx.session : ctx.sid));
   const turn = normTurn(ctx && ctx.turn);
+  // 2026-12-05：会话号取不到就别挂账。轮末结算是按会话查账的（listOpen(session)），
+  // 'unknown' 的账谁也结不掉——2026-12-05 清理时 22 条死账里 19 条就是这么来的。
+  // 跳过只影响「开提醒+结拦」这一路，warn/block 这些即时动作照常（调用方已经判过）。
+  if (session === 'unknown') return { id: null, skipped: 'unknown-session', state: 'skipped' };
   const map = fold(file);
   for (const rec of map.values()) {
     if (rec.ruleId === ruleId && rec.session === session && rec.turn === turn) {

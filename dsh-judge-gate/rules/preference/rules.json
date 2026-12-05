@@ -1,86 +1,101 @@
 [
   {
+    "root": "T1",
+    "when": "reply",
+    "appliesTo": {
+      "tool": "*"
+    },
+    "action": "warn",
+    "severity": "B",
+    "reversible": true,
+    "scope": "preference",
+    "version": 2,
+    "since": "2026-12-05",
     "id": "PREF-BRIEF-01",
-    "root": "T1",
-    "title": "示例：默认短，只给结论与操作",
-    "when": "tool:pre",
-    "appliesTo": {},
+    "title": "长回复没有结构：默认短、要分点",
     "condition": {
-      "any": [
+      "all": [
         {
-          "type": "regexHit",
-          "in": "args.demo",
-          "pattern": "^PREFERENCE-DEMO$"
+          "type": "replyLen",
+          "min": 2500
+        },
+        {
+          "type": "regexMiss",
+          "in": "replyText",
+          "pattern": "(^|\\n)\\s*([-*+|]|\\d+[.、]|#{1,3}\\s)"
         }
       ]
     },
-    "action": "steer",
-    "severity": "C",
-    "message": "示例规则：这条出厂不生效，只是给你看「个人偏好」长什么样",
-    "fix": "照这条的形状改成你自己的偏好：把 condition 换成你真要抓的形态，用例写一正一反（tests/<包>.json）",
-    "reversible": true,
-    "scope": "preference",
+    "message": "两千五百字以上、既没有分点也没有小标题：读者要的是结论在前、能扫读",
+    "fix": "先一句结论，再分 3–5 点；要长就加小标题",
     "examples": [
-      "例题：交付说明写成三大段铺垫——提醒改成结论在前、操作在后"
-    ],
-    "version": 1,
-    "since": "2026-12-02",
-    "disabled": true
+      "命中：两千多字一段到底，没有列表",
+      "不命中：同样长度但分了五条带小标题"
+    ]
   },
   {
+    "root": "T1",
+    "when": "reply",
+    "appliesTo": {
+      "tool": "*"
+    },
+    "action": "warn",
+    "severity": "B",
+    "reversible": true,
+    "scope": "preference",
+    "version": 4,
+    "since": "2026-12-05",
     "id": "PREF-PATH-LINK-01",
-    "root": "T1",
-    "title": "示例：提到文件必须给可点链接",
-    "when": "tool:pre",
-    "appliesTo": {},
+    "title": "给了盘符路径却没给可点链接",
     "condition": {
-      "any": [
+      "all": [
         {
           "type": "regexHit",
-          "in": "args.demo",
-          "pattern": "^PREFERENCE-DEMO$"
+          "in": "replyText",
+          "pattern": "(放|生成|写好|存到|保存到|给|拿去|调一份|桌面|打开|点开|双击|发给你|交给你|交付|成品|产物)[^\\n]{0,60}(?<![A-Za-z0-9])[A-Za-z]:[\\\\/]{1,2}[^\\s）)」」，,。|`]*\\.[A-Za-z0-9]{1,6}|(?<![A-Za-z0-9])[A-Za-z]:[\\\\/]{1,2}[^\\s）)」」，,。|`]*\\.[A-Za-z0-9]{1,6}[^\\n]{0,60}(放|生成|写好|存到|保存到|给|拿去|调一份|桌面|打开|点开|双击|发给你|交给你|交付|成品|产物)"
+        },
+        {
+          "type": "regexMiss",
+          "in": "replyText",
+          "pattern": "\\]\\("
         }
       ]
     },
-    "action": "steer",
-    "severity": "C",
-    "message": "示例规则：同样是模板，改成「正文出现文件名就必须带 [名](路径)」",
-    "fix": "把 condition 换成对 args 的断言，用例写一正一反（tests/<包>.json）",
-    "reversible": true,
-    "scope": "preference",
+    "message": "正文里出现了本机盘符路径，但没带 Markdown 链接，点不开，只能手抄",
+    "fix": "给出路径时同时给可点开的链接（`[文件名](file:///D:/...)` 或反引号里的相对路径＋一句「在这」，让使用者点得开；只是引用证据、给命令、列表格里的路径不算）",
     "examples": [
-      "例题：正文提到文件却只写名字——提醒补上能点开的路径"
+      "命中：报告在 D:\\x\\报告.md 里，直接说路径没做链接",
+      "不命中：[报告.md](D:\\x\\报告.md) 已写好"
     ],
-    "version": 1,
-    "since": "2026-12-02",
-    "disabled": true
+    "note": "v4（2026-12-05，按两人盲判 60 条的结果两次收紧）：旧写法 [A-Za-z]:[\\\\/] 会把 https://、edge:// 的 s:/ 当盘符路径；而且不管路径是「证据引文」还是「要给你打开的东西」。v3 加交付语后仍有目录解释、表格行误报；v4 再要求路径带扩展名（\\.[A-Za-z0-9]{1,6}），只抓「有具体文件要打开」。实测：真实语料 637 会话 8,471 条回复，开口 1,568→178（−88.6%）；同一包 12 条命中样本上误报 9→0、两份盲判里判该叫的 08「文档已放桌面：…pdf」与 11「判据库…md」仍叫，争议的 01（引文式 json）静。"
   },
   {
+    "root": "T1",
+    "when": "reply",
+    "appliesTo": {
+      "tool": "*"
+    },
+    "action": "warn",
+    "severity": "B",
+    "reversible": true,
+    "scope": "preference",
+    "version": 2,
+    "since": "2026-12-05",
     "id": "PREF-NO-ENCOURAGE-01",
-    "root": "D4",
-    "title": "示例：不要捧场话",
-    "when": "tool:pre",
-    "appliesTo": {},
+    "title": "开场先捧场：好问题、你说得对",
     "condition": {
-      "any": [
+      "all": [
         {
-          "type": "regexHit",
-          "in": "args.demo",
-          "pattern": "^PREFERENCE-DEMO$"
+          "type": "replyFirstSentenceHits",
+          "pattern": "(好问题|问得准|问得好|这问题问得|你说得对|完全同意|太好了|太棒了|非常棒|棒极了)"
         }
       ]
     },
-    "action": "steer",
-    "severity": "C",
-    "message": "示例规则：不许「太好了」「你说得对」这类开头",
-    "fix": "把要禁的词写进 pattern，正例写一句含该词的、反例写一句正常的",
-    "reversible": true,
-    "scope": "preference",
+    "message": "第一句是捧场话，不是内容：这类开场只会挤掉第一句内容",
+    "fix": "删掉捧场句，第一句直接给结论或数字",
     "examples": [
-      "例题：开头写「好问题！」——提醒直接给答案"
-    ],
-    "version": 1,
-    "since": "2026-12-02",
-    "disabled": true
+      "命中：开头「好问题，这个要分三层看」",
+      "不命中：开头「结论是同步差 12 处，原因是源树改了没同步」"
+    ]
   }
 ]

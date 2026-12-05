@@ -1,7 +1,8 @@
 // 修正 REPLY-NEXT-STEP-MISSING-01 的正则转义（上一版反斜杠写多了，导致 [\s\S] 变成字面量）
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-const f = 'D:\\deepseek\\部门\\弱裁判\\规则\\dsh-judge-gate\\rules\\reply\\rules.json';
+const f = fileURLToPath(new URL('../rules/reply/rules.json', import.meta.url));
 const doc = JSON.parse(fs.readFileSync(f, 'utf8'));
 const rules = Array.isArray(doc) ? doc : doc.rules;
 const r = rules.find((x) => x.id === 'REPLY-NEXT-STEP-MISSING-01');

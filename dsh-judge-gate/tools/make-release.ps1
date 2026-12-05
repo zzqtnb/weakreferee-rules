@@ -36,7 +36,7 @@ $stage = Join-Path $OutDir 'dsh-judge-gate'
 if (Test-Path $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 
 $rc = & robocopy.exe $root $stage /E /NFL /NDL /NJH /NJS /NP `
-  /XD data node_modules .git .github `
+  /XD data node_modules .git .github _tmp `
   /XF '*.bak' '*.bak-*' '*.bak.*' mine.json .gitattributes
 if ($LASTEXITCODE -ge 8) { throw "robocopy 失败，退出码 $LASTEXITCODE" }
 Write-Host ("   复制完成，退出码 " + $LASTEXITCODE)

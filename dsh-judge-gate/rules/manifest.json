@@ -1,6 +1,6 @@
 {
   "_说明": "每个包的 rules.json 指纹。改规则要重新生成这份清单，否则加载时会提示不符。它只能发现文件被改动，不是签名。",
-  "generatedAt": "2026-12-05T10:17:18.821Z",
+  "generatedAt": "2026-12-05T10:45:27.248Z",
   "packs": {
     "assert": {
       "file": "rules.json",
@@ -38,12 +38,6 @@
       "bytes": 8520,
       "sha256": "4e119f4b274a8594032eb025a53df714fffeb1e059594acfe5588c5583c0d4a1"
     },
-    "preference": {
-      "file": "rules.json",
-      "rules": 3,
-      "bytes": 4026,
-      "sha256": "1860182de6aa3cf96e907df6e910e1cf09f17d45d989f8fa04065a167cfa7132"
-    },
     "publish": {
       "file": "rules.json",
       "rules": 2,
@@ -52,9 +46,9 @@
     },
     "reply": {
       "file": "rules.json",
-      "rules": 12,
-      "bytes": 20317,
-      "sha256": "b80b39cb7de59ea7799490cacf0bb088f04512a46316876280bfdab26db0f898"
+      "rules": 7,
+      "bytes": 11930,
+      "sha256": "4cdb562296871484c9ec628c46db5d577e6143c83ea6470b2c19a2bb9fb4ffa0"
     },
     "scenario": {
       "file": "rules.json",
